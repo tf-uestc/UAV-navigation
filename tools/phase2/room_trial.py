@@ -264,6 +264,14 @@ class Search:
                 if self.args.test_first_site in ("low-y","high-y") and len(options)>=2:
                     ordered=sorted(options,key=lambda o:o["y"])
                     injected=ordered[0 if self.args.test_first_site=="low-y" else -1]
+                if self.args.test_first_site in ("low-y-forward","high-y-forward"):
+                    # In this diagnostic fixture the adjacent rooms lie east of launch.
+                    # Choose a currently reachable forward site on the requested side;
+                    # letters and the nearest lateral site change with each RGB-D survey.
+                    origin_x,origin_y=self.visited[0][:2]
+                    side=-1 if self.args.test_first_site=="low-y-forward" else 1
+                    forward=[o for o in options if o["x"]>origin_x+1.6 and (o["y"]-origin_y)*side>.35]
+                    injected=max(forward,key=lambda o:o["x"],default=None)
                 if not injected:
                     raise RuntimeError("requested diagnostic candidate unavailable")
                 row["test_override"]=[option["id"],injected["id"]]
@@ -318,7 +326,7 @@ if __name__=="__main__":
     p.add_argument("--target",required=True)
     p.add_argument("--steps",type=int,default=7)
     p.add_argument("--seconds",type=int,default=960)
-    p.add_argument("--test-first-site",choices=("A","B","C","D","low-y","high-y"),help="Gazebo wrong-branch recovery test only")
+    p.add_argument("--test-first-site",choices=("A","B","C","D","low-y","high-y","low-y-forward","high-y-forward"),help="Gazebo wrong-branch recovery test only")
     args=p.parse_args()
     args.out.mkdir()
     rospy.init_node("room_search_sitl",anonymous=True)
