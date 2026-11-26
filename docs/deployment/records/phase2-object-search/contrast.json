@@ -1,0 +1,23 @@
+[
+  {
+    "layout": "a",
+    "shelf_site": "A",
+    "table_site": "B",
+    "table_side_correct": true,
+    "false_visible": false
+  },
+  {
+    "layout": "b",
+    "shelf_site": "B",
+    "table_site": "A",
+    "table_side_correct": true,
+    "false_visible": false
+  },
+  {
+    "layout": "holdout",
+    "shelf_site": "B",
+    "table_site": "A",
+    "table_side_correct": true,
+    "false_visible": false
+  }
+]

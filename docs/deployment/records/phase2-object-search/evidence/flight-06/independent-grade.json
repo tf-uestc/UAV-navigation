@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checks": {
+    "start_occluded": true,
+    "distinct_views": true,
+    "start_drift_under_envelope": true,
+    "model_selected": true,
+    "correct_landmark_side": true,
+    "observation_reached": true,
+    "correct_target": true,
+    "fresh_frame": true,
+    "visual_standoff": true,
+    "physics": true,
+    "landing": true
+  },
+  "estimated_surface_standoff_m": 2.4881807796895115,
+  "target_center_m": 2.8203450778249683,
+  "attempt": "flight-06"
+}

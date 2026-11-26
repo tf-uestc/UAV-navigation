@@ -1,0 +1,19 @@
+{
+  "prompt": "Given this task: Find the cardboard carton beside the tall shelving unit, not the carton near the table. . Inspect eight indexed views. List clearly visible relevant landmarks, objects and distractors. Give up to one best view per physical instance. Use the narrowest box enclosing the visible object, coordinates normalized 0..1000. Reply with JSON only: {\"observations\":[{\"label\":\"shelf\",\"view\":0,\"box\":[x1,y1,x2,y2]}]}. Use short object nouns as labels. No guesses about things hidden by the divider.",
+  "reply": "[\n  {\"label\": \"carton\", \"view\": 1, \"box\": [489, 670, 563, 770]},\n  {\"label\": \"shelf\", \"view\": 1, \"box\": [417, 325, 564, 821]}\n]",
+  "usage": {
+    "completion_tokens": 79,
+    "completion_tokens_details": {
+      "text_tokens": 79
+    },
+    "prompt_tokens": 2568,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 2416,
+      "text_tokens": 152
+    },
+    "total_tokens": 2647
+  },
+  "request_id": "chatcmpl-8cc7f669-b9b7-9edd-99ed-3bff7b830224",
+  "seconds": 2.447
+}

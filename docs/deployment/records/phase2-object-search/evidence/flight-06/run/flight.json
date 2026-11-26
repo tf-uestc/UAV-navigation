@@ -1,0 +1,37 @@
+{
+  "target": "Find the cardboard carton beside the tall shelving unit, not the carton near the table.",
+  "mode": "map",
+  "passed": true,
+  "picked": {
+    "x": 1.815,
+    "y": 2.232,
+    "bearing": 52.3,
+    "yaw": 0.0,
+    "path_m": 3.9,
+    "gain": 99,
+    "id": "A"
+  },
+  "move": [
+    "DONE",
+    "destination_reached"
+  ],
+  "grounding_instruction": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain.",
+  "visual": [
+    "DONE",
+    "observation_standoff_reached"
+  ],
+  "final_xy": [
+    2.7133919828518103,
+    3.158186296911455
+  ],
+  "target_distance": 2.8203450778249683,
+  "decoy_distance": 4.379145476226052,
+  "estimate_xy": [
+    5.070063378075837,
+    2.359973588825981
+  ],
+  "object_error": 0.3353431165886612,
+  "decoy_error": 2.680357749954005,
+  "found": true,
+  "grounded": true
+}

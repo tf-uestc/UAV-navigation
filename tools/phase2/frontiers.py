@@ -1,0 +1,124 @@
+"""Depth-only frontier baseline for fixed-height simulated warehouse trials."""
+import argparse
+import heapq
+import json
+import math
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+def candidates(folder):
+    survey = json.loads((folder/"views.json").read_text())
+    fx, cx = survey["K"][0], survey["K"][2]
+    x0, y0, _, _ = survey["frames"][0]["pose"]
+    resolution = .10
+    mid = 100
+    def pixel(x,y):
+        return (round(mid+(x-x0)/resolution), round(mid-(y-y0)/resolution))
+    free = np.zeros((201,201),np.uint8)
+    wall = np.zeros_like(free)
+    for frame in survey["frames"]:
+        x,y,z,yaw = frame["pose"]
+        dep = np.load(str(folder/(frame["id"]+".npz")))["depth"]
+        for col in range(0,dep.shape[1],2):
+            sample = dep[dep.shape[0]//2-12:dep.shape[0]//2+13,col]
+            valid = sample[np.isfinite(sample) & (sample>.2)]
+            if len(valid)<5:
+                continue
+            d = float(np.min(valid))
+            left = -(col-cx)*d/fx
+            end = pixel(x+d*math.cos(yaw)-left*math.sin(yaw),
+                        y+d*math.sin(yaw)+left*math.cos(yaw))
+            cv2.line(free,pixel(x,y),end,1,1)
+            if d<12:
+                cv2.circle(wall,end,1,1,-1)
+        rows,cols=np.mgrid[0:dep.shape[0]:5,0:dep.shape[1]:5]
+        ds=dep[rows,cols]
+        ds=np.nan_to_num(ds,nan=0.,posinf=0.,neginf=0.)
+        good=(ds>.2)&(ds<12)
+        rows,cols,ds=rows[good],cols[good],ds[good]
+        heights=z+(survey["K"][5]-rows)*ds/survey["K"][4]
+        good=(heights>.25)&(heights<z+.35)
+        ds,cols=ds[good],cols[good]
+        left=(cx-cols)*ds/fx
+        xs=np.rint(mid+(x-x0+ds*math.cos(yaw)-left*math.sin(yaw))/resolution).astype(int)
+        ys=np.rint(mid-(y-y0+ds*math.sin(yaw)+left*math.cos(yaw))/resolution).astype(int)
+        valid=(xs>=0)&(xs<201)&(ys>=0)&(ys<201)
+        wall[ys[valid],xs[valid]]=1
+    seen = cv2.morphologyEx(free,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
+    clear = cv2.distanceTransform((1-wall).astype(np.uint8),cv2.DIST_L2,5)
+    known = ((seen>0)&(clear>=4)).astype(np.uint8)
+    frontier = (known & cv2.dilate(1-seen,np.ones((3,3),np.uint8))).astype(np.uint8)
+    # Reachability and path cost on observed flight-height cells.
+    start=(mid,mid)
+    costs={start:0.}
+    queue=[(0.,start)]
+    while queue:
+        cost,(u,v)=heapq.heappop(queue)
+        if cost>costs[u,v]:
+            continue
+        for du,dv in ((1,0),(-1,0),(0,1),(0,-1)):
+            a,b=u+du,v+dv
+            if not (0<a<200 and 0<b<200 and known[b,a]):
+                continue
+            c=cost+resolution
+            if c<costs.get((a,b),float("inf")):
+                costs[a,b]=c
+                heapq.heappush(queue,(c,(a,b)))
+    # Score potential views by the rays that reach unseen space without
+    # crossing an observed obstacle. Evaluate all reachable directions first.
+    directions=np.arange(72)*2*math.pi/72
+    ranges=np.arange(1,36)
+    du=np.rint(np.cos(directions)[:,None]*ranges).astype(int)
+    dv=np.rint(-np.sin(directions)[:,None]*ranges).astype(int)
+    groups=[]
+    for (u,v),cost in costs.items():
+        if u%3 or v%3 or not (.9 <= cost <= 4.2) or clear[v,u]<5:
+            continue
+        a,b=u+du,v+dv
+        if np.min(a)<0 or np.max(a)>=201 or np.min(b)<0 or np.max(b)>=201:
+            continue
+        blocked=np.maximum.accumulate(wall[b,a]>0,axis=1)
+        unknown=(seen[b,a]==0)&~blocked
+        scores=unknown.sum(axis=1)
+        # An 85-degree camera sees approximately 17 angular rays.
+        sectors=sum(np.roll(scores,k) for k in range(-8,9))
+        best=int(np.argmax(sectors))
+        gain=int(sectors[best])
+        if gain<45:
+            continue
+        bearing=math.degrees(math.atan2(mid-v,u-mid))
+        groups.append(dict(x=round(x0+(u-mid)*resolution,3),y=round(y0+(mid-v)*resolution,3),
+                           bearing=round(bearing,1),yaw=round(float(directions[best]),4),
+                           path_m=round(cost,2),gain=gain,cell=[u,v]))
+    groups.sort(key=lambda g:-g["gain"]/(.75+g["path_m"]))
+    selected=[]
+    for g in groups:
+        if all(abs((g["bearing"]-h["bearing"]+180)%360-180)>50 for h in selected):
+            selected.append(g)
+        if len(selected)==4:
+            break
+    canvas=np.full((201,201,3),80,np.uint8)
+    canvas[seen>0]=220
+    canvas[wall>0]=0
+    canvas[frontier>0]=(10,170,230)
+    canvas=cv2.resize(canvas,None,fx=4,fy=4,interpolation=cv2.INTER_NEAREST)
+    cv2.circle(canvas,(4*mid,4*mid),6,(255,100,20),-1)
+    for i,g in enumerate(selected):
+        g["id"]=chr(65+i)
+        pos=tuple(4*v for v in g.pop("cell"))
+        cv2.circle(canvas,pos,5,(0,0,220),-1)
+        cv2.putText(canvas,g["id"],pos,cv2.FONT_HERSHEY_SIMPLEX,.7,(0,0,180),2)
+    return selected, canvas
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("folder",type=Path)
+    folder=parser.parse_args().folder
+    selected,canvas=candidates(folder)
+    (folder/"choices.json").write_text(json.dumps(selected,indent=2))
+    cv2.imwrite(str(folder/"map.png"),canvas)
+    print(json.dumps(selected))

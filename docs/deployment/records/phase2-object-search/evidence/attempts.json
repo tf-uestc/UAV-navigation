@@ -1,0 +1,86 @@
+[
+  {
+    "attempt": "flight-01",
+    "side": "B",
+    "found": false,
+    "phase": [
+      "FAILED",
+      "initial_target_unconfirmed"
+    ],
+    "failure": null,
+    "grounded": true,
+    "contacts_passed": null,
+    "target_center_m": 2.6801777705849124,
+    "target_estimate_error_m": 1.625407486199416,
+    "passed": false
+  },
+  {
+    "attempt": "flight-02",
+    "side": "B",
+    "found": false,
+    "phase": [
+      "FAILED",
+      "observation_too_close"
+    ],
+    "failure": null,
+    "grounded": true,
+    "contacts_passed": null,
+    "target_center_m": 2.6129132064393046,
+    "target_estimate_error_m": 0.3547353621922927,
+    "passed": false
+  },
+  {
+    "attempt": "flight-03",
+    "side": null,
+    "found": false,
+    "phase": null,
+    "failure": "takeoff: takeoff_failed",
+    "grounded": true,
+    "contacts_passed": null,
+    "target_center_m": null,
+    "target_estimate_error_m": null,
+    "passed": false
+  },
+  {
+    "attempt": "flight-04",
+    "side": null,
+    "found": false,
+    "phase": null,
+    "failure": "takeoff: takeoff_failed",
+    "grounded": true,
+    "contacts_passed": null,
+    "target_center_m": null,
+    "target_estimate_error_m": null,
+    "passed": false
+  },
+  {
+    "attempt": "flight-05",
+    "side": "B",
+    "found": true,
+    "phase": [
+      "DONE",
+      "observation_standoff_reached"
+    ],
+    "failure": null,
+    "grounded": true,
+    "contacts_passed": true,
+    "target_center_m": 2.7173596582494866,
+    "target_estimate_error_m": 0.31424580490108234,
+    "passed": true
+  },
+  {
+    "attempt": "flight-06",
+    "side": "A",
+    "found": true,
+    "phase": [
+      "DONE",
+      "observation_standoff_reached"
+    ],
+    "failure": null,
+    "grounded": true,
+    "contacts_passed": true,
+    "target_center_m": 2.8203450778249683,
+    "target_estimate_error_m": 0.3353431165886612,
+    "passed": true
+  }
+]

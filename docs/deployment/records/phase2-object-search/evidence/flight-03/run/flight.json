@@ -1,0 +1,7 @@
+{
+  "target": "Find the cardboard carton beside the tall shelving unit, not the carton near the table.",
+  "mode": "map",
+  "passed": false,
+  "failure": "takeoff: takeoff_failed",
+  "grounded": true
+}

@@ -1,0 +1,10 @@
+{
+  "obstacle_model": "carton_shelf",
+  "passed": true,
+  "positive_control_contacts": 23626,
+  "iris_obstacle_contacts": [],
+  "physics_messages": 52715,
+  "start_stamp": 0.0,
+  "end_stamp": 108.412,
+  "last_message_stamp": 108.412
+}

@@ -1,0 +1,221 @@
+{
+  "rows": [
+    {
+      "request": {
+        "target": {
+          "text": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain."
+        },
+        "_mission_mgr_trigger": true,
+        "mission_id": "phase2-find-156dc8fd",
+        "request_id": 1,
+        "capture_after": 82.52,
+        "response_feedback": ""
+      },
+      "frames": [
+        {
+          "stamp": 82.552,
+          "file": "phase2-find-156dc8fd-1-82.552.png"
+        },
+        {
+          "stamp": 82.652,
+          "file": "phase2-find-156dc8fd-1-82.652.png"
+        },
+        {
+          "stamp": 82.752,
+          "file": "phase2-find-156dc8fd-1-82.752.png"
+        },
+        {
+          "stamp": 82.852,
+          "file": "phase2-find-156dc8fd-1-82.852.png"
+        },
+        {
+          "stamp": 82.952,
+          "file": "phase2-find-156dc8fd-1-82.952.png"
+        },
+        {
+          "stamp": 83.052,
+          "file": "phase2-find-156dc8fd-1-83.052.png"
+        },
+        {
+          "stamp": 83.156,
+          "file": "phase2-find-156dc8fd-1-83.156.png"
+        },
+        {
+          "stamp": 83.252,
+          "file": "phase2-find-156dc8fd-1-83.252.png"
+        },
+        {
+          "stamp": 83.352,
+          "file": "phase2-find-156dc8fd-1-83.352.png"
+        },
+        {
+          "stamp": 83.452,
+          "file": "phase2-find-156dc8fd-1-83.452.png"
+        }
+      ],
+      "result": {
+        "schema_version": 1,
+        "mission_id": "phase2-find-156dc8fd",
+        "request_id": 1,
+        "target_text": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain.",
+        "status": "SUCCEEDED",
+        "capture_stamp": 82.652,
+        "completed_stamp": 83.84,
+        "point": [
+          4.035304824490581,
+          1.3626642257280768,
+          0.5033749329035269
+        ],
+        "frame_id": "map",
+        "reason": ""
+      },
+      "exact_frame": "phase2-find-156dc8fd-1-82.652.png",
+      "exact_depth": "phase2-find-156dc8fd-1-82652000000-depth.npz"
+    },
+    {
+      "request": {
+        "target": {
+          "text": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain."
+        },
+        "_mission_mgr_trigger": true,
+        "mission_id": "phase2-find-156dc8fd",
+        "request_id": 2,
+        "capture_after": 83.844,
+        "response_feedback": ""
+      },
+      "frames": [
+        {
+          "stamp": 83.852,
+          "file": "phase2-find-156dc8fd-2-83.852.png"
+        },
+        {
+          "stamp": 83.952,
+          "file": "phase2-find-156dc8fd-2-83.952.png"
+        },
+        {
+          "stamp": 84.052,
+          "file": "phase2-find-156dc8fd-2-84.052.png"
+        },
+        {
+          "stamp": 84.152,
+          "file": "phase2-find-156dc8fd-2-84.152.png"
+        },
+        {
+          "stamp": 84.252,
+          "file": "phase2-find-156dc8fd-2-84.252.png"
+        },
+        {
+          "stamp": 84.352,
+          "file": "phase2-find-156dc8fd-2-84.352.png"
+        },
+        {
+          "stamp": 84.452,
+          "file": "phase2-find-156dc8fd-2-84.452.png"
+        },
+        {
+          "stamp": 84.552,
+          "file": "phase2-find-156dc8fd-2-84.552.png"
+        },
+        {
+          "stamp": 84.652,
+          "file": "phase2-find-156dc8fd-2-84.652.png"
+        },
+        {
+          "stamp": 84.752,
+          "file": "phase2-find-156dc8fd-2-84.752.png"
+        }
+      ],
+      "result": {
+        "schema_version": 1,
+        "mission_id": "phase2-find-156dc8fd",
+        "request_id": 2,
+        "target_text": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain.",
+        "status": "SUCCEEDED",
+        "capture_stamp": 84.052,
+        "completed_stamp": 85.868,
+        "point": [
+          4.023887634038242,
+          1.3737170464914852,
+          0.5065167511619466
+        ],
+        "frame_id": "map",
+        "reason": ""
+      },
+      "exact_frame": "phase2-find-156dc8fd-2-84.052.png",
+      "exact_depth": "phase2-find-156dc8fd-2-84052000000-depth.npz"
+    },
+    {
+      "request": {
+        "target": {
+          "text": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain."
+        },
+        "_mission_mgr_trigger": true,
+        "mission_id": "phase2-find-156dc8fd",
+        "request_id": 3,
+        "capture_after": 88.564,
+        "response_feedback": ""
+      },
+      "frames": [
+        {
+          "stamp": 88.652,
+          "file": "phase2-find-156dc8fd-3-88.652.png"
+        },
+        {
+          "stamp": 88.752,
+          "file": "phase2-find-156dc8fd-3-88.752.png"
+        },
+        {
+          "stamp": 88.852,
+          "file": "phase2-find-156dc8fd-3-88.852.png"
+        },
+        {
+          "stamp": 88.952,
+          "file": "phase2-find-156dc8fd-3-88.952.png"
+        },
+        {
+          "stamp": 89.052,
+          "file": "phase2-find-156dc8fd-3-89.052.png"
+        },
+        {
+          "stamp": 89.156,
+          "file": "phase2-find-156dc8fd-3-89.156.png"
+        },
+        {
+          "stamp": 89.252,
+          "file": "phase2-find-156dc8fd-3-89.252.png"
+        },
+        {
+          "stamp": 89.352,
+          "file": "phase2-find-156dc8fd-3-89.352.png"
+        },
+        {
+          "stamp": 89.452,
+          "file": "phase2-find-156dc8fd-3-89.452.png"
+        },
+        {
+          "stamp": 89.552,
+          "file": "phase2-find-156dc8fd-3-89.552.png"
+        }
+      ],
+      "result": {
+        "schema_version": 1,
+        "mission_id": "phase2-find-156dc8fd",
+        "request_id": 3,
+        "target_text": "Find the cardboard carton beside the tall shelving unit, not the carton near the table. Box only the requested object itself. Use the landmark only to choose between instances. Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain.",
+        "status": "SUCCEEDED",
+        "capture_stamp": 88.752,
+        "completed_stamp": 91.104,
+        "point": [
+          4.073373141210965,
+          1.4062033285203608,
+          0.49059756377575714
+        ],
+        "frame_id": "map",
+        "reason": ""
+      },
+      "exact_frame": "phase2-find-156dc8fd-3-88.752.png",
+      "exact_depth": "phase2-find-156dc8fd-3-88752000000-depth.npz"
+    }
+  ],
+  "pending": []
+}

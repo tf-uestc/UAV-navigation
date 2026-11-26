@@ -1,0 +1,116 @@
+{
+  "object_centers": {
+    "carton_shelf": [
+      5.3999999999999995,
+      -0.30000000000000004
+    ],
+    "carton_table": [
+      5.3999999999999995,
+      2.3
+    ]
+  },
+  "frames": {
+    "start": [
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      }
+    ],
+    "north": [
+      {
+        "carton_shelf": 0,
+        "carton_table": 20651
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 1967,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 1009,
+        "carton_table": 15362
+      }
+    ],
+    "south": [
+      {
+        "carton_shelf": 18886,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 13623,
+        "carton_table": 1009
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 1967
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      },
+      {
+        "carton_shelf": 0,
+        "carton_table": 0
+      }
+    ]
+  }
+}

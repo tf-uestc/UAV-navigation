@@ -1,0 +1,36 @@
+{
+  "target": "Find the cardboard carton beside the tall shelving unit, not the carton near the table.",
+  "mode": "map",
+  "passed": false,
+  "picked": {
+    "x": 1.78,
+    "y": -2.014,
+    "bearing": -49.6,
+    "yaw": 0.0,
+    "path_m": 3.7,
+    "gain": 97,
+    "id": "B"
+  },
+  "move": [
+    "DONE",
+    "destination_reached"
+  ],
+  "visual": [
+    "FAILED",
+    "initial_target_unconfirmed"
+  ],
+  "final_xy": [
+    2.835133428463865,
+    -1.0776968253464736
+  ],
+  "target_distance": 2.6801777705849124,
+  "decoy_distance": 4.241152717568559,
+  "estimate_xy": [
+    4.06708281901924,
+    -1.230204969261833
+  ],
+  "object_error": 1.625407486199416,
+  "decoy_error": 3.7734619828951015,
+  "found": false,
+  "grounded": true
+}
