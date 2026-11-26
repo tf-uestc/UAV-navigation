@@ -28,6 +28,7 @@ fi
 boot=${PHASE2_CORE:-cold}
 echo "$boot" >"$dest/boot.txt"
 git -C "$proj" rev-parse HEAD >"$dest/commit.txt"
+(cd "$proj" && sha256sum tools/phase2/*.py tools/phase2/*.sh) >"$dest/source-sha256.txt"
 if [[ "$boot" == warm ]]; then
   /usr/bin/python3 "$proj/tools/phase2/install_scene.py" --reset-grounded >"$dest/reset.log"
 elif [[ "$boot" == cold ]]; then

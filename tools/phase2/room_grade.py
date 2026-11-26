@@ -90,6 +90,7 @@ def grade(folder,kind,seed,mirror,goal):
     n_api=sum(1 for pattern in ("step-*/cloud-*.json","step-*/verify-*.json","step-*/reference-crop-*.json") for _ in run.glob(pattern))
     # Detector records represent logical observations; include detector-level
     # network retries if the ROS detector logged them, otherwise label separately.
+    n_api+=len(list(run.glob("parse-*.json")))
     detects=len(observations)
     checks=dict(takeoff=flight.get("takeoff",[""])[0]=="DONE",observed=all_views and len(steps)>=2,
                 selected_from_map=bool(candidate_records) and all(candidate_records),

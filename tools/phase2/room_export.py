@@ -24,7 +24,7 @@ def export(root,out):
         report["baseline"].append(dict(id=folder.name,assessment=check,first_view=(folder/"run/views.json").exists(),
             startup_error=not data,takeoff_failure=data.get("failure"),visual=data.get("visual"),
             confirmation=data.get("landing_failure"),on_ground=(folder/"ground.txt").exists()))
-    for folder in sorted(root.glob("pilot-*-*")):
+    for folder in sorted([*root.glob("pilot-*-*"),*root.glob("repair-*")]):
         if not folder.is_dir():
             continue
         f=load(folder/"run/flight.json",{})
@@ -39,12 +39,13 @@ def export(root,out):
         if data:
             report["visibility"][folder.name]={k:{label:peak(rows,label) for label in rows[0]}
                 for k,rows in data["observations"].items()}
-    for folder in sorted(root.glob("final-replay-*-*")):
+    for folder in sorted([*root.glob("final-replay-*-*"),*root.glob("revised-replay-*-*")]):
         if not folder.is_dir():
             continue
         arm,goal=folder.name.split("-")[-2:]
         replay=load(folder/"replay.json",[])
-        report["fixed_observations"].append(dict(arm=arm,goal=goal,rows=replay))
+        report["fixed_observations"].append(dict(series=folder.name.split("-")[0],arm=arm,goal=goal,rows=replay,
+                                                  recheck=load(folder/"identity-recheck.json")))
         for row in replay:
             if row["location"] not in ("start","junction"):
                 continue
@@ -52,7 +53,7 @@ def export(root,out):
             opts=load(site/"choices.json",[])
             pick=next((o for o in opts if o["id"]==row.get("site")),None)
             cold=load(site/"semantic-ranking.json")
-            report["paired_decisions"].append(dict(arm=arm,goal=goal,view=site.name,choice=pick,
+            report["paired_decisions"].append(dict(series=folder.name.split("-")[0],arm=arm,goal=goal,view=site.name,choice=pick,
                 side_correct=bool(pick and (pick["y"]-1)*(1 if goal=="shelf" else -1)>0),ranking=cold))
     for batch in sorted(root.glob("matrix-*")):
         manifest=load(batch/"manifest.json")
@@ -66,10 +67,11 @@ def export(root,out):
         report["batches"].append(dict(batch=batch.name,manifest=manifest,grades=grades))
         if (batch/"flights.csv").exists():
             shutil.copyfile(batch/"flights.csv",out/(batch.name+".csv"))
+    report["hidden_junction"]=load(root/"hidden-junction/comparison.json")
     write_json(out/"results.json",report)
     hashes={}
     for pattern in ("*/visibility.json","*/run/flight.json","*/independent-grade.json","*/*/independent-grade.json",
-                    "final-replay-*/*/cloud-*.json","final-replay-*/*/verify-*.json","*/baseline.commit"):
+                    "*-replay-*/*/cloud-*.json","*-replay-*/*/verify-*.json","*-replay-*/*/reference-crop-*.json","baseline.commit","*/*/case.json"):
         for item in root.glob(pattern):
             if item.is_file():
                 hashes[str(item.relative_to(root))]=hashlib.sha256(item.read_bytes()).hexdigest()

@@ -25,7 +25,7 @@ def plan():
         for k,kind in enumerate(("single","dual","absent")):
             # The first two dual pairs change only the language, to test
             # whether the same initial scene leads to opposite choices.
-            seed=101+pair if kind!="dual" else (131,131,157,157,173)[pair]
+            seed=211+pair if kind!="dual" else (233,233,251,251,277)[pair]
             mirror=bool(pair%2) if kind!="dual" else pair in (2,3)
             task="single" if kind=="single" else ("table" if kind=="dual" and pair in (1,3) else "shelf")
             for arm in ("AB" if (k+pair)%2==0 else "BA"):
@@ -65,7 +65,14 @@ def run(root,cases):
     lock=(root/"batch.lock").open("a")
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     version=subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip()
-    manifest=dict(commit=version,sources=sources(),cases=cases)
+    shared=root/"task-specifications"
+    build=os.environ.get("PHASE2_SITL_INSTALL","/root/autodl-tmp/uav/validation/combined-20261126/install06")
+    prepare=('set -eo pipefail; source "$1/runtime.env"; set -a; source "$UAV_SECRET_ENV"; set +a; '
+             'unset PHASE2_SHARED_TASK_DIR; exec /usr/bin/python3 "$2" "$3" "$4"')
+    for goal in sorted({c["task"] for c in cases}):
+        subprocess.run(["bash","-c",prepare,"room-parse",build,str(HERE/"room_task.py"),str(shared),TARGETS[goal]],check=True)
+    task_hashes={f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in shared.glob("task-*.json")}
+    manifest=dict(commit=version,sources=sources(),task_hashes=task_hashes,cases=cases)
     path=root/"manifest.json"
     if path.exists() and load(path)!=manifest:
         raise RuntimeError("Frozen batch inputs changed")
@@ -76,11 +83,14 @@ def run(root,cases):
             continue
         if folder.exists():
             raise RuntimeError("Interrupted case requires inspection: "+str(folder))
+        if (root/"stop-after-current").exists():
+            print("Stopped scheduling at a grounded case boundary",flush=True)
+            return
         if sources()!=manifest["sources"]:
             raise RuntimeError("Flight source changed during the batch")
         if shutil.disk_usage(root).free<3*1024**3:
             raise RuntimeError("Insufficient evidence disk space")
-        env=dict(os.environ,PHASE2_CORE="cold",PHASE2_ROOM_KIND=case["kind"],
+        env=dict(os.environ,PHASE2_CORE="cold",PHASE2_SHARED_TASK_DIR=str(shared),PHASE2_ROOM_KIND=case["kind"],
                  PHASE2_ROOM_SEED=str(case["seed"]),PHASE2_LAYOUT="right" if case["mirror"] else "left")
         command=["bash",str(HERE/"run_flight.sh"),str(folder),"--target",TARGETS[case["task"]],
                  "--mode",case["arm"]]

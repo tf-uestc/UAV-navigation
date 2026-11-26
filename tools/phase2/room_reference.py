@@ -25,7 +25,7 @@ def color_pixels(frame,color):
     return mask
 
 
-def landmark_type(folder,views,ref,instruction):
+def landmark_type(folder,views,ref,task):
     """Inspect the full landmark and a detailed crop separately from the target."""
     from room_policy import write_json
     i=ref["view"]
@@ -38,12 +38,10 @@ def landmark_type(folder,views,ref,instruction):
     crop=rgb[max(0,b-dy):min(h,d+dy),max(0,a-dx):min(w,c+dx)]
     marked=rgb.copy()
     cv2.rectangle(marked,(a,b),(c,d),(240,240,0),2)
-    prompt=("Identify the entire indicated landmark by its defining visible structure. "
-            "Output its most specific ordinary noun and visible structural features before judging the task. "
-            "Check whether it exactly matches the LANDMARK category used to identify the room, ignoring the "
-            "target object. Similar materials and a flat surface are insufficient if the overall object has "
-            "a different function. When the view is ambiguous set match=false. "
-            "Task: "+instruction+' Return JSON {"name":"object noun","features":"visible evidence","match":false}.')
+    prompt=("Only classify the single indicated furniture or landmark. Compare that object's category to "
+            +json.dumps(task["landmark"])+". Equivalent names are "+json.dumps(task["aliases"])+
+            ". Consider the visible shape and function, not color alone. No other object is under consideration. "
+            'Return one JSON object {"name":"most specific category","features":"what you see","match":true or false}.')
     content=[dict(type="text",text=prompt),dict(type="text",text="Whole view; judge the object outlined in cyan."),
              image(marked),dict(type="text",text="Detail of that same landmark. Give one judgment for it."),image(crop)]
     payload=dict(model=os.environ["VLM_MODEL"],messages=[dict(role="user",content=content)],modalities=["text"],
@@ -82,8 +80,10 @@ def landmark_type(folder,views,ref,instruction):
 
 def check(folder,views,instruction,report_path=None):
     from room_policy import project,write_json
+    from room_task import describe
+    task=describe(folder.parent,instruction)
     prompt=("Check the identity of an object in a Gazebo indoor scene using only the eight current camera photos. Task: "
-            +instruction+". First identify the requested subject regardless of room, then separately inspect its "
+            +instruction+". Subject and required reference: "+json.dumps(task)+". First identify the requested subject regardless of room, then separately inspect its "
             "room. All photos are rotations at ONE physical camera center. Different bearings do not mean different rooms. "
             "Do not require co-visibility within a single photo. If walls actually separate the objects say so. "
             "In target return the tight box of the subject itself even if in the WRONG room. If no matching "
@@ -150,7 +150,7 @@ def check(folder,views,instruction,report_path=None):
             obj=project(folder,views,decoded["target"],mask)
         if obj is None:
             reason="appearance_conflict"
-        elif not decoded["needs_reference"]:
+        elif task["landmark"] is None:
             reason="matched"
         elif not ref:
             reason="reference_unconfirmed"
@@ -185,8 +185,8 @@ def check(folder,views,instruction,report_path=None):
             near_q=(np.hypot(wx-q[0],wy-q[1])<.65)&(t>.72)
             shared=(set(segments[near_p])&set(segments[near_q]))-{0}
             reason="matched" if shared and .12<length<=4.5 else "reference_separated"
-    if reason=="matched" and decoded["needs_reference"] and not landmark_type(folder,views,ref,instruction):
+    if reason=="matched" and task["landmark"] is not None and not landmark_type(folder,views,ref,task):
         reason="landmark_category_unconfirmed"
     write_json(report_path or folder/"identity.json",dict(verdict=reason,subject=obj,reference=ref,
-                                           relation=decoded["relation"],needs_reference=decoded["needs_reference"]))
+                                           relation=decoded["relation"],needs_reference=task["landmark"] is not None))
     return obj if reason=="matched" else None

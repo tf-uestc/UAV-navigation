@@ -61,6 +61,8 @@ def candidates(folder, history=(), visited=(), fence=None):
         allowed=((wx>=fence["x_min"]+.18)&(wx<=fence["x_max"]-.18)&
                  (wy>=fence["y_min"]+.18)&(wy<=fence["y_max"]-.18))
         known[~allowed]=0
+        np.savez_compressed(str(folder/"navigation-grid.npz"),origin=[x0,y0],known=known,clear=clear*resolution,
+                            seen=seen,wall=wall,resolution=resolution)
     frontier = (known & cv2.dilate(1-seen,np.ones((3,3),np.uint8))).astype(np.uint8)
     # Reachability and path cost on observed flight-height cells.
     start=(mid,mid)
@@ -91,18 +93,22 @@ def candidates(folder, history=(), visited=(), fence=None):
     dv=np.rint(-np.sin(directions)[:,None]*ranges).astype(int)
     groups=[]
     for (u,v),cost in lengths.items():
-        if u%3 or v%3 or not (.9 <= cost <= (6.4 if fence else 4.2)) or clear[v,u]<(8 if fence else 5):
+        if u%3 or v%3 or not (.9 <= cost <= (14.5 if fence else 4.2)) or clear[v,u]<(8 if fence else 5):
             continue
         xy=(x0+(u-mid)*resolution,y0+(mid-v)*resolution)
         if any(math.dist(xy,p[:2])<.95 for p in visited):
             continue
         a,b=u+du,v+dv
-        if np.min(a)<0 or np.max(a)>=201 or np.min(b)<0 or np.max(b)>=201:
-            continue
+        inside=(a>=0)&(a<201)&(b>=0)&(b<201)
+        if not inside.all():
+            if not fence:
+                continue
+            a=np.clip(a,0,200)
+            b=np.clip(b,0,200)
         blocked=np.maximum.accumulate(wall[b,a]>0,axis=1)
         unknown=(seen[b,a]==0)&~blocked
         if fence:
-            unknown &= allowed[b,a]
+            unknown &= allowed[b,a] & inside
         scores=unknown.sum(axis=1)
         # An 85-degree camera sees approximately 17 angular rays.
         sectors=sum(np.roll(scores,k) for k in range(-8,9))

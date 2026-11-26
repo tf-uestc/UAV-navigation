@@ -77,6 +77,8 @@ def merge(memory, current, step):
 
 
 def observe(folder,instruction,choices,memory,mode):
+    from room_task import describe,noun
+    task=describe(folder.parent,instruction)
     views=json.loads((folder/"views.json").read_text())
     current=views["frames"][0]["pose"][:2]
     choices_public=[{k:c[k] for k in ("id","x","y","bearing","path_m","gain")} for c in choices]
@@ -154,22 +156,25 @@ def observe(folder,instruction,choices,memory,mode):
                 p=project(folder,views,item)
                 if p:
                     label=item["label"].strip().lower().replace("_"," ")[:64]
-                    p["guides_search"]=item.get("guides_search") is True
+                    p["guides_search"]=bool(task["landmark"] and (item.get("guides_search") is True or noun(label) in task["aliases"]))
                     items.append((label,p))
-            if mode=="B":
-                guides=[m for m in memory if any(o.get("guides_search") for o in m["observations"])]
-                if guides and len(choices)>1:
-                    # Measured landmark positions remain usable around a bend.
-                    # Only rank candidates already cleared by the geometry policy.
-                    def distance(c):
-                        return min(math.hypot(c["x"]-g["x"],c["y"]-g["y"]) for g in guides)
-                    scores={c["id"]:round(distance(c)+.20*c["path_m"]-(.48 if c["id"]==decision.get("site") else 0),3)
-                            for c in choices}
-                    old_site=decision.get("site")
-                    best=min(scores,key=scores.get)
-                    write_json(folder/"semantic-ranking.json",dict(cloud_site=old_site,chosen=best,scores=scores,
-                        reference_locations=[(g["label"],g["x"],g["y"]) for g in guides]))
-                    decision["site"]=best
+            current_guides=[dict(label=label,x=point["x"],y=point["y"]) for label,point in items
+                            if point["guides_search"]]
+            past_guides=([m for m in memory if any(o.get("guides_search") for o in m["observations"])]
+                         if mode=="B" else [])
+            guides=current_guides or past_guides
+            if guides and len(choices)>1:
+                def distance(c):
+                    return min(math.hypot(c["x"]-g["x"],c["y"]-g["y"]) for g in guides)
+                scores={c["id"]:round(distance(c)+.20*c["path_m"]-(.48 if c["id"]==decision.get("site") else 0),3)
+                        for c in choices}
+                old_site=decision.get("site")
+                best=min(scores,key=scores.get)
+                historical=not current_guides
+                record_name="semantic-ranking.json" if historical else "current-ranking.json"
+                write_json(folder/record_name,dict(cloud_site=old_site,chosen=best,scores=scores,used_history=historical,
+                    reference_locations=[(g["label"],g["x"],g["y"]) for g in guides]))
+                decision["site"]=best
             from room_reference import check
             verified=check(folder,views,instruction)
             return decision,verified,items

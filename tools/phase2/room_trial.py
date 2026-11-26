@@ -15,6 +15,7 @@ from gazebo_msgs.srv import GetWorldProperties, GetModelState
 from flight_trial import LiveSearch, Trial, decode
 from frontiers import candidates
 from room_policy import merge, observe, write_json
+from room_routes import KnownRoutes
 
 
 def ready(t):
@@ -93,6 +94,8 @@ class Search:
         self.visited=[]
         self.history=[]
         self.excluded=[]
+        self.branches=[]
+        self.reviewed=[]
         self.started=time.monotonic()
 
     def save(self):
@@ -112,6 +115,26 @@ class Search:
         result=self.t.wait_phase(mission,("DONE","FAILED"),120)
         return result["phase"],result.get("reason")
 
+    def restore_branches(self,folder,canvas):
+        routes=KnownRoutes(folder,self.pos())
+        options=[]
+        for saved in self.branches:
+            xy=[saved["x"],saved["y"]]
+            if any(math.dist(xy,p[:2])<1.0 for p in self.visited+self.excluded):
+                continue
+            path=routes.route(xy)
+            if not path or any(math.dist(xy,[o["x"],o["y"]])<.9 for o in options):
+                continue
+            cell=routes.cell(xy)
+            dx,dy=xy[0]-self.pos()[0],xy[1]-self.pos()[1]
+            opt=dict(saved,id=chr(65+len(options)),bearing=round(math.degrees(math.atan2(dy,dx)),1),
+                     path_m=round(routes.lengths[cell],2),route=path)
+            options.append(opt)
+            cv2.putText(canvas,opt["id"],(4*cell[0],4*cell[1]),cv2.FONT_HERSHEY_SIMPLEX,.7,(0,0,180),2)
+            if len(options)==4:
+                break
+        return options
+
     def confirm(self,target,row):
         self.live.turn(target["yaw"])
         self.t.args.target=(self.args.target+" Return a tight box around the requested object itself. Use landmarks "
@@ -124,20 +147,28 @@ class Search:
             obs=[d for _,kind,d in self.t.trace if kind=="detect_result" and d.get("mission_id")==mission
                  and d.get("status")=="SUCCEEDED" and d.get("point")]
             if obs:
-                pos=self.pos()
                 pt=obs[-1]["point"]
-                ux,uy=pos[0]-pt[0],pos[1]-pt[1]
-                mag=math.hypot(ux,uy)
-                if .5<mag<2.4:
-                    dist=min(1.,max(.4,2.9-mag))
-                    waypoint=[pos[0]+ux*dist/mag,pos[1]+uy*dist/mag]
-                    if all(self.fence[a+"_min"]<=n<=self.fence[a+"_max"] for a,n in zip(("x","y"),waypoint)):
-                        row["backoff"]=[waypoint,self.move("room-backoff",waypoint)]
-                        if row["backoff"][1][0]=="DONE":
-                            self.live.turn(math.atan2(-uy,-ux))
-                            mission=self.t.new("room-reobserve")
-                            result=self.t.wait_phase(mission,("DONE","FAILED"),230)
-                            row["confirmations"].append([mission,result["phase"],result.get("reason")])
+                routes=KnownRoutes(self.live.out,self.pos())
+                row["standoff_candidates"]=routes.standoffs(pt)
+                for candidate in row["standoff_candidates"][:2]:
+                    legs=[]
+                    row.setdefault("standoff_attempts",[]).append(legs)
+                    # A rejected route never grants permission to use the
+                    # waypoint. The existing EGO known-space gate stays active.
+                    for xy in candidate["route"]:
+                        phase,reason=self.move("room-backoff",xy)
+                        legs.append([xy,phase,reason])
+                        self.save()
+                        if phase!="DONE":
+                            break
+                    if not legs or legs[-1][1]!="DONE":
+                        continue
+                    pos=self.pos()
+                    self.live.turn(math.atan2(pt[1]-pos[1],pt[0]-pos[0]))
+                    mission=self.t.new("room-reobserve")
+                    result=self.t.wait_phase(mission,("DONE","FAILED"),230)
+                    row["confirmations"].append([mission,result["phase"],result.get("reason")])
+                    break
         self.save()
         if result["phase"]!="DONE" or result.get("reason")!="observation_standoff_reached":
             return False
@@ -181,6 +212,10 @@ class Search:
             self.live.survey()
             self.visited.append(self.pos()[:2])
             options,canvas=candidates(folder,self.history,self.visited+self.excluded,self.fence)
+            if not options:
+                options=self.restore_branches(folder,canvas)
+                if options:
+                    row["option_source"]="previously_observed_branch"
             cv2.imwrite(str(folder/"map.png"),canvas)
             write_json(folder/"choices.json",options)
             self.log["stage"]="interpret"
@@ -199,7 +234,24 @@ class Search:
                     self.log.update(found=True,outcome="target_confirmed")
                     return
             if not options:
-                self.log["outcome"]="no_reachable_unobserved_view"
+                identity=json.loads((folder/"identity.json").read_text())
+                subject=identity.get("subject")
+                if subject and identity["verdict"] not in ("matched","appearance_conflict"):
+                    xy=[subject["x"],subject["y"]]
+                    if not any(math.dist(xy,p)<.85 for p in self.reviewed):
+                        self.reviewed.append(xy)
+                        poses=KnownRoutes(folder,self.pos()).standoffs(xy)
+                        if poses:
+                            row["identity_review"]=poses[0]
+                            moved=True
+                            for point in poses[0]["route"]:
+                                phase,reason=self.move("room-inspect",point)
+                                if phase!="DONE":
+                                    moved=False
+                                    break
+                            if moved:
+                                continue
+                self.log["outcome"]="observed_target_no_safe_standoff" if target else "no_reachable_unobserved_view"
                 return
             option=next((c for c in options if c["id"]==decision.get("site")),None)
             if option is None:
@@ -207,6 +259,16 @@ class Search:
                     raise RuntimeError("no accepted choice")
                 option=options[0]
                 row["fallback"]="visual_confirmation_failed_geometry_choice"
+            if index==0 and self.args.test_first_site:
+                injected=next((o for o in options if o["id"]==self.args.test_first_site),None)
+                if self.args.test_first_site in ("low-y","high-y") and len(options)>=2:
+                    ordered=sorted(options,key=lambda o:o["y"])
+                    injected=ordered[0 if self.args.test_first_site=="low-y" else -1]
+                if not injected:
+                    raise RuntimeError("requested diagnostic candidate unavailable")
+                row["test_override"]=[option["id"],injected["id"]]
+                option=injected
+            self.branches.extend(o for o in options if o["id"]!=option["id"])
             row["choice"]=option
             self.log["stage"]="transit"
             self.save()
@@ -256,6 +318,7 @@ if __name__=="__main__":
     p.add_argument("--target",required=True)
     p.add_argument("--steps",type=int,default=7)
     p.add_argument("--seconds",type=int,default=960)
+    p.add_argument("--test-first-site",choices=("A","B","C","D","low-y","high-y"),help="Gazebo wrong-branch recovery test only")
     args=p.parse_args()
     args.out.mkdir()
     rospy.init_node("room_search_sitl",anonymous=True)
