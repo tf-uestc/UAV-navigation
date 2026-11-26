@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 
-def candidates(folder):
+def candidates(folder, history=(), visited=(), fence=None):
     survey = json.loads((folder/"views.json").read_text())
     fx, cx = survey["K"][0], survey["K"][2]
     x0, y0, _, _ = survey["frames"][0]["pose"]
@@ -19,9 +19,13 @@ def candidates(folder):
         return (round(mid+(x-x0)/resolution), round(mid-(y-y0)/resolution))
     free = np.zeros((201,201),np.uint8)
     wall = np.zeros_like(free)
-    for frame in survey["frames"]:
+    inputs=[]
+    for prior in (*history, folder):
+        captured=json.loads((prior/"views.json").read_text())
+        inputs.extend((prior,f) for f in captured["frames"])
+    for source,frame in inputs:
         x,y,z,yaw = frame["pose"]
-        dep = np.load(str(folder/(frame["id"]+".npz")))["depth"]
+        dep = np.load(str(source/(frame["id"]+".npz")))["depth"]
         for col in range(0,dep.shape[1],2):
             sample = dep[dep.shape[0]//2-12:dep.shape[0]//2+13,col]
             valid = sample[np.isfinite(sample) & (sample>.2)]
@@ -49,11 +53,20 @@ def candidates(folder):
         wall[ys[valid],xs[valid]]=1
     seen = cv2.morphologyEx(free,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
     clear = cv2.distanceTransform((1-wall).astype(np.uint8),cv2.DIST_L2,5)
-    known = ((seen>0)&(clear>=4)).astype(np.uint8)
+    known = ((seen>0)&(clear>=(7 if fence else 4))).astype(np.uint8)
+    if fence:
+        row,column=np.indices(known.shape)
+        wx=x0+(column-mid)*resolution
+        wy=y0+(mid-row)*resolution
+        allowed=((wx>=fence["x_min"]+.18)&(wx<=fence["x_max"]-.18)&
+                 (wy>=fence["y_min"]+.18)&(wy<=fence["y_max"]-.18))
+        known[~allowed]=0
     frontier = (known & cv2.dilate(1-seen,np.ones((3,3),np.uint8))).astype(np.uint8)
     # Reachability and path cost on observed flight-height cells.
     start=(mid,mid)
     costs={start:0.}
+    lengths={start:0.}
+    parents={}
     queue=[(0.,start)]
     while queue:
         cost,(u,v)=heapq.heappop(queue)
@@ -63,8 +76,11 @@ def candidates(folder):
             a,b=u+du,v+dv
             if not (0<a<200 and 0<b<200 and known[b,a]):
                 continue
-            c=cost+resolution
+            travel=lengths[u,v]+resolution
+            c=cost+resolution*(1+.3/max(.15,clear[b,a]*resolution-.45)) if fence else travel
             if c<costs.get((a,b),float("inf")):
+                parents[a,b]=(u,v)
+                lengths[a,b]=travel
                 costs[a,b]=c
                 heapq.heappush(queue,(c,(a,b)))
     # Score potential views by the rays that reach unseen space without
@@ -74,14 +90,19 @@ def candidates(folder):
     du=np.rint(np.cos(directions)[:,None]*ranges).astype(int)
     dv=np.rint(-np.sin(directions)[:,None]*ranges).astype(int)
     groups=[]
-    for (u,v),cost in costs.items():
-        if u%3 or v%3 or not (.9 <= cost <= 4.2) or clear[v,u]<5:
+    for (u,v),cost in lengths.items():
+        if u%3 or v%3 or not (.9 <= cost <= (6.4 if fence else 4.2)) or clear[v,u]<(8 if fence else 5):
+            continue
+        xy=(x0+(u-mid)*resolution,y0+(mid-v)*resolution)
+        if any(math.dist(xy,p[:2])<.95 for p in visited):
             continue
         a,b=u+du,v+dv
         if np.min(a)<0 or np.max(a)>=201 or np.min(b)<0 or np.max(b)>=201:
             continue
         blocked=np.maximum.accumulate(wall[b,a]>0,axis=1)
         unknown=(seen[b,a]==0)&~blocked
+        if fence:
+            unknown &= allowed[b,a]
         scores=unknown.sum(axis=1)
         # An 85-degree camera sees approximately 17 angular rays.
         sectors=sum(np.roll(scores,k) for k in range(-8,9))
@@ -108,6 +129,30 @@ def candidates(folder):
     cv2.circle(canvas,(4*mid,4*mid),6,(255,100,20),-1)
     for i,g in enumerate(selected):
         g["id"]=chr(65+i)
+        if fence:
+            cursor=tuple(g["cell"])
+            path=[cursor]
+            while cursor!=start:
+                cursor=parents[cursor]
+                path.append(cursor)
+            path.reverse()
+            anchor=0
+            waypoints=[]
+            while anchor<len(path)-1:
+                end=anchor+1
+                for idx in range(anchor+2,len(path)):
+                    a0,b0=path[anchor]
+                    a1,b1=path[idx]
+                    length=max(abs(a1-a0),abs(b1-b0))
+                    aa=np.rint(np.linspace(a0,a1,length+1)).astype(int)
+                    bb=np.rint(np.linspace(b0,b1,length+1)).astype(int)
+                    if not np.all(known[bb,aa]) or length>30:
+                        break
+                    end=idx
+                u,v=path[end]
+                waypoints.append([round(x0+(u-mid)*resolution,3),round(y0+(mid-v)*resolution,3)])
+                anchor=end
+            g["route"]=waypoints
         pos=tuple(4*v for v in g.pop("cell"))
         cv2.circle(canvas,pos,5,(0,0,220),-1)
         cv2.putText(canvas,g["id"],pos,cv2.FONT_HERSHEY_SIMPLEX,.7,(0,0,180),2)

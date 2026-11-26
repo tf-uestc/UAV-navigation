@@ -46,6 +46,7 @@ class Probe:
                 raise TimeoutError("no fresh aligned images")
             time.sleep(.02)
         rgb, depth = self.latest
+        self.last_stamp=rgb.header.stamp.to_sec()
         measured = self.get_pose("survey_camera","world").pose
         q = measured.orientation
         measured_yaw = math.atan2(2*(q.w*q.z+q.x*q.y),1-2*(q.y*q.y+q.z*q.z))
