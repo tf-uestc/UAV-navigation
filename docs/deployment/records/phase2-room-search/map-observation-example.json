@@ -1,0 +1,165 @@
+{
+  "commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+  "example": "dual-1-B",
+  "fused_landmark": {
+    "label": "shelving unit",
+    "x": 5.548,
+    "y": 3.23
+  },
+  "observations": [
+    {
+      "observation": {
+        "step": 0,
+        "view": 0,
+        "box": [
+          108,
+          453,
+          226,
+          762
+        ],
+        "stamp": 32.404,
+        "observer": [
+          0.11945183302115578,
+          0.032963655711504974,
+          1.5364465520646875,
+          -0.011353060218440252
+        ],
+        "x": 5.609,
+        "y": 3.347,
+        "z": 0.686,
+        "support": 3653,
+        "yaw": 0.5430980885568407,
+        "guides_search": true
+      },
+      "rgb": "matrix-4c1ad70/dual-1-B/run/step-00/view0.jpg",
+      "rgb_sha256": "0e53a18ec527a786bc41eed1615b09be87b23362fa835b1d93cdedae57b3d6d2",
+      "depth": "matrix-4c1ad70/dual-1-B/run/step-00/view0.npz",
+      "depth_sha256": "11a7ca86df99876c874524c4b286414761708d70d93398baf445dba1d0825921"
+    },
+    {
+      "observation": {
+        "step": 1,
+        "view": 1,
+        "box": [
+          572,
+          406,
+          800,
+          983
+        ],
+        "stamp": 99.8,
+        "observer": [
+          2.8622062300415356,
+          1.6729186513351675,
+          1.6244520679898116,
+          0.8250349991022704
+        ],
+        "x": 5.439,
+        "y": 2.93,
+        "z": 0.889,
+        "support": 6022,
+        "yaw": 0.45401905230105116,
+        "guides_search": true
+      },
+      "rgb": "matrix-4c1ad70/dual-1-B/run/step-01/view1.jpg",
+      "rgb_sha256": "1900e332723b744d98da36986438fed2c4b557e45a049d0db0231795b2ba9f58",
+      "depth": "matrix-4c1ad70/dual-1-B/run/step-01/view1.npz",
+      "depth_sha256": "651e64219b5b613ef0f6c5c58555915b72eb938f35d3edf181901b734d362c3a"
+    },
+    {
+      "observation": {
+        "step": 2,
+        "view": 0,
+        "box": [
+          0,
+          120,
+          440,
+          998
+        ],
+        "stamp": 155.6,
+        "observer": [
+          4.40145071739695,
+          2.861189807340599,
+          1.5325479598340515,
+          -0.06569864780775135
+        ],
+        "x": 5.596,
+        "y": 3.415,
+        "z": 1.272,
+        "support": 25734,
+        "yaw": 0.43437169464512004,
+        "guides_search": true
+      },
+      "rgb": "matrix-4c1ad70/dual-1-B/run/step-02/view0.jpg",
+      "rgb_sha256": "f371945faa3ce5a478f9ca679ec1e8649e9616a3cb70fb2bca19d631b7e0f623",
+      "depth": "matrix-4c1ad70/dual-1-B/run/step-02/view0.npz",
+      "depth_sha256": "8acb22b1524a9a85a613f1d37b97e5961d7da748421ab507c5721b4ec0b4e506"
+    }
+  ],
+  "conflict": {
+    "case": "absent-1-B",
+    "step": 4,
+    "raw_model_landmarks": [
+      {
+        "label": "blue pole",
+        "guides_search": true,
+        "view": 1,
+        "box": [
+          390,
+          728,
+          435,
+          1000
+        ]
+      }
+    ],
+    "grounded_landmarks": [
+      [
+        "blue pole",
+        {
+          "view": 1,
+          "box": [
+            390,
+            728,
+            435,
+            1000
+          ],
+          "stamp": 327.472,
+          "observer": [
+            3.936610869507064,
+            -2.7413919979009918,
+            1.7012821324313145,
+            0.6864998369138828
+          ],
+          "x": 6.237,
+          "y": -0.124,
+          "z": -0.017,
+          "support": 1170,
+          "yaw": 0.8496824744685831,
+          "guides_search": true
+        }
+      ]
+    ],
+    "task": {
+      "subject": "blue pole",
+      "landmark": "shelving unit",
+      "aliases": [
+        "bookshelf",
+        "cabinet",
+        "rack",
+        "storage unit",
+        "furniture",
+        "shelving unit"
+      ]
+    },
+    "identity_verdict": "reference_unconfirmed",
+    "explanation": {
+      "case": "absent-1-B",
+      "station": 4,
+      "view": 1,
+      "label": "blue pole",
+      "footprint_gap_m": 3.064,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    "rankings_involving_subject": []
+  }
+}

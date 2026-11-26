@@ -1,0 +1,31 @@
+id,pair,kind,seed,mirror,task,arm,attempt,goal,passed,outcome,failure,first_entry_correct,rooms_reached,survey_with_clear_sightline,observation_sites,path_m,seconds,search_api_attempts,detector_api_attempts,api_attempts,detector_observations,object_error_m,true_distance_m,standoff_error_m,failed_checks
+single-1-A,1,single,211,False,single,A,single-1-A,single,False,no_reachable_unobserved_view,,True,[1],True,4,15.42,303.78,8,2,10,2,,,,found target observed_range truth_range exact_rgbd hold
+single-1-B,1,single,211,False,single,B,single-1-B,single,True,target_confirmed,,True,[1],True,3,9.96,251.0,7,4,11,4,0.027603402203936353,2.534571995483275,0.0952897629437599,
+dual-1-B,1,dual,233,False,shelf,B,dual-1-B,shelf,True,target_confirmed,,True,[1],True,3,9.89,253.66,7,4,11,4,0.05265316447747285,2.520424297001875,0.06771179287993423,
+dual-1-A,1,dual,233,False,shelf,A,dual-1-A,shelf,True,target_confirmed,,True,[1],True,3,9.74,237.3,7,3,10,3,0.05811468865391045,2.399451272191646,0.03424132091611787,
+absent-1-A,1,absent,211,False,shelf,A,absent-1-A,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,31.59,552.41,12,0,12,0,,,,
+absent-1-B,1,absent,211,False,shelf,B,absent-1-B,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,30.54,492.6,12,0,12,0,,,,
+single-2-B,2,single,212,True,single,B,single-2-B,single,True,target_confirmed,,True,[-1],True,4,14.11,316.92,8,3,11,3,0.055467567820600985,2.4135982018811313,0.038864446366996486,
+single-2-A,2,single,212,True,single,A,single-2-A,single,False,no_reachable_unobserved_view,,True,[-1],False,2,5.66,136.39,4,0,4,0,,,,found correct_room target observed_range truth_range exact_rgbd hold
+dual-2-A,2,dual,233,False,table,A,dual-2-A,table,True,target_confirmed,,True,[-1],True,3,8.24,212.92,7,3,10,3,0.00865886393010932,2.396666243896113,0.00015359019375482674,
+dual-2-B,2,dual,233,False,table,B,dual-2-B,table,True,target_confirmed,,True,[-1],True,3,7.68,204.95,7,3,10,3,0.04075146800349289,2.417508702724958,0.00948458332079749,
+absent-2-B,2,absent,212,True,shelf,B,absent-2-B,shelf,False,no_reachable_unobserved_view,,True,[-1],False,2,5.43,150.0,4,0,4,0,,,,inspected_requested_room
+absent-2-A,2,absent,212,True,shelf,A,absent-2-A,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,7,27.16,513.6,14,0,14,0,,,,
+single-3-A,3,single,213,False,single,A,single-3-A,single,True,target_confirmed,,True,[1],True,3,10.06,246.73,6,3,9,3,0.06673772073330282,2.505987328106105,0.0013467120146555267,
+single-3-B,3,single,213,False,single,B,single-3-B,single,True,target_confirmed,,True,[1],True,3,10.74,243.45,6,5,11,5,0.026707951373303174,2.4042268867400898,0.017559288319198618,
+dual-3-B,3,dual,251,True,shelf,B,dual-3-B,shelf,False,no_reachable_unobserved_view,,True,"[-1, 1]",True,4,20.1,379.71,9,4,13,4,,,,found target observed_range truth_range exact_rgbd hold
+dual-3-A,3,dual,251,True,shelf,A,dual-3-A,shelf,True,target_confirmed,,True,[-1],True,3,8.73,220.74,7,2,9,2,0.007323381064006216,2.410923724095887,0.05936711349943824,
+absent-3-A,3,absent,213,False,shelf,A,absent-3-A,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,7,32.73,550.57,14,0,14,0,,,,
+absent-3-B,3,absent,213,False,shelf,B,absent-3-B,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,28.36,510.72,12,0,12,0,,,,
+single-4-B,4,single,214,True,single,B,single-4-B,single,True,target_confirmed,,True,[-1],True,3,9.13,213.68,6,2,8,2,0.01170982847299624,2.360139023813255,0.003957040888651342,
+single-4-A,4,single,214,True,single,A,single-4-A,single,True,target_confirmed,,True,[-1],True,3,8.85,203.86,6,2,8,2,0.016047168792066704,2.2477426187453973,0.07253025178377381,
+dual-4-A,4,dual,251,True,table,A,dual-4-A,table,False,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,33.84,533.92,14,2,16,2,,,,found target observed_range truth_range exact_rgbd hold
+dual-4-B,4,dual,251,True,table,B,dual-4-B,table,True,target_confirmed,,True,[1],True,3,10.05,240.56,7,3,10,3,0.029796023481463593,2.393766798938418,0.03334960554533373,
+absent-4-B,4,absent,214,True,shelf,B,absent-4-B,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,27.12,467.44,12,0,12,0,,,,
+absent-4-A,4,absent,214,True,shelf,A,absent-4-A,shelf,True,no_reachable_unobserved_view,,True,[-1],True,3,9.47,226.6,6,0,6,0,,,,
+single-5-A,5,single,215,False,single,A,single-5-A,single,True,target_confirmed,,True,[1],True,3,8.81,221.06,6,2,8,2,0.04039665101564153,2.2931174950637625,0.07077748208049961,
+single-5-B,5,single,215,False,single,B,single-5-B,single,False,no_reachable_unobserved_view,,True,[1],True,4,14.59,308.61,8,2,10,2,,,,found target observed_range truth_range exact_rgbd hold
+dual-5-B,5,dual,277,False,shelf,B,dual-5-B,shelf,True,target_confirmed,,True,[1],True,3,9.72,248.88,7,4,11,4,0.03703739856587605,2.4930890394181513,0.08521489988111064,
+dual-5-A,5,dual,277,False,shelf,A,dual-5-A,shelf,True,target_confirmed,,True,[1],True,3,9.34,249.85,7,4,11,4,0.018253553010135325,2.5271773252791436,0.10440155053211964,
+absent-5-A,5,absent,215,False,shelf,A,absent-5-A,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,30.37,515.92,12,0,12,0,,,,
+absent-5-B,5,absent,215,False,shelf,B,absent-5-B,shelf,True,no_reachable_unobserved_view,,True,"[-1, 1]",True,6,31.04,522.51,12,0,12,0,,,,

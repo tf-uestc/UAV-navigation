@@ -1,0 +1,47 @@
+{
+  "case": "dual-3-B",
+  "mission": "room-reobserve-63b87390",
+  "desired": [
+    4.150440830030657,
+    -2.925868311669232,
+    1.6
+  ],
+  "odom_at_authorize": [
+    4.057097434997559,
+    -3.059199333190918,
+    1.6713227033615112
+  ],
+  "requested_step_3d_m": 0.1776994054889196,
+  "requested_step_horizontal_m": 0.1627579512537601,
+  "failed_reason": "planning_timeout",
+  "close_to_matching_goal_lines": 602,
+  "first_and_last": [
+    [
+      [
+        4.06,
+        -3.06,
+        1.67
+      ],
+      [
+        4.15,
+        -2.93,
+        1.6
+      ],
+      0.1729
+    ],
+    [
+      [
+        4.07,
+        -2.99,
+        1.69
+      ],
+      [
+        4.15,
+        -2.93,
+        1.6
+      ],
+      0.1345
+    ]
+  ],
+  "source_threshold": "install04/ego-planner/src/planner/plan_manage/src/planner_manager.cpp:54"
+}

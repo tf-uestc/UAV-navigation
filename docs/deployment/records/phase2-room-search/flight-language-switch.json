@@ -1,0 +1,158 @@
+{
+  "commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+  "measurement": "First Gazebo model-center sample past entry plane; high-y > 1 and low-y <= 1. Each arm flies separately with live sensors.",
+  "cases": [
+    {
+      "case": "dual-1-B",
+      "seed": 233,
+      "layout": "left",
+      "instruction_role": "shelf",
+      "arm": "B",
+      "first_entry_plane_x": 3.32744,
+      "ground_truth_first_entry": [
+        92.772,
+        3.369178045931338,
+        2.5416488464298794,
+        1.963668478828007
+      ],
+      "measured_side": 1,
+      "instructed_side": 1,
+      "first_correct": true,
+      "end_to_end_passed": true,
+      "trajectory_sha256": "cb02e4d0edfde3d9f426351439002c88dd77e63519a56a597625720aba982738"
+    },
+    {
+      "case": "dual-1-A",
+      "seed": 233,
+      "layout": "left",
+      "instruction_role": "shelf",
+      "arm": "A",
+      "first_entry_plane_x": 3.32744,
+      "ground_truth_first_entry": [
+        96.156,
+        3.3552059976903292,
+        2.3364537201554216,
+        1.8773163302944729
+      ],
+      "measured_side": 1,
+      "instructed_side": 1,
+      "first_correct": true,
+      "end_to_end_passed": true,
+      "trajectory_sha256": "bfeccd1e302cfb6c0636c24438e9b42fdc31040a7cbc24a07caaed95843a27fb"
+    },
+    {
+      "case": "dual-2-A",
+      "seed": 233,
+      "layout": "left",
+      "instruction_role": "table",
+      "arm": "A",
+      "first_entry_plane_x": 3.32744,
+      "ground_truth_first_entry": [
+        89.064,
+        3.379311102706831,
+        -0.7703422509479997,
+        1.8858495046920174
+      ],
+      "measured_side": -1,
+      "instructed_side": -1,
+      "first_correct": true,
+      "end_to_end_passed": true,
+      "trajectory_sha256": "2ea1aca3de6676e134466d0a617b01dfe4db0f77c3ef8f8fb5fbb4360d1eeffd"
+    },
+    {
+      "case": "dual-2-B",
+      "seed": 233,
+      "layout": "left",
+      "instruction_role": "table",
+      "arm": "B",
+      "first_entry_plane_x": 3.32744,
+      "ground_truth_first_entry": [
+        91.748,
+        3.354677116910477,
+        -0.7358600765720765,
+        1.9398510565291853
+      ],
+      "measured_side": -1,
+      "instructed_side": -1,
+      "first_correct": true,
+      "end_to_end_passed": true,
+      "trajectory_sha256": "9161409f3a7ac0de033500d1f69f146a04955c85a01c7ff22ca6723bdfa5b6fd"
+    },
+    {
+      "case": "dual-3-B",
+      "seed": 251,
+      "layout": "right",
+      "instruction_role": "shelf",
+      "arm": "B",
+      "first_entry_plane_x": 3.26564,
+      "ground_truth_first_entry": [
+        89.664,
+        3.2999907444554872,
+        -0.7500140394296516,
+        1.7966149938231752
+      ],
+      "measured_side": -1,
+      "instructed_side": -1,
+      "first_correct": true,
+      "end_to_end_passed": false,
+      "trajectory_sha256": "4a161de39d9758cf474db1dac0bb3e9b270fc66ce3f2453cfe49ccfa18e7bb39"
+    },
+    {
+      "case": "dual-3-A",
+      "seed": 251,
+      "layout": "right",
+      "instruction_role": "shelf",
+      "arm": "A",
+      "first_entry_plane_x": 3.26564,
+      "ground_truth_first_entry": [
+        92.956,
+        3.2778694953888863,
+        -0.7638917199914121,
+        1.821567910776492
+      ],
+      "measured_side": -1,
+      "instructed_side": -1,
+      "first_correct": true,
+      "end_to_end_passed": true,
+      "trajectory_sha256": "3dc6fa93ed0712c587d06bf56189b8b3475be08e20bb147e3b47981e101fcb96"
+    },
+    {
+      "case": "dual-4-A",
+      "seed": 251,
+      "layout": "right",
+      "instruction_role": "table",
+      "arm": "A",
+      "first_entry_plane_x": 3.26564,
+      "ground_truth_first_entry": [
+        97.856,
+        3.3248414071904024,
+        2.3228287386223774,
+        1.775270607527429
+      ],
+      "measured_side": 1,
+      "instructed_side": 1,
+      "first_correct": true,
+      "end_to_end_passed": false,
+      "trajectory_sha256": "792f8fe53917845430b86eedfff31c167f60b836f01f12663b1afd9cece064a7"
+    },
+    {
+      "case": "dual-4-B",
+      "seed": 251,
+      "layout": "right",
+      "instruction_role": "table",
+      "arm": "B",
+      "first_entry_plane_x": 3.26564,
+      "ground_truth_first_entry": [
+        93.78,
+        3.2739789992760553,
+        2.2754192045046757,
+        1.8929816965561947
+      ],
+      "measured_side": 1,
+      "instructed_side": 1,
+      "first_correct": true,
+      "end_to_end_passed": true,
+      "trajectory_sha256": "b51cc52601373c0aa7df0c35c414a7ac55da8d67ec2862ff61d3a17699ab244f"
+    }
+  ]
+}

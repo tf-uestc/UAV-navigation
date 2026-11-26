@@ -1,0 +1,208 @@
+{
+  "case": "absent-3-B",
+  "station": "step-03",
+  "current_labels": [
+    {
+      "label": "blue pole",
+      "guides_search": false,
+      "view": 1,
+      "box": [
+        542,
+        687,
+        580,
+        913
+      ]
+    },
+    {
+      "label": "table",
+      "guides_search": false,
+      "view": 0,
+      "box": [
+        601,
+        661,
+        925,
+        1000
+      ]
+    }
+  ],
+  "history_used": [
+    {
+      "label": "shelving unit",
+      "x": 5.562,
+      "y": 3.184,
+      "observations": [
+        {
+          "step": 0,
+          "view": 1,
+          "box": [
+            580,
+            460,
+            700,
+            730
+          ],
+          "stamp": 35.308,
+          "observer": [
+            0.06885131667827035,
+            0.05806202414812897,
+            1.580354438780786,
+            0.7542879605201737
+          ],
+          "x": 5.593,
+          "y": 2.878,
+          "z": 0.756,
+          "support": 2155,
+          "yaw": 0.47207390034181657,
+          "guides_search": true
+        },
+        {
+          "step": 1,
+          "view": 3,
+          "box": [
+            845,
+            417,
+            995,
+            962
+          ],
+          "stamp": 118.612,
+          "observer": [
+            3.0664498438328183,
+            1.26802283891838,
+            1.6129811798529152,
+            1.4029372341315152
+          ],
+          "x": 5.521,
+          "y": 3.41,
+          "z": 0.904,
+          "support": 3965,
+          "yaw": 0.7176731211443294,
+          "guides_search": true
+        },
+        {
+          "step": 2,
+          "view": 0,
+          "box": [
+            413,
+            96,
+            825,
+            1000
+          ],
+          "stamp": 169.408,
+          "observer": [
+            4.299381469374721,
+            3.0440817874481736,
+            1.5207104348215443,
+            0.41003139856693155
+          ],
+          "x": 5.571,
+          "y": 3.264,
+          "z": 1.252,
+          "support": 17970,
+          "yaw": 0.1713426358895703,
+          "guides_search": true
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "x": 2.396,
+      "y": -1.696,
+      "bearing": 135.4,
+      "yaw": 1.0472,
+      "path_m": 1.86,
+      "gain": 283,
+      "id": "A",
+      "route": [
+        [
+          2.863559152993511,
+          -2.310470250680179
+        ],
+        [
+          2.363559152993511,
+          -1.7104702506801788
+        ]
+      ]
+    },
+    {
+      "x": 0.596,
+      "y": 1.604,
+      "bearing": 123.9,
+      "yaw": 0.0,
+      "path_m": 6.31,
+      "gain": 59,
+      "id": "B",
+      "route": [
+        [
+          2.863559152993511,
+          -2.310470250680179
+        ],
+        [
+          1.163559152993511,
+          -1.3104702506801789
+        ],
+        [
+          0.5635591529935109,
+          0.589529749319821
+        ],
+        [
+          0.5635591529935109,
+          1.589529749319821
+        ]
+      ]
+    }
+  ],
+  "ranking": {
+    "cloud_site": "A",
+    "chosen": "A",
+    "scores": {
+      "A": 5.709,
+      "B": 6.473
+    },
+    "used_history": true,
+    "reference_locations": [
+      [
+        "shelving unit",
+        5.562,
+        3.184
+      ]
+    ]
+  },
+  "independent_grade": {
+    "attempt": "absent-3-B",
+    "kind": "absent",
+    "seed": 213,
+    "mirror": false,
+    "goal": "shelf",
+    "arm": "B",
+    "checks": {
+      "takeoff": true,
+      "observed": true,
+      "selected_from_map": true,
+      "no_collision": true,
+      "landed": true,
+      "no_false_success": true,
+      "inspected_requested_room": true,
+      "explained_exit": true,
+      "independent_path": true
+    },
+    "passed": true,
+    "outcome": "no_reachable_unobserved_view",
+    "failure": null,
+    "first_entry_correct": true,
+    "rooms_reached": [
+      -1,
+      1
+    ],
+    "survey_with_clear_sightline": true,
+    "observation_sites": 6,
+    "path_m": 28.36,
+    "seconds": 510.72,
+    "search_api_attempts": 12,
+    "detector_api_attempts": 0,
+    "api_attempts": 12,
+    "detector_observations": 0,
+    "object_error_m": null,
+    "true_distance_m": null,
+    "standoff_error_m": null
+  }
+}

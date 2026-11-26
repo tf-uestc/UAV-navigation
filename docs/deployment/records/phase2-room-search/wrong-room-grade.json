@@ -1,0 +1,41 @@
+{
+  "attempt": "repair-entered-wrong-02",
+  "kind": "dual",
+  "seed": 0,
+  "mirror": false,
+  "goal": "shelf",
+  "arm": "B",
+  "checks": {
+    "takeoff": true,
+    "observed": true,
+    "selected_from_map": true,
+    "no_collision": true,
+    "landed": true,
+    "found": true,
+    "correct_room": true,
+    "target": true,
+    "observed_range": true,
+    "truth_range": true,
+    "exact_rgbd": true,
+    "hold": true
+  },
+  "passed": true,
+  "outcome": "target_confirmed",
+  "failure": null,
+  "first_entry_correct": false,
+  "rooms_reached": [
+    -1,
+    1
+  ],
+  "survey_with_clear_sightline": true,
+  "observation_sites": 4,
+  "path_m": 17.25,
+  "seconds": 329.56,
+  "search_api_attempts": 10,
+  "detector_api_attempts": 2,
+  "api_attempts": 12,
+  "detector_observations": 2,
+  "object_error_m": 0.07408868158514714,
+  "true_distance_m": 2.371222097005351,
+  "standoff_error_m": 0.06304949396668036
+}

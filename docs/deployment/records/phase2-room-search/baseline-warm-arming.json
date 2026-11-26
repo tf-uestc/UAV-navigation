@@ -1,0 +1,22 @@
+{
+  "session_frames": "sim-20261126-202403",
+  "px4_sha256": "3ad6c5e427e7b91d123baecbfd028c158d0935549bd31e26f31db000b0a03d95",
+  "warnings_after_final_landing": [
+    "WARN  [health_and_arming_checks] Preflight Fail: vertical velocity unstable",
+    "WARN  [health_and_arming_checks] Preflight Fail: velocity estimate error",
+    "WARN  [health_and_arming_checks] Preflight Fail: height estimate not stable",
+    "WARN  [health_and_arming_checks] Preflight Fail: vertical velocity unstable",
+    "WARN  [health_and_arming_checks] Preflight Fail: velocity estimate error",
+    "WARN  [health_and_arming_checks] Preflight Fail: height estimate not stable"
+  ],
+  "attempts": {
+    "baseline-warm-left": {
+      "mavros_arm_rejections": 9,
+      "ground_receipt": "landed and disarmed"
+    },
+    "baseline-warm-left-retry": {
+      "mavros_arm_rejections": 9,
+      "ground_receipt": "landed and disarmed"
+    }
+  }
+}

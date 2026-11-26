@@ -20,6 +20,19 @@ A 和 B 均使用当前八图、累计几何地图、已观察位置和同一飞
 
 任务进程检查 ROS 仿真时钟及 Gazebo 夹具。判断目标是否找到依据本轮视觉和实测深度。世界中的杆和家具坐标只进入造景、相机遮挡审计及飞行完成后的独立评分。系统分别报告找到、可达候选耗尽、预算用尽和故障。目标缺席且未进入要求搜索的房间时，即使飞机落地也计为未通过。
 
+每次常规选点请求实际包含八张带机位朝向的照片和一张几何候选图。A 使用当站图像、位置及候选距离等数据。B 另外收到先前观察到的地标名称、地图坐标和观察位置。目标的身份和深度仍需在当前视点重新确认。生成模型与传感器输入中的位置关系可以影响首门选择，因此完整飞行还按首次进门、视觉确认及最终停靠分别评分。
+
+## 离线复核
+
+本地证据包位于开发目录的 `.local-backups/phase2-room-search/`。将 ZIP 解压到独立目录后，使用包含 NumPy 和 OpenCV 的 Python 3 环境，在正式仓库根目录运行以下两个命令。把 `/path/to/unpacked` 替换为包含 `manifest.json` 的解压目录。这两个程序使用归档输入，无需连接 Gazebo 或调用云端模型。
+
+```bash
+python3 tools/phase2/analysis/audit_pairs.py /path/to/unpacked /tmp/room-paired-audit.json
+python3 tools/phase2/analysis/audit_landmarks.py /path/to/unpacked "$PWD" /tmp/room-landmark-audit.json
+```
+
+ZIP 收录逐轮评分、真值与任务轨迹、规划日志、云端收据、每站八张图和导航栅格。每条已入图的语义观测都有对应原始深度帧，其余全景深度帧在索引中保留校验值，完整数据保存在实例数据盘。使用 `archive-index.json` 可以从轮次定位到原文件。
+
 ## 试验入口
 
 从正式仓库启动 `tools/phase2/run_flight.sh` 可以执行一轮。通过 `PHASE2_ROOM_KIND`、`PHASE2_ROOM_SEED` 和 `PHASE2_LAYOUT` 设置评测场景，`--target` 向任务传入自然语言。实例中的现有密钥由运行环境加载。

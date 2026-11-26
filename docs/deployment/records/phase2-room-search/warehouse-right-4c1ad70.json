@@ -1,0 +1,19 @@
+{
+  "passed": false,
+  "checks": {
+    "start_occluded": true,
+    "distinct_views": true,
+    "start_drift_under_envelope": true,
+    "model_selected": true,
+    "correct_landmark_side": false,
+    "observation_reached": true,
+    "correct_target": false,
+    "fresh_frame": true,
+    "visual_standoff": true,
+    "physics": true,
+    "landing": true
+  },
+  "estimated_surface_standoff_m": 2.4719541563256007,
+  "target_center_m": 4.3491220601763505,
+  "attempt": "regression-4c1ad70-warehouse-right"
+}

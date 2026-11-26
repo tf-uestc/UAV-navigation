@@ -1,0 +1,2 @@
+camera (100, 100) depth_ray_seen True obstacle_here False nearest_projected_obstacle_m 0.639 nearest_routable_dist 0.1 standoff_count 0
+odom_at_detection (100, 101) depth_ray_seen True obstacle_here False nearest_projected_obstacle_m 0.659 nearest_routable_dist 0.1 standoff_count 0

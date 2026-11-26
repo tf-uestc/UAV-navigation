@@ -1,0 +1,83 @@
+{
+  "design": "Two supplementary cold Gazebo flights with the existing warehouse memory-map mode, right then left. Separate from the two original warehouse regressions and from the 30 room flights.",
+  "cases": {
+    "right": {
+      "commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+      "mode": "memory-map",
+      "ground": true,
+      "grade": {
+        "passed": true,
+        "checks": {
+          "start_occluded": true,
+          "distinct_views": true,
+          "start_drift_under_envelope": true,
+          "model_selected": true,
+          "correct_landmark_side": true,
+          "observation_reached": true,
+          "correct_target": true,
+          "fresh_frame": true,
+          "visual_standoff": true,
+          "physics": true,
+          "landing": true
+        },
+        "estimated_surface_standoff_m": 2.333497037676208,
+        "target_center_m": 2.756224045679284,
+        "attempt": "right"
+      },
+      "object_error_m": 0.4529067645849848,
+      "decoy_error_m": 2.865689932775485,
+      "cloud_rank": {
+        "site": "A",
+        "visible_target": false,
+        "landmark_views": [
+          7
+        ],
+        "reason": "The shelf is observed in view 7 at coordinates (3.07, -2.7). Site A is located at (1.824, -1.952), which places it directly adjacent to the observed shelving unit. In contrast, site B is far from this landmark."
+      },
+      "visual": [
+        "DONE",
+        "observation_standoff_reached"
+      ],
+      "failure": null
+    },
+    "left": {
+      "commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+      "mode": "memory-map",
+      "ground": true,
+      "grade": {
+        "passed": true,
+        "checks": {
+          "start_occluded": true,
+          "distinct_views": true,
+          "start_drift_under_envelope": true,
+          "model_selected": true,
+          "correct_landmark_side": true,
+          "observation_reached": true,
+          "correct_target": true,
+          "fresh_frame": true,
+          "visual_standoff": true,
+          "physics": true,
+          "landing": true
+        },
+        "estimated_surface_standoff_m": 2.363509469051682,
+        "target_center_m": 2.694008416712174,
+        "attempt": "left"
+      },
+      "object_error_m": 0.3336885730052824,
+      "decoy_error_m": 2.6802608626406452,
+      "cloud_rank": {
+        "site": "B",
+        "visible_target": false,
+        "landmark_views": [
+          0
+        ],
+        "reason": "The tall shelving unit (view 1) is located at coordinates x=3.1, y=2.51, which places it in the upper-right quadrant relative to the observer's position at the origin. Candidate site B is also located in the upper-right quadrant (x=1.819, y=2.235), aligning with the direction of the observed shelf landmark. Candidate A is in the lower-right quadrant, far from the shelf."
+      },
+      "visual": [
+        "DONE",
+        "observation_standoff_reached"
+      ],
+      "failure": null
+    }
+  }
+}

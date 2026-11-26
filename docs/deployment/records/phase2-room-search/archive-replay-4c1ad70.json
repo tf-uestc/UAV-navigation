@@ -1,0 +1,16 @@
+{
+  "flight_commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+  "archive_bytes": 162336062,
+  "archive_sha256": "38109ccfcf9c19c52cd5c89097cf8e0f0581b23ed69ff8c955bcb8cf77b84ef4",
+  "original_and_recomputed_flight_grades": 30,
+  "matching_paired_audits": 30,
+  "matching_object_map_audits": 30,
+  "unique_depth_frames_for_all_mapped_observations": 168,
+  "all_survey_depth_hashes": 968,
+  "mapped_observations": 214,
+  "rgbd_backed_observations": 214,
+  "minimum_positive_physics_witness_contacts": 33685,
+  "minimum_physics_message_count": 72519,
+  "maximum_last_physics_sample_gap_s": 0.004,
+  "trials_with_iris_obstacle_contacts": 0
+}

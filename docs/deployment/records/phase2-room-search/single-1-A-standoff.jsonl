@@ -1,0 +1,1 @@
+{"attempt": "single-1-A", "step": 2, "pose": [4.598913669586182, 2.6777257919311523, 1.6062198877334595], "target": [5.510415955858254, 1.0607951322272047, 0.6469498082454825], "observed_surface_m": 1.856152250266626, "start_known": false, "survivors": {"reachable": 0, "within_travel": 0, "clearance": 0, "range": 0, "angle": 0, "sightline": 0}, "actual_candidates": 0}

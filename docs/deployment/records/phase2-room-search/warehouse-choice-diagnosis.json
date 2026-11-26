@@ -1,0 +1,164 @@
+{
+  "method": "Offline consistency check using only the original model-reported landmark view indices and measured RGB-D camera yaw. Candidate direction is compared to the circular mean of those view yaws. Layout and object truth are used only after choosing for diagnosis. This is not a flight or an identity verification.",
+  "cases": [
+    {
+      "case": "baseline-cold-left",
+      "input_sha256": "abc32484bb48979429fcde3dcfd917a4d2d1685285d5d1aad4e43c2c7982bcd1",
+      "claimed_visible": false,
+      "referenced_view_indices": [
+        1
+      ],
+      "view_yaws_deg": [
+        44.74
+      ],
+      "mean_reported_view_direction_deg": 44.74,
+      "candidates": [
+        {
+          "id": "A",
+          "bearing": -49.6,
+          "difference_deg": 94.34
+        },
+        {
+          "id": "B",
+          "bearing": 52.3,
+          "difference_deg": 7.56
+        }
+      ],
+      "actual_selected": "B",
+      "nearest_reported_observation_direction": "B",
+      "offline_nearest_correct_side": true,
+      "flown_actual_correct_side": true,
+      "recorded_target_error_m": 0.31575387838955193,
+      "recorded_decoy_error_m": 2.6476993059811194,
+      "estimated_standoff_m": 2.4458918922313253
+    },
+    {
+      "case": "baseline-cold-right",
+      "input_sha256": "206c073896e0e14ea0f71b542549d0a7d1d946242cefed6881805f77c7c6e029",
+      "claimed_visible": false,
+      "referenced_view_indices": [
+        0,
+        7
+      ],
+      "view_yaws_deg": [
+        -0.37,
+        -45.22
+      ],
+      "mean_reported_view_direction_deg": -22.79,
+      "candidates": [
+        {
+          "id": "A",
+          "bearing": 52.3,
+          "difference_deg": 75.09
+        },
+        {
+          "id": "B",
+          "bearing": -53.5,
+          "difference_deg": 30.71
+        }
+      ],
+      "actual_selected": "B",
+      "nearest_reported_observation_direction": "B",
+      "offline_nearest_correct_side": true,
+      "flown_actual_correct_side": true,
+      "recorded_target_error_m": null,
+      "recorded_decoy_error_m": null,
+      "estimated_standoff_m": null
+    },
+    {
+      "case": "baseline-warm-right",
+      "input_sha256": "a48ed3e8da8014409b0ffb53f9f0d801fa6fce147b4c311605e129f5f03fd120",
+      "claimed_visible": false,
+      "referenced_view_indices": [
+        7
+      ],
+      "view_yaws_deg": [
+        -45.77
+      ],
+      "mean_reported_view_direction_deg": -45.77,
+      "candidates": [
+        {
+          "id": "A",
+          "bearing": 48.2,
+          "difference_deg": 93.97
+        },
+        {
+          "id": "B",
+          "bearing": -61.7,
+          "difference_deg": 15.93
+        }
+      ],
+      "actual_selected": "B",
+      "nearest_reported_observation_direction": "B",
+      "offline_nearest_correct_side": true,
+      "flown_actual_correct_side": true,
+      "recorded_target_error_m": 0.3309189181432776,
+      "recorded_decoy_error_m": 2.8799607183114335,
+      "estimated_standoff_m": 2.4391424165977305
+    },
+    {
+      "case": "regression-4c1ad70-warehouse-left",
+      "input_sha256": "b05035eb9c1d0ab65ba57b347f2ab539fd0e529336e50a6af13cfadf04c6b806",
+      "claimed_visible": false,
+      "referenced_view_indices": [
+        1
+      ],
+      "view_yaws_deg": [
+        43.5
+      ],
+      "mean_reported_view_direction_deg": 43.5,
+      "candidates": [
+        {
+          "id": "A",
+          "bearing": -49.6,
+          "difference_deg": 93.1
+        },
+        {
+          "id": "B",
+          "bearing": 52.3,
+          "difference_deg": 8.8
+        }
+      ],
+      "actual_selected": "B",
+      "nearest_reported_observation_direction": "B",
+      "offline_nearest_correct_side": true,
+      "flown_actual_correct_side": true,
+      "recorded_target_error_m": 0.3291872065614361,
+      "recorded_decoy_error_m": 2.712719720965269,
+      "estimated_standoff_m": 2.4065620940333
+    },
+    {
+      "case": "regression-4c1ad70-warehouse-right",
+      "input_sha256": "86da9b0690a938a75a63a1f4157203f040862c804e78d213c2492e0585ae0c22",
+      "claimed_visible": true,
+      "referenced_view_indices": [
+        0,
+        7
+      ],
+      "view_yaws_deg": [
+        -0.29,
+        -45.17
+      ],
+      "mean_reported_view_direction_deg": -22.73,
+      "candidates": [
+        {
+          "id": "A",
+          "bearing": -49.6,
+          "difference_deg": 26.87
+        },
+        {
+          "id": "B",
+          "bearing": 52.3,
+          "difference_deg": 75.03
+        }
+      ],
+      "actual_selected": "B",
+      "nearest_reported_observation_direction": "A",
+      "offline_nearest_correct_side": true,
+      "flown_actual_correct_side": false,
+      "recorded_target_error_m": 2.658899208034732,
+      "recorded_decoy_error_m": 0.3149810304302935,
+      "estimated_standoff_m": 2.4719541563256007
+    }
+  ]
+}

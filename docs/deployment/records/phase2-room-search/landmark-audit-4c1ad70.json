@@ -1,0 +1,1154 @@
+{
+  "commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+  "graded": 30,
+  "totals": {
+    "snapshots": 121,
+    "entries": 123,
+    "multi_station_entries": 42,
+    "observations": 214,
+    "backed_observations": 214,
+    "historical_references": 1,
+    "backed_historical_references": 1
+  },
+  "errors": {},
+  "directed_furniture_points": 82,
+  "within_half_meter": 67,
+  "median_footprint_gap_m": 0.0,
+  "subject_marked_as_reference": [
+    {
+      "case": "absent-1-B",
+      "station": 4,
+      "view": 1,
+      "label": "blue pole",
+      "footprint_gap_m": 3.064,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "dual-2-A",
+      "station": 2,
+      "view": 1,
+      "label": "blue pole",
+      "footprint_gap_m": 2.856,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "dual-2-B",
+      "station": 2,
+      "view": 2,
+      "label": "blue pole",
+      "footprint_gap_m": 2.09,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "absent-2-A",
+      "station": 5,
+      "view": 7,
+      "label": "blue pole",
+      "footprint_gap_m": 3.886,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "absent-3-A",
+      "station": 4,
+      "view": 1,
+      "label": "blue pole",
+      "footprint_gap_m": 3.888,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": true
+    },
+    {
+      "case": "dual-4-B",
+      "station": 2,
+      "view": 6,
+      "label": "blue pole",
+      "footprint_gap_m": 1.992,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "absent-4-B",
+      "station": 4,
+      "view": 6,
+      "label": "blue pole",
+      "footprint_gap_m": 3.798,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "dual-5-B",
+      "station": 2,
+      "view": 6,
+      "label": "blue pole",
+      "footprint_gap_m": 1.952,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "absent-5-A",
+      "station": 4,
+      "view": 1,
+      "label": "blue pole",
+      "footprint_gap_m": 3.813,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    },
+    {
+      "case": "absent-5-B",
+      "station": 4,
+      "view": 1,
+      "label": "blue pole",
+      "footprint_gap_m": 3.023,
+      "subject_marked_as_reference": true,
+      "used_in_same_station_ranking": false
+    }
+  ],
+  "flights": {
+    "single-1-A": {
+      "snapshots": 4,
+      "entries": 3,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-1-B": {
+      "snapshots": 3,
+      "entries": 4,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-1-B": {
+      "snapshots": 3,
+      "entries": 2,
+      "multi_station_entries": 1,
+      "observations": 4,
+      "backed_observations": 4,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.026,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-1-A": {
+      "snapshots": 3,
+      "entries": 1,
+      "multi_station_entries": 1,
+      "observations": 3,
+      "backed_observations": 3,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 3,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-1-A": {
+      "snapshots": 6,
+      "entries": 8,
+      "multi_station_entries": 2,
+      "observations": 13,
+      "backed_observations": 13,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.01,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 6,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-1-B": {
+      "snapshots": 6,
+      "entries": 5,
+      "multi_station_entries": 2,
+      "observations": 8,
+      "backed_observations": 8,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.004,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 4,
+          "view": 1,
+          "label": "blue pole",
+          "footprint_gap_m": 3.064,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-2-B": {
+      "snapshots": 4,
+      "entries": 6,
+      "multi_station_entries": 2,
+      "observations": 11,
+      "backed_observations": 11,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-2-A": {
+      "snapshots": 2,
+      "entries": 4,
+      "multi_station_entries": 0,
+      "observations": 4,
+      "backed_observations": 4,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-2-A": {
+      "snapshots": 3,
+      "entries": 4,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 2,
+          "view": 1,
+          "label": "blue pole",
+          "footprint_gap_m": 2.856,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-2-B": {
+      "snapshots": 3,
+      "entries": 3,
+      "multi_station_entries": 2,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 7,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 1,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 2,
+          "view": 2,
+          "label": "blue pole",
+          "footprint_gap_m": 2.09,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-2-B": {
+      "snapshots": 2,
+      "entries": 9,
+      "multi_station_entries": 0,
+      "observations": 10,
+      "backed_observations": 10,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 5,
+          "label": "shelving unit",
+          "footprint_gap_m": 1.701,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-2-A": {
+      "snapshots": 7,
+      "entries": 4,
+      "multi_station_entries": 2,
+      "observations": 10,
+      "backed_observations": 10,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 5,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 3,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 3,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 7,
+          "label": "blue pole",
+          "footprint_gap_m": 3.886,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-3-A": {
+      "snapshots": 3,
+      "entries": 3,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-3-B": {
+      "snapshots": 3,
+      "entries": 4,
+      "multi_station_entries": 1,
+      "observations": 5,
+      "backed_observations": 5,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-3-B": {
+      "snapshots": 4,
+      "entries": 4,
+      "multi_station_entries": 2,
+      "observations": 7,
+      "backed_observations": 7,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 7,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-3-A": {
+      "snapshots": 3,
+      "entries": 4,
+      "multi_station_entries": 1,
+      "observations": 5,
+      "backed_observations": 5,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "tall shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-3-A": {
+      "snapshots": 7,
+      "entries": 5,
+      "multi_station_entries": 3,
+      "observations": 11,
+      "backed_observations": 11,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 6,
+          "view": 6,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 4,
+          "view": 1,
+          "label": "blue pole",
+          "footprint_gap_m": 3.888,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 4,
+          "view": 7,
+          "label": "shelving unit",
+          "footprint_gap_m": 6.568,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": [
+        {
+          "station": "step-04",
+          "chosen": "A",
+          "same_input_choice_ignoring_subject": "A",
+          "used_history": false
+        }
+      ]
+    },
+    "absent-3-B": {
+      "snapshots": 6,
+      "entries": 4,
+      "multi_station_entries": 2,
+      "observations": 9,
+      "backed_observations": 9,
+      "historical_references": 1,
+      "backed_historical_references": 1,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.065,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 3,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 6,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-4-B": {
+      "snapshots": 3,
+      "entries": 4,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-4-A": {
+      "snapshots": 3,
+      "entries": 3,
+      "multi_station_entries": 1,
+      "observations": 5,
+      "backed_observations": 5,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-4-A": {
+      "snapshots": 6,
+      "entries": 8,
+      "multi_station_entries": 2,
+      "observations": 12,
+      "backed_observations": 12,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 3,
+          "label": "table",
+          "footprint_gap_m": 0.022,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 6,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 3,
+          "view": 1,
+          "label": "table",
+          "footprint_gap_m": 6.353,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 4,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 6.291,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-4-B": {
+      "snapshots": 3,
+      "entries": 4,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "table",
+          "footprint_gap_m": 0.1,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 3,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 7,
+          "label": "table",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 2,
+          "view": 6,
+          "label": "blue pole",
+          "footprint_gap_m": 1.992,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-4-B": {
+      "snapshots": 6,
+      "entries": 3,
+      "multi_station_entries": 2,
+      "observations": 8,
+      "backed_observations": 8,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 7,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 4,
+          "view": 6,
+          "label": "blue pole",
+          "footprint_gap_m": 3.798,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-4-A": {
+      "snapshots": 3,
+      "entries": 2,
+      "multi_station_entries": 1,
+      "observations": 4,
+      "backed_observations": 4,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 6,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-5-A": {
+      "snapshots": 3,
+      "entries": 2,
+      "multi_station_entries": 1,
+      "observations": 4,
+      "backed_observations": 4,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "single-5-B": {
+      "snapshots": 4,
+      "entries": 3,
+      "multi_station_entries": 1,
+      "observations": 6,
+      "backed_observations": 6,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-5-B": {
+      "snapshots": 3,
+      "entries": 3,
+      "multi_station_entries": 1,
+      "observations": 5,
+      "backed_observations": 5,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 2,
+          "view": 6,
+          "label": "blue pole",
+          "footprint_gap_m": 1.952,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "dual-5-A": {
+      "snapshots": 3,
+      "entries": 3,
+      "multi_station_entries": 1,
+      "observations": 5,
+      "backed_observations": 5,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-5-A": {
+      "snapshots": 6,
+      "entries": 6,
+      "multi_station_entries": 3,
+      "observations": 12,
+      "backed_observations": 12,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 1,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 6,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 3,
+          "view": 5,
+          "label": "shelving unit",
+          "footprint_gap_m": 7.218,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 4,
+          "view": 1,
+          "label": "blue pole",
+          "footprint_gap_m": 3.813,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    },
+    "absent-5-B": {
+      "snapshots": 6,
+      "entries": 5,
+      "multi_station_entries": 2,
+      "observations": 11,
+      "backed_observations": 11,
+      "historical_references": 0,
+      "backed_historical_references": 0,
+      "furniture_observations": [
+        {
+          "station": 0,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 1,
+          "view": 3,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": true
+        },
+        {
+          "station": 2,
+          "view": 0,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 6,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 5,
+          "view": 7,
+          "label": "shelving unit",
+          "footprint_gap_m": 0.0,
+          "subject_marked_as_reference": false,
+          "used_in_same_station_ranking": false
+        },
+        {
+          "station": 4,
+          "view": 1,
+          "label": "blue pole",
+          "footprint_gap_m": 3.023,
+          "subject_marked_as_reference": true,
+          "used_in_same_station_ranking": false
+        }
+      ],
+      "errors": [],
+      "conflicting_rankings": []
+    }
+  }
+}

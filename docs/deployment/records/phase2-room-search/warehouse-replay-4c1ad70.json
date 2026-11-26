@@ -1,0 +1,79 @@
+{
+  "flight_commit": "4c1ad70",
+  "cases": {
+    "regression-4c1ad70-warehouse-left": {
+      "passed": true,
+      "reproduced": true,
+      "checks": {
+        "start_occluded": true,
+        "distinct_views": true,
+        "start_drift_under_envelope": true,
+        "model_selected": true,
+        "correct_landmark_side": true,
+        "observation_reached": true,
+        "correct_target": true,
+        "fresh_frame": true,
+        "visual_standoff": true,
+        "physics": true,
+        "landing": true
+      },
+      "surface_standoff_m": 2.4065620940333
+    },
+    "regression-4c1ad70-warehouse-right": {
+      "passed": false,
+      "reproduced": true,
+      "checks": {
+        "start_occluded": true,
+        "distinct_views": true,
+        "start_drift_under_envelope": true,
+        "model_selected": true,
+        "correct_landmark_side": false,
+        "observation_reached": true,
+        "correct_target": false,
+        "fresh_frame": true,
+        "visual_standoff": true,
+        "physics": true,
+        "landing": true
+      },
+      "surface_standoff_m": 2.4719541563256007
+    },
+    "warehouse-memory-check-4c1ad70/right": {
+      "passed": true,
+      "reproduced": true,
+      "checks": {
+        "start_occluded": true,
+        "distinct_views": true,
+        "start_drift_under_envelope": true,
+        "model_selected": true,
+        "correct_landmark_side": true,
+        "observation_reached": true,
+        "correct_target": true,
+        "fresh_frame": true,
+        "visual_standoff": true,
+        "physics": true,
+        "landing": true
+      },
+      "surface_standoff_m": 2.333497037676208
+    },
+    "warehouse-memory-check-4c1ad70/left": {
+      "passed": true,
+      "reproduced": true,
+      "checks": {
+        "start_occluded": true,
+        "distinct_views": true,
+        "start_drift_under_envelope": true,
+        "model_selected": true,
+        "correct_landmark_side": true,
+        "observation_reached": true,
+        "correct_target": true,
+        "fresh_frame": true,
+        "visual_standoff": true,
+        "physics": true,
+        "landing": true
+      },
+      "surface_standoff_m": 2.363509469051682
+    }
+  },
+  "bytes": 26557800,
+  "sha256": "ed45f173e1a41db6714a3f5f2855dd4c1b89df69cca5715865ae8c0b9f197e0e"
+}

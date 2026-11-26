@@ -1,0 +1,319 @@
+{
+  "gazebo_measured_visibility": {
+    "half_width": 1.78,
+    "qualified": true,
+    "peaks": {
+      "start": {
+        "shelf": 4426,
+        "table": 2582,
+        "rod_shelf": 0,
+        "rod_table": 0
+      },
+      "junction": {
+        "shelf": 0,
+        "table": 0,
+        "rod_shelf": 0,
+        "rod_table": 0
+      },
+      "door": {
+        "shelf": 24321,
+        "table": 0,
+        "rod_shelf": 0,
+        "rod_table": 0
+      },
+      "interior": {
+        "shelf": 83166,
+        "table": 0,
+        "rod_shelf": 2920,
+        "rod_table": 0
+      },
+      "other_interior": {
+        "shelf": 0,
+        "table": 26834,
+        "rod_shelf": 0,
+        "rod_table": 2920
+      }
+    }
+  },
+  "views_sha256": {
+    "start": {
+      "view0": "cb989a748c95d1c7239af3cab871a85d2cab819aa95dcce7bed98208edbb2e5f",
+      "view1": "b3250c9d022363f35faae6a54e2b5b7a1c812b8d461b70bbaf1d5f0caaaa88f3",
+      "view2": "66eb72d722aa66d24028e469eb1e60b0401b80d9f4705d66a989353849c29ea1",
+      "view3": "cfba34e4426950d70e5c2c0c8f60dcc0040e962dbb4413a3e2d027206495010d",
+      "view4": "2c51cb2cdb728ee73be7006ada058d3955653e91f91c60b3c34f69f635a9271b",
+      "view5": "d4b00607c5f9009cb0772140e0d04730b49795d364aac3082794c9605eaf1803",
+      "view6": "8078c0c709853cb71dfd8983ff33af36717f29e537f8b9573dbcd875088e30ce",
+      "view7": "ee93139e3f3be4132277ec352b40ebbdfdaf4919bc284bc2cf68c9276b812981"
+    },
+    "junction": {
+      "view0": "4778acfaf7b3aaa0e19d0ab30dccaa288d86b487c23a2454869c762796ea49ef",
+      "view1": "2476111b15c14f0046dc4629c50a5606434ca9b98559cd2a535fcf0fe9378772",
+      "view2": "add93b48926a4f6809aa3bbdd1dc89eed896975bced3ac778cd1add59cf52545",
+      "view3": "aafb9fb78fd3c373b2e263f9c9d541a859236d83e23b411c11fec6bd5b358705",
+      "view4": "f2fc99974390f15b3aac7e9189f9e09815b949d56a8ab267e763e0963fb5043a",
+      "view5": "4f5967ae2857be6ff0461e433a286d3a71e02962a620842a639330ac2672ca1b",
+      "view6": "b906966a74c43dac6ec7e985c7b9764281accabc911b5a1da41d75e848e267c9",
+      "view7": "01a77d711938c4d6369151d692f86c0cf38244e777edabdd08543c1da625a1d1"
+    }
+  },
+  "shared_candidates": [
+    {
+      "x": 2.95,
+      "y": 2.6,
+      "bearing": 72.6,
+      "yaw": 4.8869,
+      "path_m": 2.5,
+      "gain": 149,
+      "id": "A",
+      "route": [
+        [
+          2.35,
+          1.0
+        ],
+        [
+          2.35,
+          2.6
+        ],
+        [
+          2.95,
+          2.6
+        ]
+      ]
+    },
+    {
+      "x": 2.65,
+      "y": -0.7,
+      "bearing": -83.3,
+      "yaw": 0.3491,
+      "path_m": 2.3,
+      "gain": 135,
+      "id": "B",
+      "route": [
+        [
+          2.35,
+          1.0
+        ],
+        [
+          2.35,
+          -0.7
+        ],
+        [
+          2.65,
+          -0.7
+        ]
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "arm": "A",
+      "goal": "shelf",
+      "site": "A",
+      "candidates": 2,
+      "correct_side": true,
+      "landmark_pixels": 0,
+      "ranking": null,
+      "previous_task_landmarks": [
+        {
+          "label": "shelving unit",
+          "x": 6.464,
+          "y": 4.553,
+          "observations": [
+            {
+              "step": "start",
+              "view": 1,
+              "box": [
+                586,
+                432,
+                640,
+                690
+              ],
+              "stamp": 1.1,
+              "observer": [
+                1.01,
+                0.98,
+                1.64,
+                0.7853981633974484
+              ],
+              "x": 6.464,
+              "y": 4.553,
+              "z": 1.091,
+              "support": 1486,
+              "yaw": 0.5799789609994267,
+              "guides_search": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "A",
+      "goal": "table",
+      "site": "A",
+      "candidates": 2,
+      "correct_side": false,
+      "landmark_pixels": 0,
+      "ranking": {
+        "cloud_site": "A",
+        "chosen": "A",
+        "scores": {
+          "A": 3.47,
+          "B": 3.698
+        },
+        "used_history": false,
+        "reference_locations": [
+          [
+            "table",
+            -0.106,
+            1.0
+          ]
+        ]
+      },
+      "previous_task_landmarks": [
+        {
+          "label": "table",
+          "x": 5.845,
+          "y": -2.254,
+          "observations": [
+            {
+              "step": "start",
+              "view": 0,
+              "box": [
+                816,
+                573,
+                902,
+                734
+              ],
+              "stamp": 0.6,
+              "observer": [
+                1.01,
+                0.9799999999999999,
+                1.64,
+                0.0
+              ],
+              "x": 5.845,
+              "y": -2.254,
+              "z": 0.647,
+              "support": 1291,
+              "yaw": -0.5894684319761964,
+              "guides_search": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "goal": "shelf",
+      "site": "A",
+      "candidates": 2,
+      "correct_side": true,
+      "landmark_pixels": 0,
+      "ranking": {
+        "cloud_site": "A",
+        "chosen": "A",
+        "scores": {
+          "A": 4.141,
+          "B": 7.027
+        },
+        "used_history": true,
+        "reference_locations": [
+          [
+            "shelving unit",
+            6.57,
+            4.569
+          ]
+        ]
+      },
+      "previous_task_landmarks": [
+        {
+          "label": "shelving unit",
+          "x": 6.57,
+          "y": 4.569,
+          "observations": [
+            {
+              "step": "start",
+              "view": 0,
+              "box": [
+                125,
+                427,
+                186,
+                719
+              ],
+              "stamp": 0.6,
+              "observer": [
+                1.01,
+                0.9799999999999999,
+                1.64,
+                0.0
+              ],
+              "x": 6.57,
+              "y": 4.569,
+              "z": 1.065,
+              "support": 1907,
+              "yaw": 0.5731863813374345,
+              "guides_search": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "goal": "table",
+      "site": "B",
+      "candidates": 2,
+      "correct_side": true,
+      "landmark_pixels": 0,
+      "ranking": {
+        "cloud_site": "A",
+        "chosen": "B",
+        "scores": {
+          "A": 5.756,
+          "B": 4.057
+        },
+        "used_history": true,
+        "reference_locations": [
+          [
+            "table",
+            5.845,
+            -2.352
+          ]
+        ]
+      },
+      "previous_task_landmarks": [
+        {
+          "label": "table",
+          "x": 5.845,
+          "y": -2.352,
+          "observations": [
+            {
+              "step": "start",
+              "view": 0,
+              "box": [
+                826,
+                573,
+                913,
+                733
+              ],
+              "stamp": 0.6,
+              "observer": [
+                1.01,
+                0.9799999999999999,
+                1.64,
+                0.0
+              ],
+              "x": 5.845,
+              "y": -2.352,
+              "z": 0.661,
+              "support": 1262,
+              "yaw": -0.6034304677563281,
+              "guides_search": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

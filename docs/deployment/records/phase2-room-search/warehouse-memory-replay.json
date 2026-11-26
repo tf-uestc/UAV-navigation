@@ -1,0 +1,90 @@
+{
+  "commit": "4c1ad70",
+  "kind": "fixed RGB-D replay; live inference using the existing warehouse memory-map mode; no flight",
+  "cases": {
+    "right": {
+      "ordinary_cloud_site": "B",
+      "ordinary_correct": false,
+      "semantic_cloud_site": "A",
+      "semantic_correct": true,
+      "claimed_original_target_visible": true,
+      "semantic_claimed_target_visible": false,
+      "landmarks": [
+        {
+          "label": "shelf",
+          "view": 7,
+          "box": [
+            369,
+            382,
+            540,
+            871
+          ],
+          "x": 3.1,
+          "y": -2.69,
+          "support": 4223
+        }
+      ],
+      "input_sha256": {
+        "view0.jpg": "5fc765e9cef474d2c4637861da9d82e263b371fa17567c3d947742c92be02da7",
+        "view1.jpg": "ddf18c657d6b45968270e80ea96dd8252f2a145cd7f458a1205441e1ff939f98",
+        "view2.jpg": "e3e3dc2b4c42102b801872482f6dc3d3db067e74bf919c4692d77f57a54a1fcb",
+        "view3.jpg": "a66e8e37f26f60bb15b042a43a7c521f17308e4b91bd39381c5cea611455df99",
+        "view4.jpg": "f07a00cad1cd96471cab6ae30edd66784ffed7d383338df211f79e6f1d6bde4e",
+        "view5.jpg": "6d1191fa7cb109ea12e72525fbd4e84690a0c8d60fe2a8d6c954e57fc8e1713b",
+        "view6.jpg": "dea0e566eb84a59ef3828f45c9b6d73f1f27300c8af2ea1f1af9c5ce2d57b3db",
+        "view7.jpg": "33095412d10d6ac96d54797575730f8dd24e21c4d9ae58688fa6eabb5923f697",
+        "view0.npz": "e704d3c4619ccf7b56d2404d8f1c613513d2d9c51ab5eafaef4b5e10a421321f",
+        "view1.npz": "7931a73cde9ca6e56c22ca6b6a4f63abc4b26eda965c561c5a36b44cf2e4da9a",
+        "view2.npz": "a9459a629d9ee2b043b88734845c78ffe43e6c4d6eacf4983c3bdd51a1408e65",
+        "view3.npz": "8adb9dfd32546db89f3dd384253ad90af7cd519eed191d531df14113b90d0093",
+        "view4.npz": "efad033a32e46cf5b316d9b49fab6f92ca1f55f074b7563bf6845ce43527c6d2",
+        "view5.npz": "52b5c07b449e0022b98e4c3e95ef8ee36dcd3c174c2eb6467c2d84fa4a14cb41",
+        "view6.npz": "6634e7f475a1e9a34c0c1580c3586dccdba1c4c7a3212826affc5e6235387300",
+        "view7.npz": "edaec7cbfcc5ecbe448307f2f63dc9056e1751bd60304f828edfded13e10aa20",
+        "views.json": "c864995cb70ce33de0f2921de6fdeb49989ba106ce823533e3c9a97d17e985e2"
+      }
+    },
+    "left": {
+      "ordinary_cloud_site": "B",
+      "ordinary_correct": true,
+      "semantic_cloud_site": "B",
+      "semantic_correct": true,
+      "claimed_original_target_visible": false,
+      "semantic_claimed_target_visible": false,
+      "landmarks": [
+        {
+          "label": "shelf",
+          "view": 1,
+          "box": [
+            452,
+            398,
+            610,
+            877
+          ],
+          "x": 3.16,
+          "y": 2.58,
+          "support": 4309
+        }
+      ],
+      "input_sha256": {
+        "view0.jpg": "9cd0cbb948ed0fbe1367dae324530f5e908d4e50a177e3afdbd612e7567480b9",
+        "view1.jpg": "776c191aea31a30e319e4c146e3bc24c04abf410498c5328be0293ebde8db0d8",
+        "view2.jpg": "67f03a6465aa9731c278d86b8776234326a91e467d360a70153632328b064f0a",
+        "view3.jpg": "440ec60bf5b339e3a3939b064cb599f91641e88dec3a23f39f165718d589c414",
+        "view4.jpg": "46184f28e49d68ba66f72be7be34a5a2ec7c08f5870e6ddbab94efd5b0a43652",
+        "view5.jpg": "6f7054b5dfc77af283fc8a3f617ce6c6cdd0f2a6bb1e8f048c5f2381d7c93a57",
+        "view6.jpg": "ff6f161917401da46006c82af5f24f4620dd36d614e6c5e9b8d0c7696f6d8bc6",
+        "view7.jpg": "dbbbeb85eb06b7a60751cc09dd436f7fd688eeac9cb7c6ffa3003f5d4c998c2f",
+        "view0.npz": "4d427853b1cc3fd5e93848971d2fde28250c90dde187ac6886187f1c20f9f270",
+        "view1.npz": "266337af10c4ab4a55cd802f1450bcd8649ed20f1ccae3cee11652e69907ab16",
+        "view2.npz": "985e9f722054b04ed91be2a00254b79f2aa565778fa4a2cd3be38219e5ebd779",
+        "view3.npz": "7b7b63fae1948b38f10bd18fd7e37bff9d619124f3d047707d8ae3a88bf4e70d",
+        "view4.npz": "fc3d651fb6ce771c82dff14a6966ed871a2a818607a770fae34c41c2ed101619",
+        "view5.npz": "76eb2e9d30ffd0389bd6796c069c1598e85f0538da3044bbefdd00002cedd040",
+        "view6.npz": "635ca1703285f980a91d5e6429f7f7cba4c84fffdde13e79b515ad45c858443a",
+        "view7.npz": "ece8fd212d635c316ef8bf8b944c796248089edcf6f6f1e6d19abb21334ac319",
+        "views.json": "76bcbd43fd1f2e6d425f6e1cdb11155e1445b32c8c7821b3adb4ad892c35c1db"
+      }
+    }
+  }
+}

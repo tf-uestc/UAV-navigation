@@ -1,0 +1,5 @@
+id,pair,kind,seed,mirror,task,arm,attempt,goal,passed,outcome,failure,first_entry_correct,rooms_reached,survey_with_clear_sightline,observation_sites,path_m,seconds,search_api_attempts,detector_api_attempts,api_attempts,detector_observations,object_error_m,true_distance_m,standoff_error_m,failed_checks
+single-1-A,1,single,101,False,single,A,single-1-A,single,True,target_confirmed,,True,[1],True,3,8.4,211.74,6,3,9,3,0.06468095977203571,2.4286146744268984,0.08170768478816415,
+single-1-B,1,single,101,False,single,B,single-1-B,single,False,no_reachable_unobserved_view,,True,[1],True,3,9.76,237.43,6,2,8,2,,,,found target observed_range truth_range exact_rgbd hold
+dual-1-B,1,dual,131,False,shelf,B,dual-1-B,shelf,False,no_reachable_unobserved_view,,True,[1],True,3,9.23,207.19,7,0,7,0,,,,found target observed_range truth_range exact_rgbd hold
+dual-1-A,1,dual,131,False,shelf,A,dual-1-A,shelf,False,no_reachable_unobserved_view,,True,[1],True,3,10.16,252.38,8,2,10,2,,,,found target observed_range truth_range exact_rgbd hold

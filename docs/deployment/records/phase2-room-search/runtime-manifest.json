@@ -1,0 +1,22 @@
+{
+  "flight_commit": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+  "source_git": "4c1ad70f507c35f445f8a00f1627688b43ca109b",
+  "system_python": "/usr/bin/python3",
+  "python": "3.8.10",
+  "ros_distro": "noetic",
+  "mavros": "1.20.1",
+  "gazebo": "Gazebo multi-robot simulator, version 11.15.1",
+  "numpy": "1.17.4",
+  "opencv": "4.2.0",
+  "px4_commit_at_install": "b8c541dd7277ed735139d7d1bfb829d61fbe29fb",
+  "px4_source_commit": "b8c541dd7277ed735139d7d1bfb829d61fbe29fb",
+  "px4_tag": "v1.14.0",
+  "ego_install": "/root/autodl-tmp/uav/validation/goal-20261125/install04/ego-install",
+  "model": "qwen3.8-omni-flash",
+  "deployed_sha256": {
+    "/root/autodl-tmp/uav/validation/combined-20261126/install06/ego-install/lib/ego_planner/ego_planner_node": "a374bea48c3f23cfc5034bbe8d605d2b6923eca87188c23e22910f1129226ad3",
+    "/root/autodl-tmp/uav/validation/u11-clean-2LR48q/PX4-Autopilot/build/px4_sitl_default/bin/px4": "6e54e2bac308efd36080a3cefb6babdaccc02e20a9d2db472c3c57a0bc76711f",
+    "/root/autodl-tmp/uav/validation/combined-20261126/install06/business-install/lib/uav_vln_bringup/segment_mission.py": "1b528c7ecb5f15826a54710859af46416c4ce13b0c81e5e84acd74a4598d2eed",
+    "/root/autodl-tmp/uav/validation/combined-20261126/install06/business-install/share/uav_vln_bringup/launch/segment_verified.launch": "15c62841f7e614de91bb0b8f93cb579efff61cdb7c96753fe931ab547fb6a2bd"
+  }
+}
