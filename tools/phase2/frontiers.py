@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 
-def candidates(folder, history=(), visited=(), fence=None):
+def candidates(folder, history=(), visited=(), fence=None, excluded=()):
     survey = json.loads((folder/"views.json").read_text())
     fx, cx = survey["K"][0], survey["K"][2]
     x0, y0, _, _ = survey["frames"][0]["pose"]
@@ -92,11 +92,13 @@ def candidates(folder, history=(), visited=(), fence=None):
     du=np.rint(np.cos(directions)[:,None]*ranges).astype(int)
     dv=np.rint(-np.sin(directions)[:,None]*ranges).astype(int)
     groups=[]
+    coverage=[]
+    unavailable=(*visited,*excluded)
     for (u,v),cost in lengths.items():
         if u%3 or v%3 or not (.9 <= cost <= (14.5 if fence else 4.2)) or clear[v,u]<(8 if fence else 5):
             continue
         xy=(x0+(u-mid)*resolution,y0+(mid-v)*resolution)
-        if any(math.dist(xy,p[:2])<.95 for p in visited):
+        if any(math.dist(xy,p[:2])<.95 for p in unavailable):
             continue
         a,b=u+du,v+dv
         inside=(a>=0)&(a<201)&(b>=0)&(b<201)
@@ -114,13 +116,53 @@ def candidates(folder, history=(), visited=(), fence=None):
         sectors=sum(np.roll(scores,k) for k in range(-8,9))
         best=int(np.argmax(sectors))
         gain=int(sectors[best])
-        if gain<45:
-            continue
         bearing=math.degrees(math.atan2(mid-v,u-mid))
-        groups.append(dict(x=round(x0+(u-mid)*resolution,3),y=round(y0+(mid-v)*resolution,3),
-                           bearing=round(bearing,1),yaw=round(float(directions[best]),4),
-                           path_m=round(cost,2),gain=gain,cell=[u,v]))
-    groups.sort(key=lambda g:-g["gain"]/(.75+g["path_m"]))
+        view=dict(x=round(xy[0],3),y=round(xy[1],3),bearing=round(bearing,1),
+                  yaw=round(float(directions[best]),4),path_m=round(cost,2),gain=gain,cell=[u,v])
+        if gain>=45:
+            groups.append(view)
+        elif fence and visited:
+            coverage.append(view)
+    if not groups and coverage:
+        # Cache visibility for surface cells shared by multiple candidate views.
+        surveyed={}
+        for view in coverage:
+            u,v=view["cell"]
+            a,b=u+du,v+dv
+            inside=(a>=0)&(a<201)&(b>=0)&(b<201)
+            a,b=np.clip(a,0,200),np.clip(b,0,200)
+            hits=(wall[b,a]>0)&inside&allowed[b,a]
+            index=np.argmax(hits,axis=1)
+            hit_rays=np.nonzero(hits.any(axis=1))[0]
+            novel=0
+            for i in hit_rays:
+                surface=(a[i,index[i]],b[i,index[i]])
+                if surface not in surveyed:
+                    ex,ey=surface
+                    surveyed[surface]=False
+                    for prior in visited:
+                        pu,pv=pixel(*prior[:2])
+                        span=max(abs(ex-pu),abs(ey-pv),1)
+                        xx=np.linspace(pu,ex,span+1).round().astype(int)[:-2]
+                        yy=np.linspace(pv,ey,span+1).round().astype(int)[:-2]
+                        if np.all((xx>=0)&(xx<201)&(yy>=0)&(yy<201)) and not np.any(wall[yy,xx]):
+                            surveyed[surface]=True
+                            break
+                novel+=int(not surveyed[surface])
+            if novel>=3:
+                view["gain"]=novel
+                view["gain_kind"]="new_surface_rays"
+                groups.append(view)
+    def viewpoint_score(g):
+        score=g["gain"]/(.75+g["path_m"])
+        if fence:
+            u,v=g["cell"]
+            # An arrival can shift by several grid cells. Prefer viewpoints
+            # with room for a fresh panorama and subsequent maneuvering.
+            margin=max(0.,clear[v,u]*resolution-.7)
+            score*=min(1.,max(.08,margin/.55))
+        return score
+    groups.sort(key=viewpoint_score,reverse=True)
     selected=[]
     for g in groups:
         if all(abs((g["bearing"]-h["bearing"]+180)%360-180)>50 for h in selected):

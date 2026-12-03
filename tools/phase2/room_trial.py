@@ -143,32 +143,54 @@ class Search:
         result=self.t.wait_phase(mission,("DONE","FAILED"),260)
         row.setdefault("confirmations",[]).append([mission,result["phase"],result.get("reason")])
         self.save()
-        if result.get("reason")=="observation_too_close":
-            obs=[d for _,kind,d in self.t.trace if kind=="detect_result" and d.get("mission_id")==mission
-                 and d.get("status")=="SUCCEEDED" and d.get("point")]
-            if obs:
-                pt=obs[-1]["point"]
-                routes=KnownRoutes(self.live.out,self.pos())
-                row["standoff_candidates"]=routes.standoffs(pt)
-                for candidate in row["standoff_candidates"][:2]:
-                    legs=[]
-                    row.setdefault("standoff_attempts",[]).append(legs)
-                    # A rejected route never grants permission to use the
-                    # waypoint. The existing EGO known-space gate stays active.
-                    for xy in candidate["route"]:
-                        phase,reason=self.move("room-backoff",xy)
-                        legs.append([xy,phase,reason])
-                        self.save()
-                        if phase!="DONE":
-                            break
-                    if not legs or legs[-1][1]!="DONE":
-                        continue
-                    pos=self.pos()
-                    self.live.turn(math.atan2(pt[1]-pos[1],pt[0]-pos[0]))
-                    mission=self.t.new("room-reobserve")
-                    result=self.t.wait_phase(mission,("DONE","FAILED"),230)
-                    row["confirmations"].append([mission,result["phase"],result.get("reason")])
+        verified_xy=(target["x"],target["y"])
+        recovery_reasons=("observation_too_close","initial_target_unconfirmed","target_jump")
+        if result.get("reason") in recovery_reasons:
+            # A discordant terminal detection may belong to a distractor. Use the
+            # independently identified panorama point only to select a new view.
+            attempted=[]
+            anchor=verified_xy
+            for _ in range(2):
+                if result.get("reason") not in recovery_reasons:
                     break
+                # A consistent fresh terminal depth is the surface used for the
+                # final range test. Never pivot to a different detected object.
+                current=[d["point"] for _,kind,d in self.t.trace if kind=="detect_result"
+                         and d.get("mission_id")==mission and d.get("status")=="SUCCEEDED" and d.get("point")]
+                if current and math.dist(current[-1][:2],verified_xy)<=.65:
+                    anchor=current[-1][:2]
+                routes=KnownRoutes(self.live.out,self.pos())
+                candidates=routes.standoffs(anchor)
+                row.setdefault("standoff_surveys",[]).append(candidates)
+                if not attempted:
+                    row["standoff_candidates"]=candidates
+                candidate=next((c for c in candidates if all(math.dist(c["xy"],xy)>=.48 for xy in attempted)),None)
+                if candidate is None:
+                    if not attempted and result.get("reason") in ("initial_target_unconfirmed","target_jump"):
+                        # Reacquire a conflicting depth only from a freshly settled view.
+                        # The original verified point remains the identity gate on completion.
+                        pos=self.pos()
+                        self.live.turn(math.atan2(verified_xy[1]-pos[1],verified_xy[0]-pos[0]))
+                        mission=self.t.new("room-reacquire")
+                        result=self.t.wait_phase(mission,("DONE","FAILED"),230)
+                        row["confirmations"].append([mission,result["phase"],result.get("reason")])
+                    break
+                attempted.append(candidate["xy"])
+                legs=[]
+                row.setdefault("standoff_attempts",[]).append(legs)
+                for xy in candidate["route"]:
+                    phase,reason=self.move("room-backoff",xy)
+                    legs.append([xy,phase,reason])
+                    self.save()
+                    if phase!="DONE":
+                        break
+                if not legs or legs[-1][1]!="DONE":
+                    continue
+                pos=self.pos()
+                self.live.turn(math.atan2(anchor[1]-pos[1],anchor[0]-pos[0]))
+                mission=self.t.new("room-reobserve")
+                result=self.t.wait_phase(mission,("DONE","FAILED"),230)
+                row["confirmations"].append([mission,result["phase"],result.get("reason")])
         self.save()
         if result["phase"]!="DONE" or result.get("reason")!="observation_standoff_reached":
             return False
@@ -176,6 +198,9 @@ class Search:
                       and d.get("status")=="SUCCEEDED" and d.get("point")]
         if not observations:
             raise RuntimeError("completed mission without fresh target localization")
+        if math.dist(observations[-1]["point"][:2],verified_xy)>.65:
+            row["terminal_identity"]="different_from_verified_subject"
+            return False
         pos=self.pos()
         self.log.update(target_point=observations[-1]["point"],terminal_position=pos,
                         terminal_mission=mission,stage="hold")
@@ -211,7 +236,7 @@ class Search:
             self.live.out=folder
             self.live.survey()
             self.visited.append(self.pos()[:2])
-            options,canvas=candidates(folder,self.history,self.visited+self.excluded,self.fence)
+            options,canvas=candidates(folder,self.history,self.visited,self.fence,excluded=self.excluded)
             if not options:
                 options=self.restore_branches(folder,canvas)
                 if options:
@@ -251,7 +276,8 @@ class Search:
                                     break
                             if moved:
                                 continue
-                self.log["outcome"]="observed_target_no_safe_standoff" if target else "no_reachable_unobserved_view"
+                self.log["outcome"]=("target_confirmation_failed" if target and row.get("confirmations",[[None,None,None]])[-1][2]!="observation_too_close"
+                                     else "observed_target_no_safe_standoff" if target else "no_reachable_unobserved_view")
                 return
             option=next((c for c in options if c["id"]==decision.get("site")),None)
             if option is None:

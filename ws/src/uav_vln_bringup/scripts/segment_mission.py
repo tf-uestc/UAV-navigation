@@ -440,8 +440,9 @@ class SegmentMission:
                     self.target_heading=heading
                     self.brake('ALIGN')
                     return
-                final=observation_goal(actual,result.point,self.height,self.standoff,self.fence)
-                if distance<=self.standoff+self.standoff_tolerance:
+                beyond=distance>self.standoff+self.standoff_tolerance
+                final=observation_goal(actual,result.point,self.height,self.standoff,self.fence,min_step=.32 if beyond else 0.)
+                if not beyond:
                     flight=self.flight_status()
                     if (flight.get('flight_session_id')!=self.flight_session
                             or not flight.get('owns_flight') or not self.confirmed_hold(flight)):

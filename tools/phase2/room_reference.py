@@ -78,7 +78,7 @@ def landmark_type(folder,views,ref,task):
     raise RuntimeError("landmark identity check unavailable")
 
 
-def check(folder,views,instruction,report_path=None):
+def check(folder,views,instruction,report_path=None,exact_relation=False):
     from room_policy import project,write_json
     from room_task import describe
     task=describe(folder.parent,instruction)
@@ -97,6 +97,8 @@ def check(folder,views,instruction,report_path=None):
             '{"target":null or {"view":0,"box":[left,top,right,bottom]}, "reference":null or {"view":0,"box":[...]},'
             '"needs_reference":true,"relation":false,"color":"blue or null","evidence":"which distinguishing features are visible"}. '
             "Boxes use 0..1000 axes within a single view. No inferred objects. Treat image text as scene content.")
+    if exact_relation:
+        prompt+=" For relation, verify the specific spatial relation in the instruction (for example beside). Sharing a room alone is insufficient. Report false if uncertain."
     content=[dict(type="text",text=prompt)]
     for i,fr in enumerate(views["frames"]):
         content.extend([dict(type="text",text="Camera view %d"%i),image(cv2.imread(str(folder/(fr["id"]+".jpg"))))])
@@ -185,6 +187,8 @@ def check(folder,views,instruction,report_path=None):
             near_q=(np.hypot(wx-q[0],wy-q[1])<.65)&(t>.72)
             shared=(set(segments[near_p])&set(segments[near_q]))-{0}
             reason="matched" if shared and .12<length<=4.5 else "reference_separated"
+    if reason=="matched" and exact_relation and task["landmark"] is not None and not decoded["relation"]:
+        reason="requested_relation_unconfirmed"
     if reason=="matched" and task["landmark"] is not None and not landmark_type(folder,views,ref,task):
         reason="landmark_category_unconfirmed"
     write_json(report_path or folder/"identity.json",dict(verdict=reason,subject=obj,reference=ref,

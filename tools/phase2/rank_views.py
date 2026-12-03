@@ -43,7 +43,7 @@ def run(folder,mode,record,instruction,seed):
     frames=json.loads((folder/"views.json").read_text())["frames"]
     content=[dict(type="text",text=prompt)]
     tiles=[]
-    if mode in ("memory","memory-map","overlay"):
+    if mode in ("memory","memory-map","overlay") or (mode=="map" and (folder/"landmarks.json").exists()):
         memory=json.loads((folder/"landmarks.json").read_text())
         public_sites=[{k:c[k] for k in ("id","x","y")} for c in choices]
         context="Observed landmark positions: "+json.dumps(memory)+". Site positions: "+json.dumps(public_sites)

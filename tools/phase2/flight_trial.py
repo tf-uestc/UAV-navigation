@@ -136,7 +136,7 @@ def main():
         if args.mode=="geometry":
             pick=options[0]
         else:
-            if args.mode.startswith("memory"):
+            if args.mode.startswith("memory") or args.mode=="map":
                 from landmarks import extract
                 extract(args.out,args.target)
             record=run(args.out,args.mode,args.out/"live-rank.json",args.target,19)
@@ -158,6 +158,19 @@ def main():
         trial.args.target=(args.target+" Box only the requested object itself. Use the landmark only to choose between instances. "
                            "Exclude landmark surfaces, wall and shadows. Return not found if identity is uncertain.")
         summary["grounding_instruction"]=trial.args.target
+        # Verify the selected object independently at the reached viewpoint.
+        from room_reference import check
+        association=args.out/"instance-check"
+        association.mkdir()
+        live.out=association
+        live.survey()
+        _, local_map=candidates(association)
+        cv2.imwrite(str(association/"map.png"),local_map)
+        views=json.loads((association/"views.json").read_text())
+        subject=check(association,views,args.target,exact_relation=True)
+        if subject is None:
+            raise RuntimeError("requested instance not confirmed at observation site")
+        live.turn(subject["yaw"])
         mission=trial.new("phase2-find")
         phase=trial.wait_phase(mission,("DONE","FAILED"),280)
         if phase.get("reason")=="observation_too_close":
@@ -185,6 +198,11 @@ def main():
                     live.turn(heading)
                     mission=trial.new("phase2-reobserve")
                     phase=trial.wait_phase(mission,("DONE","FAILED"),200)
+        if phase["phase"]=="DONE":
+            estimate=next((d["point"] for _,lab,d in reversed(trial.trace) if lab=="detect_result"
+                           and d.get("mission_id")==mission and d.get("status")=="SUCCEEDED" and d.get("point")),None)
+            if estimate is None or math.dist(estimate[:2],(subject["x"],subject["y"]))>.65:
+                raise RuntimeError("terminal object differs from verified instance")
         summary["visual"]=[phase["phase"],phase.get("reason")]
         # Evaluation data are read only after the navigation policy terminates.
         truth=rospy.ServiceProxy("/gazebo/get_model_state",GetModelState)

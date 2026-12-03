@@ -28,7 +28,7 @@ class TargetEstimator:
     def mark_sent(self):
         self.sent=self.point
 
-def observation_goal(actual,target,height,standoff,fence):
+def observation_goal(actual,target,height,standoff,fence,min_step=0.):
     position=vector3(actual); point=vector3(target)
     if not finite(height) or not finite(standoff) or standoff<=0:
         raise ValueError("invalid observation goal")
@@ -44,7 +44,19 @@ def observation_goal(actual,target,height,standoff,fence):
     goal=(point[0]-standoff*dx/length,point[1]-standoff*dy/length,height)
     if not all(fence[a+"_min"]<=v<=fence[a+"_max"] for a,v in zip("xyz",goal)):
         raise ValueError("observation pose outside fence")
-    return Reference(goal,math.atan2(dy,dx))
+    # Keep the requested range on short final approaches. A point farther
+    # around the same circle gives the planner a resolvable displacement.
+    if 0 < math.dist(position,goal) < min_step:
+        radial = math.atan2(-dy,-dx)
+        turn = 2*math.asin(min(1.,min_step/(2*standoff)))
+        for angle in (radial+turn, radial-turn):
+            candidate=(point[0]+standoff*math.cos(angle),point[1]+standoff*math.sin(angle),height)
+            if all(fence[a+"_min"]<=v<=fence[a+"_max"] for a,v in zip("xyz",candidate)) and math.dist(position,candidate)>=min_step:
+                goal=candidate
+                break
+        else:
+            raise ValueError("no feasible observation pose inside fence")
+    return Reference(goal,math.atan2(point[1]-goal[1],point[0]-goal[0]))
 
 
 def local_detour(start, goal, occupied, inside):
