@@ -1,0 +1,1483 @@
+{
+  "verified_flight_code": "0d1f0b0d77acf4fab47ec1c8996c1c09f05ed665",
+  "frozen_launcher_reported_commit": "64f8aab265687a609b619e1beaa2e5ccdd2b76bd",
+  "phase2_source_files_verified": 25,
+  "installed_files": {
+    "ws/src/uav_vln_bringup/scripts/segment_mission.py": "be676b285162baeb878789486983c134eb13b1c6c18ba90a5b324f666047c524",
+    "ws/src/uav_vln_bringup/scripts/navigation_core/targets.py": "d5e9dbe4982f94c413cd3ba2307d08e4933a82f12d2b143aac193c813e58cb4d"
+  },
+  "base": "64f8aab",
+  "root": "/root/autodl-tmp/uav/records/repairs-1203-4fevzv",
+  "patch_sha256": {
+    "candidate-v2.patch": "13c7849dbb52e39a2b33fb61ae3d67280f508a594730f453c8b6e595303053e9",
+    "candidate-v3.patch": "7481174450b4e267529825e5a9f10c322bba109c82b0e165f1c93b34803d4e9e",
+    "candidate.patch": "7e36273749928adae0b3e3b50806b1b12bdcf2b91b68e4f0cc74689bef712c8b"
+  },
+  "rows": [
+    {
+      "batch": "round1",
+      "id": "absent-2-B",
+      "passed": false,
+      "failed": [
+        "landed"
+      ],
+      "outcome": "no_reachable_unobserved_view",
+      "seconds": 607.89,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 5,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [],
+      "truth_sha256": "ce828b979504fce773878aebb31ed89d3edde7f00d468aa9e328eff7135358ba",
+      "grade_sha256": "adde05dd143fcd94bbaacedf5ea0896a1a929fd85b8864f81ced7cfe4e91e05f"
+    },
+    {
+      "batch": "round1",
+      "id": "dual-4-A",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 333.72,
+      "object_error_m": 0.051529831542845836,
+      "standoff_error_m": 0.057502283914530494,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-e2c5b0a2",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "b104ba0076859ab333bd7d7fb5e462954101cff82a94f384eb0c00e2ab832c73",
+      "grade_sha256": "759e069c8a1d287a3729da95a50b42fe103e82322e62b1965b6fb7a8da82c39e"
+    },
+    {
+      "batch": "round1",
+      "id": "single-1-A",
+      "passed": false,
+      "failed": [
+        "landed",
+        "found",
+        "target",
+        "observed_range",
+        "truth_range",
+        "exact_rgbd",
+        "hold"
+      ],
+      "outcome": "error",
+      "seconds": 315.9,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [],
+      "truth_sha256": "56d2052e918b1366742710410351a22d287bb7bb901dabbd7f8cd4cdca29ef15",
+      "grade_sha256": "b8cc0f9e8d5d1c5a3dd851f94fe7605bebad454c3cdb70f390a880d1c6c0ffcb"
+    },
+    {
+      "batch": "round1",
+      "id": "single-2-A",
+      "passed": false,
+      "failed": [
+        "found",
+        "target",
+        "observed_range",
+        "truth_range",
+        "exact_rgbd",
+        "hold"
+      ],
+      "outcome": "observed_target_no_safe_standoff",
+      "seconds": 292.39,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-7eb04468",
+            "FAILED",
+            "initial_target_unconfirmed"
+          ]
+        ]
+      ],
+      "truth_sha256": "ca729029d2f24a34976e4f11c21d457b47db8a8f3cb635ba92bb2268ff36cff3",
+      "grade_sha256": "285e0d33585c1e29e26f512e547cdb5572db6017581a014a83e0393769b0be9a"
+    },
+    {
+      "batch": "round2",
+      "id": "absent-2-B",
+      "passed": true,
+      "failed": [],
+      "outcome": "no_reachable_unobserved_view",
+      "seconds": 417.09,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 6,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [],
+      "truth_sha256": "2b1bcccef507e7a41e27b067dcda718bb8af600373eceea06fe3006dfc029b69",
+      "grade_sha256": "313cf9a8ae01aece4ce2e501c58a22bec4ae1146939fd344cd461823da3be5a5"
+    },
+    {
+      "batch": "round2",
+      "id": "dual-3-B",
+      "passed": false,
+      "failed": [
+        "found",
+        "target",
+        "observed_range",
+        "truth_range",
+        "exact_rgbd",
+        "hold"
+      ],
+      "outcome": "no_reachable_unobserved_view",
+      "seconds": 467.47,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 6,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-2ece4986",
+            "FAILED",
+            "observation_too_close"
+          ],
+          [
+            "room-reobserve-f760b4a5",
+            "FAILED",
+            "observation_too_close"
+          ]
+        ]
+      ],
+      "truth_sha256": "f667113c5017cf9c4725a51d5bb76e4e2bd26c7748db77ed49d31774d8d69bf1",
+      "grade_sha256": "241ccac0e2218e113199d4bf1b7a32810133670ac064ccc66c0e7725b4b2dc49"
+    },
+    {
+      "batch": "round2",
+      "id": "dual-4-A",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 210.47,
+      "object_error_m": 0.043635912795286017,
+      "standoff_error_m": 0.0428612811482143,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-3cc4825e",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "d8fb48cb02e89375878d60681a054cee696d33acbe18bdfcd47ac83c009e548a",
+      "grade_sha256": "56603751db339d3013f59a031e0501b01014ada7a570a2cff2d601a6051a5ad1"
+    },
+    {
+      "batch": "round2",
+      "id": "single-1-A",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 239.82,
+      "object_error_m": 0.044567193848649454,
+      "standoff_error_m": 0.047988364283064744,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-edeb2db5",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "dfc5aca6a182af9795305a9acf797e0bfb6b70a8cb516aeaa3c1b90258278a14",
+      "grade_sha256": "42efaeb6285c001fc4659ff1363c093cc8bc596d5fff44a9625da925a27b3fee"
+    },
+    {
+      "batch": "round2",
+      "id": "single-2-A",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 224.05,
+      "object_error_m": 0.07073468105382061,
+      "standoff_error_m": 0.0760001598442237,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-0e6d9f57",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "2a9dea25de6d5ce472f924eb2d0b012910ce023fc9b04d6e100c46b53e251212",
+      "grade_sha256": "ddfed1202aeda36d595a61b42c385af17068c626c9d508bafcbfce0a71146de8"
+    },
+    {
+      "batch": "round2",
+      "id": "single-5-B",
+      "passed": false,
+      "failed": [
+        "found",
+        "target",
+        "observed_range",
+        "truth_range",
+        "exact_rgbd",
+        "hold"
+      ],
+      "outcome": "target_confirmation_failed",
+      "seconds": 190.66,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-307755bf",
+            "FAILED",
+            "target_jump"
+          ]
+        ]
+      ],
+      "truth_sha256": "dd3b5bf25aa4ce4382e281257c1cba84d84564fab0fa808f0ed7e69a71251984",
+      "grade_sha256": "7882ec54e8c98c7266d38c16610421f51e83111bdb53a2a224f51dc3479b2eb6"
+    },
+    {
+      "batch": "round3",
+      "id": "dual-3-B",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 217.6,
+      "object_error_m": 0.04045608768203939,
+      "standoff_error_m": 0.058454768991679895,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-3c597827",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "d74002b336c350401f5a94be199ca084de6e65cad40a87a1276defced7d633c0",
+      "grade_sha256": "e6485f5c582559ec8cfd92de88601786216e80f4b35492f3bbff2669b422691d"
+    },
+    {
+      "batch": "round3",
+      "id": "single-5-B",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 199.89,
+      "object_error_m": 0.08301789356059233,
+      "standoff_error_m": 0.024274138238398635,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-fde25b27",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "7f5b3989dffe80ad71b3b4f2c02cd931f195a44c4ca8c9440e3baa5c6031d083",
+      "grade_sha256": "5b7fcfc22974a2b413249bf2d7412587b0f3f3d808198ed9e1b7d6882502238d"
+    },
+    {
+      "batch": "frozen",
+      "id": "absent-2-B",
+      "passed": true,
+      "failed": [],
+      "outcome": "no_reachable_unobserved_view",
+      "seconds": 425.03,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 6,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [],
+      "truth_sha256": "8c89a70b62079dc0957968f4241776a444e9e065956b6528816249033367ecfd",
+      "grade_sha256": "7ab0b0c3168ddb37ace56d3a2df00d217f26b64b4e7bedf8fdc07e2eb99ca122"
+    },
+    {
+      "batch": "frozen",
+      "id": "dual-3-B",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 213.22,
+      "object_error_m": 0.0574864168263341,
+      "standoff_error_m": 0.04041626995897074,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-7c57223f",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "dc35a271f4b5e328af87d57802a871f998a3ef4bcba6e435f442e1d8e4cad74f",
+      "grade_sha256": "54bcdaac87ba8c83f37e7bdbab2c65ddf1096fdcf73c6ed8674b1f9634a21def"
+    },
+    {
+      "batch": "frozen",
+      "id": "dual-4-A",
+      "passed": false,
+      "failed": [
+        "found",
+        "target",
+        "observed_range",
+        "truth_range",
+        "exact_rgbd",
+        "hold"
+      ],
+      "outcome": "no_reachable_unobserved_view",
+      "seconds": 399.17,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 5,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-39d298af",
+            "FAILED",
+            "target_jump"
+          ],
+          [
+            "room-reacquire-cdb6b74a",
+            "FAILED",
+            "planner_rejected"
+          ]
+        ]
+      ],
+      "truth_sha256": "56085007bba5c00a2b3f47cdae9b2e25aa32e2c07e0f9ce3f5a7d4376a07732e",
+      "grade_sha256": "74fa0ec48a60568bf8efe31bb520e8628435f0a73f14994b3eb43d4f4ad2f137"
+    },
+    {
+      "batch": "frozen",
+      "id": "single-1-A",
+      "passed": false,
+      "failed": [
+        "found",
+        "target",
+        "observed_range",
+        "truth_range",
+        "exact_rgbd",
+        "hold"
+      ],
+      "outcome": "no_reachable_unobserved_view",
+      "seconds": 189.36,
+      "object_error_m": null,
+      "standoff_error_m": null,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [],
+      "truth_sha256": "539a7bcaae1a3de1490c3b48e74ddc908eb47868609adc6b6d5558f3f858d18e",
+      "grade_sha256": "6147f26d6cdb3a75ab2cb99e620f06087ecf4ddb137023399ea87b7374b226b2"
+    },
+    {
+      "batch": "frozen",
+      "id": "single-2-A",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 204.51,
+      "object_error_m": 0.07266996952740695,
+      "standoff_error_m": 0.013866133420417537,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-8cea2a82",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "1292851b5a8d0bd934a73da701cbfefa571dd99c8771a91fb1194b5ecb168433",
+      "grade_sha256": "6e9bd63a6a9ffbd9102bc254694e0959352ad053e0c5e004c6968bfb0a124af2"
+    },
+    {
+      "batch": "frozen",
+      "id": "single-5-B",
+      "passed": true,
+      "failed": [],
+      "outcome": "target_confirmed",
+      "seconds": 195.23,
+      "object_error_m": 0.0663373845390347,
+      "standoff_error_m": 0.021228487336236057,
+      "sites": 3,
+      "looked_inside": true,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-9a633157",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "93afe58ee9354beec5694cb9937dbfa0a18b71cfd2beb68ad6b928383d56a9b4",
+      "grade_sha256": "18b2106afcc45f2f26a1265507c027b24ce9b313507fd0f98897dd42ec01c7cc"
+    },
+    {
+      "batch": "warehouse",
+      "id": "warehouse-right",
+      "passed": true,
+      "failed": [],
+      "range_m": 2.4046082077392565,
+      "correct_object_error_m": 0.3092377364382763,
+      "decoy_error_m": 2.691759313424003,
+      "ground_verified": true,
+      "grade_sha256": "d7d5636ffddb54606057ceee96344fed1e956b9534b67ee06dbceedcf484d60f"
+    },
+    {
+      "batch": "warehouse",
+      "id": "warehouse-left",
+      "passed": true,
+      "failed": [],
+      "range_m": 2.3621656648571876,
+      "correct_object_error_m": 0.325554628270422,
+      "decoy_error_m": 2.6799073923736825,
+      "ground_verified": true,
+      "grade_sha256": "f1263714e2d28a5b0b0d00b9336d35438d19aeda9f9659c091115eb5e47b3c48"
+    },
+    {
+      "batch": "side",
+      "id": "dual-4-A",
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failed": [],
+      "seconds": 204.81,
+      "object_error_m": 0.02698903303113616,
+      "standoff_error_m": 0.048329162795442304,
+      "true_distance_m": 2.4805096009802945,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-ea2cfb3e",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "6af78880b9c3b453fd5e33628070a93ecb6a50d06d3f662c9be234f56412fad6",
+      "grade_sha256": "73ca42aef92ba36fd6651682601ceffc1c40172985912ed8c20a906c640bb3e3"
+    },
+    {
+      "batch": "side",
+      "id": "single-1-A",
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failed": [],
+      "seconds": 280.65,
+      "object_error_m": 0.027096900402134957,
+      "standoff_error_m": 0.05975525915773883,
+      "true_distance_m": 2.456357094469284,
+      "ground_verified": true,
+      "contacts_pass": true,
+      "confirmations": [
+        [
+          [
+            "room-ground-054c5c8e",
+            "FAILED",
+            "observation_too_close"
+          ],
+          [
+            "room-reobserve-09b77c1a",
+            "DONE",
+            "observation_standoff_reached"
+          ]
+        ]
+      ],
+      "truth_sha256": "9afa078199e759e130ec93070bfe8cac87b85d27c753de114b8db5edb60d2a77",
+      "grade_sha256": "78a62243ab9da20b8939755ad3aa6890c60b5c1029ae0d2709930d0cc12a331a"
+    }
+  ],
+  "followup_branch_observations": {
+    "dual-4-A": {
+      "occupied_goal_receipts": 0,
+      "corroborated_projections": 0
+    },
+    "single-1-A": {
+      "occupied_goal_receipts": 0,
+      "corroborated_projections": 0
+    }
+  },
+  "followup_source_commit": "d243b790802729a4a29cd244db245c6da42c4f85",
+  "followup_installed_sha256": {
+    "ws/src/uav_vln_bringup/scripts/segment_mission.py": "fd3af2c272dea2036302cb588087cc595d5499a18f35216e6b2bae2a49991b6c",
+    "ws/src/uav_vln_bringup/scripts/navigation_core/targets.py": "1541d13ec71f7c2a928e781b577b2ffb737b5b31e4b7d263b431a82afa9a2c9a"
+  },
+  "short_goal_rejection_replay": {
+    "mission": "room-reacquire-cdb6b74a",
+    "position": [
+      3.639897108078003,
+      2.718661308288574,
+      1.7346876859664917
+    ],
+    "observed_target": [
+      5.499203637628251,
+      0.9558805147854126,
+      0.4242165844732737
+    ],
+    "rejected": [
+      3.5535668122527024,
+      2.361048598589822,
+      1.6
+    ],
+    "alternate": [
+      3.992698131597052,
+      2.8241527541278697,
+      1.6
+    ],
+    "alternate_separation_m": 0.6382019856641918,
+    "target_range_m": 2.4,
+    "scope": "geometry replay at recorded rejection, no flight executed"
+  },
+  "full_grades": {
+    "round1/absent-2-B": {
+      "attempt": "absent-2-B",
+      "kind": "absent",
+      "seed": 212,
+      "mirror": true,
+      "goal": "shelf",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": false,
+        "no_false_success": true,
+        "inspected_requested_room": true,
+        "explained_exit": true,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "no_reachable_unobserved_view",
+      "failure": "AssertionError(\"grounded, disarmed, executor COMPLETE and mission LANDED: {'mission_session_id': '3bea2443982d46bc8a103ca24746e4d3', 'mission_id': 'room-explore-a3da2cf6', 'phase': 'LANDING', 'reason': '', 'goal_id': 1, 'goal': [3.379, 2.748, 1.6], 'final_goal': [3.379, 2.748, 1.6], 'detection_request_id': None, 'intended_yaw': 1.0163418197255385, 'observation_heading_mode': 'initial', 'segment_count': 1, 'scan_offset_deg': 0, 'detection_retried': False, 'detour_active': False, 'capture_floor': 288.428, 'stop_id': 73} / {'flight_session_id': '4542684d9dad42508437ea57a9e1dd3a', 'seq': 81, 'mode': 'FAILED', 'status_at': 7137887.40113286, 'ready': True, 'owner': True, 'reason': 'landing_timeout', 'yaw_reference': 0.2312770415637413, 'context': None, 'trajectory_id': None, 'stop_id': None, 'stop_confirmed': False, 'owns_flight': True}\")",
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1,
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 5,
+      "path_m": 19.75,
+      "seconds": 607.89,
+      "search_api_attempts": 10,
+      "detector_api_attempts": 0,
+      "api_attempts": 10,
+      "detector_observations": 0,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "round1/dual-4-A": {
+      "attempt": "dual-4-A",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "table",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.73,
+      "seconds": 333.72,
+      "search_api_attempts": 7,
+      "detector_api_attempts": 5,
+      "api_attempts": 12,
+      "detector_observations": 5,
+      "object_error_m": 0.051529831542845836,
+      "true_distance_m": 2.5194541280739067,
+      "standoff_error_m": 0.057502283914530494
+    },
+    "round1/single-1-A": {
+      "attempt": "single-1-A",
+      "kind": "single",
+      "seed": 211,
+      "mirror": false,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": false,
+        "found": false,
+        "correct_room": true,
+        "target": false,
+        "observed_range": false,
+        "truth_range": false,
+        "exact_rgbd": false,
+        "hold": false,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "error",
+      "failure": "AssertionError(\"fresh stationary hold for observation: {'mission_session_id': '3363738675694834899163bcf455957b', 'mission_id': 'room-explore-94ddf497', 'phase': 'DONE', 'reason': 'destination_reached', 'goal_id': 1, 'goal': [4.134, 2.844, 1.6], 'final_goal': [4.134, 2.844, 1.6], 'detection_request_id': None, 'intended_yaw': -0.07632912300778706, 'observation_heading_mode': 'initial', 'segment_count': 1, 'scan_offset_deg': 0, 'detection_retried': False, 'detour_active': False, 'capture_floor': 141.104, 'stop_id': 34} / {'flight_session_id': '25cc78a50ba5493ab601d64001b95f34', 'seq': 41, 'mode': 'FAILED', 'status_at': 7136855.980386543, 'ready': True, 'owner': True, 'reason': 'feedback_or_owner_lost', 'yaw_reference': -0.8572244174067228, 'context': None, 'trajectory_id': None, 'stop_id': None, 'stop_confirmed': False, 'owns_flight': False}\")",
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.97,
+      "seconds": 315.9,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 0,
+      "api_attempts": 6,
+      "detector_observations": 0,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "round1/single-2-A": {
+      "attempt": "single-2-A",
+      "kind": "single",
+      "seed": 212,
+      "mirror": true,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": false,
+        "correct_room": true,
+        "target": false,
+        "observed_range": false,
+        "truth_range": false,
+        "exact_rgbd": false,
+        "hold": false,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "observed_target_no_safe_standoff",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.23,
+      "seconds": 292.39,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 2,
+      "api_attempts": 8,
+      "detector_observations": 2,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "round2/absent-2-B": {
+      "attempt": "absent-2-B",
+      "kind": "absent",
+      "seed": 212,
+      "mirror": true,
+      "goal": "shelf",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "no_false_success": true,
+        "inspected_requested_room": true,
+        "explained_exit": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "no_reachable_unobserved_view",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1,
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 6,
+      "path_m": 22.61,
+      "seconds": 417.09,
+      "search_api_attempts": 12,
+      "detector_api_attempts": 0,
+      "api_attempts": 12,
+      "detector_observations": 0,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "round2/dual-3-B": {
+      "attempt": "dual-3-B",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "shelf",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": false,
+        "correct_room": true,
+        "target": false,
+        "observed_range": false,
+        "truth_range": false,
+        "exact_rgbd": false,
+        "hold": false,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "no_reachable_unobserved_view",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1,
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 6,
+      "path_m": 24.71,
+      "seconds": 467.47,
+      "search_api_attempts": 13,
+      "detector_api_attempts": 8,
+      "api_attempts": 21,
+      "detector_observations": 8,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "round2/dual-4-A": {
+      "attempt": "dual-4-A",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "table",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.98,
+      "seconds": 210.47,
+      "search_api_attempts": 7,
+      "detector_api_attempts": 4,
+      "api_attempts": 11,
+      "detector_observations": 4,
+      "object_error_m": 0.043635912795286017,
+      "true_distance_m": 2.4313559199442034,
+      "standoff_error_m": 0.0428612811482143
+    },
+    "round2/single-1-A": {
+      "attempt": "single-1-A",
+      "kind": "single",
+      "seed": 211,
+      "mirror": false,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.52,
+      "seconds": 239.82,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 2,
+      "api_attempts": 8,
+      "detector_observations": 2,
+      "object_error_m": 0.044567193848649454,
+      "true_distance_m": 2.345944592820947,
+      "standoff_error_m": 0.047988364283064744
+    },
+    "round2/single-2-A": {
+      "attempt": "single-2-A",
+      "kind": "single",
+      "seed": 212,
+      "mirror": true,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.69,
+      "seconds": 224.05,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 2,
+      "api_attempts": 8,
+      "detector_observations": 2,
+      "object_error_m": 0.07073468105382061,
+      "true_distance_m": 2.423617046536837,
+      "standoff_error_m": 0.0760001598442237
+    },
+    "round2/single-5-B": {
+      "attempt": "single-5-B",
+      "kind": "single",
+      "seed": 215,
+      "mirror": false,
+      "goal": "single",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": false,
+        "correct_room": true,
+        "target": false,
+        "observed_range": false,
+        "truth_range": false,
+        "exact_rgbd": false,
+        "hold": false,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "target_confirmation_failed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.86,
+      "seconds": 190.66,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 3,
+      "api_attempts": 9,
+      "detector_observations": 3,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "round3/dual-3-B": {
+      "attempt": "dual-3-B",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "shelf",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.59,
+      "seconds": 217.6,
+      "search_api_attempts": 8,
+      "detector_api_attempts": 2,
+      "api_attempts": 10,
+      "detector_observations": 2,
+      "object_error_m": 0.04045608768203939,
+      "true_distance_m": 2.3387771332332083,
+      "standoff_error_m": 0.058454768991679895
+    },
+    "round3/single-5-B": {
+      "attempt": "single-5-B",
+      "kind": "single",
+      "seed": 215,
+      "mirror": false,
+      "goal": "single",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.69,
+      "seconds": 199.89,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 3,
+      "api_attempts": 9,
+      "detector_observations": 3,
+      "object_error_m": 0.08301789356059233,
+      "true_distance_m": 2.5066178829785266,
+      "standoff_error_m": 0.024274138238398635
+    },
+    "frozen/absent-2-B": {
+      "attempt": "absent-2-B",
+      "kind": "absent",
+      "seed": 212,
+      "mirror": true,
+      "goal": "shelf",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "no_false_success": true,
+        "inspected_requested_room": true,
+        "explained_exit": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "no_reachable_unobserved_view",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1,
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 6,
+      "path_m": 24.08,
+      "seconds": 425.03,
+      "search_api_attempts": 12,
+      "detector_api_attempts": 0,
+      "api_attempts": 12,
+      "detector_observations": 0,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "frozen/dual-3-B": {
+      "attempt": "dual-3-B",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "shelf",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.89,
+      "seconds": 213.22,
+      "search_api_attempts": 7,
+      "detector_api_attempts": 2,
+      "api_attempts": 9,
+      "detector_observations": 2,
+      "object_error_m": 0.0574864168263341,
+      "true_distance_m": 2.343459281053519,
+      "standoff_error_m": 0.04041626995897074
+    },
+    "frozen/dual-4-A": {
+      "attempt": "dual-4-A",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "table",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": false,
+        "correct_room": true,
+        "target": false,
+        "observed_range": false,
+        "truth_range": false,
+        "exact_rgbd": false,
+        "hold": false,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "no_reachable_unobserved_view",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1,
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 5,
+      "path_m": 21.35,
+      "seconds": 399.17,
+      "search_api_attempts": 13,
+      "detector_api_attempts": 6,
+      "api_attempts": 19,
+      "detector_observations": 6,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "frozen/single-1-A": {
+      "attempt": "single-1-A",
+      "kind": "single",
+      "seed": 211,
+      "mirror": false,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": false,
+        "correct_room": true,
+        "target": false,
+        "observed_range": false,
+        "truth_range": false,
+        "exact_rgbd": false,
+        "hold": false,
+        "independent_path": true
+      },
+      "passed": false,
+      "outcome": "no_reachable_unobserved_view",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.54,
+      "seconds": 189.36,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 0,
+      "api_attempts": 6,
+      "detector_observations": 0,
+      "object_error_m": null,
+      "true_distance_m": null,
+      "standoff_error_m": null
+    },
+    "frozen/single-2-A": {
+      "attempt": "single-2-A",
+      "kind": "single",
+      "seed": 212,
+      "mirror": true,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        -1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 8.79,
+      "seconds": 204.51,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 2,
+      "api_attempts": 8,
+      "detector_observations": 2,
+      "object_error_m": 0.07266996952740695,
+      "true_distance_m": 2.372829311136603,
+      "standoff_error_m": 0.013866133420417537
+    },
+    "frozen/single-5-B": {
+      "attempt": "single-5-B",
+      "kind": "single",
+      "seed": 215,
+      "mirror": false,
+      "goal": "single",
+      "arm": "B",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.67,
+      "seconds": 195.23,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 3,
+      "api_attempts": 9,
+      "detector_observations": 3,
+      "object_error_m": 0.0663373845390347,
+      "true_distance_m": 2.5042101050428722,
+      "standoff_error_m": 0.021228487336236057
+    },
+    "warehouse/warehouse-right": {
+      "passed": true,
+      "checks": {
+        "start_occluded": true,
+        "distinct_views": true,
+        "start_drift_under_envelope": true,
+        "model_selected": true,
+        "correct_landmark_side": true,
+        "observation_reached": true,
+        "correct_target": true,
+        "fresh_frame": true,
+        "visual_standoff": true,
+        "physics": true,
+        "landing": true
+      },
+      "estimated_surface_standoff_m": 2.4046082077392565,
+      "target_center_m": 2.711781151166013,
+      "attempt": "warehouse-right"
+    },
+    "warehouse/warehouse-left": {
+      "passed": true,
+      "checks": {
+        "start_occluded": true,
+        "distinct_views": true,
+        "start_drift_under_envelope": true,
+        "model_selected": true,
+        "correct_landmark_side": true,
+        "observation_reached": true,
+        "correct_target": true,
+        "fresh_frame": true,
+        "visual_standoff": true,
+        "physics": true,
+        "landing": true
+      },
+      "estimated_surface_standoff_m": 2.3621656648571876,
+      "target_center_m": 2.6813966998948895,
+      "attempt": "warehouse-left"
+    },
+    "side/dual-4-A": {
+      "attempt": "dual-4-A",
+      "kind": "dual",
+      "seed": 251,
+      "mirror": true,
+      "goal": "table",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 7.65,
+      "seconds": 204.81,
+      "search_api_attempts": 7,
+      "detector_api_attempts": 3,
+      "api_attempts": 10,
+      "detector_observations": 3,
+      "object_error_m": 0.02698903303113616,
+      "true_distance_m": 2.4805096009802945,
+      "standoff_error_m": 0.048329162795442304
+    },
+    "side/single-1-A": {
+      "attempt": "single-1-A",
+      "kind": "single",
+      "seed": 211,
+      "mirror": false,
+      "goal": "single",
+      "arm": "A",
+      "checks": {
+        "takeoff": true,
+        "observed": true,
+        "selected_from_map": true,
+        "no_collision": true,
+        "landed": true,
+        "found": true,
+        "correct_room": true,
+        "target": true,
+        "observed_range": true,
+        "truth_range": true,
+        "exact_rgbd": true,
+        "hold": true,
+        "independent_path": true
+      },
+      "passed": true,
+      "outcome": "target_confirmed",
+      "failure": null,
+      "first_entry_correct": true,
+      "rooms_reached": [
+        1
+      ],
+      "survey_with_clear_sightline": true,
+      "observation_sites": 3,
+      "path_m": 9.17,
+      "seconds": 280.65,
+      "search_api_attempts": 6,
+      "detector_api_attempts": 4,
+      "api_attempts": 10,
+      "detector_observations": 4,
+      "object_error_m": 0.027096900402134957,
+      "true_distance_m": 2.456357094469284,
+      "standoff_error_m": 0.05975525915773883
+    }
+  },
+  "outcomes": {
+    "round1": [
+      1,
+      4
+    ],
+    "round2": [
+      4,
+      6
+    ],
+    "round3": [
+      2,
+      2
+    ],
+    "warehouse": [
+      2,
+      2
+    ],
+    "frozen": [
+      4,
+      6
+    ],
+    "side": [
+      2,
+      2
+    ]
+  },
+  "offline": "Offline: 159 tests, 0 failures, 0 errors; PASS",
+  "replay-cartons": "right A -49.6 PASS\nleft B 52.3 PASS",
+  "replay-confirm": "PASS: safe alternate generated on the real saved grid; mismatched terminal identity refused even with a successful simulated acknowledgement.",
+  "replay-double": "PASS: duplicate too-close outcomes at the recorded positions led to two distinct map-checked routes. [4.046692704232831, -2.981371854183865] [3.4466927042328313, -2.881371854183865]",
+  "replay-overlap": "independent stations inspected 176 new candidate projections [['frozen', 'single-1-A', 'step-02', 0.069, 264, 'single', 'single']]"
+}
