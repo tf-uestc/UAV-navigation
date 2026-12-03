@@ -28,7 +28,7 @@ class TargetEstimator:
     def mark_sent(self):
         self.sent=self.point
 
-def observation_goal(actual,target,height,standoff,fence,min_step=0.):
+def observation_goal(actual,target,height,standoff,fence,min_step=0.,rejected=None):
     position=vector3(actual); point=vector3(target)
     if not finite(height) or not finite(standoff) or standoff<=0:
         raise ValueError("invalid observation goal")
@@ -51,6 +51,8 @@ def observation_goal(actual,target,height,standoff,fence,min_step=0.):
         turn = 2*math.asin(min(1.,min_step/(2*standoff)))
         for angle in (radial+turn, radial-turn):
             candidate=(point[0]+standoff*math.cos(angle),point[1]+standoff*math.sin(angle),height)
+            if rejected is not None and math.dist(candidate,rejected)<min_step:
+                continue
             if all(fence[a+"_min"]<=v<=fence[a+"_max"] for a,v in zip("xyz",candidate)) and math.dist(position,candidate)>=min_step:
                 goal=candidate
                 break

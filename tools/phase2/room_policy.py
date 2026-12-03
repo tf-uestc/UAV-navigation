@@ -19,7 +19,7 @@ def write_json(path, value):
     tmp.replace(path)
 
 
-def project(folder, views, entry, sample_mask=None):
+def project(folder, views, entry, sample_mask=None, full_masked_box=False):
     if not isinstance(entry,dict):
         return None
     idx=entry.get("view")
@@ -38,6 +38,10 @@ def project(folder, views, entry, sample_mask=None):
     # Central pixels reduce background depth for thin objects. Several coherent
     # pixels must support a range; a model box alone is never a confirmation.
     dx,dy=(c-a)//5,(d-b)//5
+    if full_masked_box:
+        if sample_mask is None:
+            raise ValueError("full box projection requires an appearance mask")
+        dx=dy=0
     roi=dep[b+dy:d-dy,a+dx:c-dx]
     valid=np.isfinite(roi)&(roi>.22)&(roi<10.)
     if sample_mask is not None:
@@ -49,6 +53,8 @@ def project(folder, views, entry, sample_mask=None):
     near=float(np.percentile(val,30))
     use=np.abs(val-near)<max(.12,.045*near)
     if use.sum()<8:
+        return None
+    if full_masked_box and (use.sum()<24 or len(np.unique(cc[use]))<2 or len(np.unique(rr[use]))<3):
         return None
     u=float(np.median(cc[use]))+a+dx
     v=float(np.median(rr[use]))+b+dy
@@ -176,7 +182,7 @@ def observe(folder,instruction,choices,memory,mode):
                     reference_locations=[(g["label"],g["x"],g["y"]) for g in guides]))
                 decision["site"]=best
             from room_reference import check
-            verified=check(folder,views,instruction)
+            verified=check(folder,views,instruction,proposal=decision["target"])
             return decision,verified,items
         except (KeyError,IndexError,TypeError,ValueError,AttributeError) as exc:
             rec["invalid"]=str(exc)

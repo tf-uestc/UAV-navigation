@@ -78,7 +78,43 @@ def landmark_type(folder,views,ref,task):
     raise RuntimeError("landmark identity check unavailable")
 
 
-def check(folder,views,instruction,report_path=None,exact_relation=False):
+def shared_box(first,second):
+    """Intersect two current proposals in the same view, with substantial overlap."""
+    if not isinstance(first,dict) or not isinstance(second,dict) or first.get("view")!=second.get("view"):
+        return None
+    boxes=[p.get("box") for p in (first,second)]
+    for b in boxes:
+        if not isinstance(b,list) or len(b)!=4 or not all(type(v) in (int,float) and math.isfinite(v) for v in b):
+            return None
+        if not (0<=b[0]<b[2]<=1000 and 0<=b[1]<b[3]<=1000):
+            return None
+    a,b=boxes
+    intersection=[max(a[0],b[0]),max(a[1],b[1]),min(a[2],b[2]),min(a[3],b[3])]
+    width,height=intersection[2]-intersection[0],intersection[3]-intersection[1]
+    if min(width,height)<=0:
+        return None
+    area=width*height
+    union=(a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-area
+    if area/union<.35:
+        return None
+    return {"view":first["view"],"box":intersection}
+
+
+def corroborated_projection(folder,views,verification,proposal,mask):
+    from room_policy import project
+    overlap=shared_box(verification,proposal)
+    if overlap is None or mask is None:
+        return None
+    # Use pixels jointly claimed by current proposals and require agreement
+    # with independently sampled depth at the center of the primary box.
+    point=project(folder,views,overlap,mask,full_masked_box=True)
+    primary=project(folder,views,proposal,mask)
+    if point and primary and math.dist([point[k] for k in "xyz"],[primary[k] for k in "xyz"])<=.20:
+        return point
+    return None
+
+
+def check(folder,views,instruction,report_path=None,exact_relation=False,proposal=None):
     from room_policy import project,write_json
     from room_task import describe
     task=describe(folder.parent,instruction)
@@ -142,6 +178,7 @@ def check(folder,views,instruction,report_path=None,exact_relation=False):
         raise RuntimeError("room verification unavailable")
     obj=project(folder,views,decoded["target"])
     ref=project(folder,views,decoded["reference"])
+    source="center"
     reason="no_observed_subject"
     if obj:
         fr=views["frames"][obj["view"]]
@@ -150,6 +187,10 @@ def check(folder,views,instruction,report_path=None,exact_relation=False):
         mask=color_pixels(rgb,color.lower() if isinstance(color,str) else None)
         if mask is not None:
             obj=project(folder,views,decoded["target"],mask)
+            if obj is None:
+                obj=corroborated_projection(folder,views,decoded["target"],proposal,mask)
+                if obj is not None:
+                    source="corroborated_masked_overlap"
         if obj is None:
             reason="appearance_conflict"
         elif task["landmark"] is None:
@@ -191,6 +232,6 @@ def check(folder,views,instruction,report_path=None,exact_relation=False):
         reason="requested_relation_unconfirmed"
     if reason=="matched" and task["landmark"] is not None and not landmark_type(folder,views,ref,task):
         reason="landmark_category_unconfirmed"
-    write_json(report_path or folder/"identity.json",dict(verdict=reason,subject=obj,reference=ref,
+    write_json(report_path or folder/"identity.json",dict(verdict=reason,subject=obj,reference=ref,projection_source=source,
                                            relation=decoded["relation"],needs_reference=task["landmark"] is not None))
     return obj if reason=="matched" else None

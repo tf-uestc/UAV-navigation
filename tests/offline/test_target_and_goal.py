@@ -13,6 +13,9 @@ class TargetTests(unittest.TestCase):
                 self.assertAlmostEqual(math.dist(goal.position[:2],target[:2]),2.4)
                 self.assertGreaterEqual(math.dist(start,goal.position),.32)
                 self.assertAlmostEqual(goal.yaw,math.atan2(-goal.position[1],distance-goal.position[0]))
+        alternate=observation_goal(start,target,1.6,2.4,FENCE,min_step=.32,rejected=goal.position)
+        self.assertGreater(math.dist(goal.position,alternate.position),.32)
+        self.assertAlmostEqual(math.dist(alternate.position[:2],target[:2]),2.4)
         confined=dict(FENCE,y_min=-.05,y_max=.05)
         with self.assertRaises(ValueError):
             observation_goal(start,target,1.6,2.4,confined,min_step=.32)

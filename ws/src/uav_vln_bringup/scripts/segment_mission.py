@@ -47,6 +47,8 @@ class SegmentMission:
         self.scan_base = None
         self.scan_index = 0
         self.acquisition_point = None
+        self.rejected_standoff = None
+        self.short_standoff = False
         self.after_stop = None
         self.settled_at = self.last_ros = None
         self.intended_yaw = None
@@ -267,6 +269,8 @@ class SegmentMission:
             self.seen.add(mission)
             self.flight_session=flight['flight_session_id']
             self.mission,self.target,self.mode=mission,target,'manual' if manual is not None else 'visual'
+            self.rejected_standoff=None
+            self.short_standoff=False
             self.goal,self.final_goal=None,manual
             self.goal_id,self.segment_count,self.stop_id=0,0,0
             self.recovery_count=0
@@ -441,7 +445,9 @@ class SegmentMission:
                     self.brake('ALIGN')
                     return
                 beyond=distance>self.standoff+self.standoff_tolerance
-                final=observation_goal(actual,result.point,self.height,self.standoff,self.fence,min_step=.32 if beyond else 0.)
+                self.short_standoff=beyond and math.hypot(distance-self.standoff,self.height-actual[2])<.32
+                final=observation_goal(actual,result.point,self.height,self.standoff,self.fence,
+                                       min_step=.32 if beyond else 0.,rejected=self.rejected_standoff)
                 if not beyond:
                     flight=self.flight_status()
                     if (flight.get('flight_session_id')!=self.flight_session
@@ -549,6 +555,12 @@ class SegmentMission:
             elif self.phase=='TRACK' and (status=='STOP' or
                     status=='FAILED' and reason=='occupied_trajectory'):
                 self.handle_occupied_path()
+            elif (self.phase=='WAIT_PLAN' and status=='REJECTED' and reason=='invalid_or_occupied_goal'
+                  and self.kind=='approach' and self.short_standoff and self.rejected_standoff is None):
+                # Re-measure while holding, then offer a distinct point on the
+                # same observation circle. Both points need full EGO authorization.
+                self.rejected_standoff=self.goal
+                self.brake('DETECT','short_standoff_goal_rejected')
             elif status in PLAN_FAILURES:
                 self.brake('FAILED','planner_'+status.lower())
 
