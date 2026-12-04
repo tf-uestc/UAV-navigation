@@ -58,25 +58,29 @@ class LiveSearch:
         t.wait(lambda:t.flight.get("stop_id")==seq and t.flight.get("stop_confirmed")
                and abs(wrap(yaw-decode(t.odom.pose.pose)[1]))<math.radians(7),24,"confirmed yaw")
 
+    def capture_frame(self,name):
+        minimum=rospy.Time.now().to_sec()+.15
+        self.trial.wait(lambda:self.latest and self.latest[0].header.stamp.to_sec()>=minimum,5,"fresh camera frame")
+        rgb,depth=self.latest
+        transform=self.tf.lookup_transform("map",rgb.header.frame_id,rgb.header.stamp,rospy.Duration(2)).transform
+        q=transform.rotation
+        forward=quaternion_matrix((q.x,q.y,q.z,q.w))[:3,2]
+        p=transform.translation
+        pose=[p.x,p.y,p.z,math.atan2(forward[1],forward[0])]
+        if not cv2.imwrite(str(self.out/(name+".jpg")),self.bridge.imgmsg_to_cv2(rgb,"bgr8")):
+            raise IOError("frame write failed")
+        np.savez_compressed(str(self.out/(name+".npz")),depth=self.bridge.imgmsg_to_cv2(depth,"32FC1"))
+        return dict(id=name,pose=pose,stamp=rgb.header.stamp.to_sec())
+
     def survey(self):
         first=decode(self.trial.odom.pose.pose)[1]
         frames=[]
         for i in range(8):
             self.turn(first+math.radians(45*i))
-            minimum=rospy.Time.now().to_sec()+.15
-            self.trial.wait(lambda:self.latest and self.latest[0].header.stamp.to_sec()>=minimum,5,"fresh camera frame")
-            rgb,depth=self.latest
-            transform=self.tf.lookup_transform("map",rgb.header.frame_id,rgb.header.stamp,rospy.Duration(2)).transform
-            q=transform.rotation
-            forward=quaternion_matrix((q.x,q.y,q.z,q.w))[:3,2]
-            p=transform.translation
-            pose=[p.x,p.y,p.z,math.atan2(forward[1],forward[0])]
-            name=f"view{i}"
-            if not cv2.imwrite(str(self.out/(name+".jpg")),self.bridge.imgmsg_to_cv2(rgb,"bgr8")):
-                raise IOError("frame write failed")
-            np.savez_compressed(str(self.out/(name+".npz")),depth=self.bridge.imgmsg_to_cv2(depth,"32FC1"))
-            frames.append(dict(id=name,pose=pose,stamp=rgb.header.stamp.to_sec()))
+            frames.append(self.capture_frame(f"view{i}"))
         (self.out/"views.json").write_text(json.dumps(dict(K=list(self.info.K),frames=frames),indent=2))
+        from observation_event import first_panorama
+        first_panorama(self.out,frames)
 
 
 def main():

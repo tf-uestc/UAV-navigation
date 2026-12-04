@@ -57,11 +57,22 @@ if [[ -n "${PHASE2_ROOM_KIND:-}" ]]; then
   layout_args=(--kind "$PHASE2_ROOM_KIND" --seed "${PHASE2_ROOM_SEED:-0}")
   if [[ "${PHASE2_LAYOUT:-right}" == right ]]; then layout_args+=(--mirror); fi
 fi
+if [[ -n "${PHASE2_SCENE:-}" ]]; then
+  case "$PHASE2_SCENE" in
+    warehouse) ;;
+    two_room_backpacks|adjacent_room_backpack)
+      [[ "$boot" == cold ]] || { echo 'Named room scenes require a fresh world'; exit 2; }
+      fixture=rooms
+      layout_args=(--scene "$PHASE2_SCENE" --seed "${PHASE2_ROOM_SEED:-241}" --condition "${PHASE2_CONDITION:-clear}")
+      if [[ "${PHASE2_LAYOUT:-right}" == right ]]; then layout_args+=(--mirror); fi ;;
+    *) echo 'Unknown named scene'; exit 2 ;;
+  esac
+fi
 if [[ "$boot" == warm ]]; then layout_args+=(--replace); fi
 /usr/bin/python3 "$proj/tools/phase2/install_scene.py" "${layout_args[@]}" >"$dest/world.log"
 roslaunch uav_vln_bringup segment_verified.launch with_detector:=true standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
 launch=$!
-contacts=""; images=""; truth=""
+contacts=""; images=""; truth=""; event=""
 cleanup() {
   trap - EXIT
   if ! ground; then
@@ -75,9 +86,14 @@ cleanup() {
   else
     echo 'Landing unconfirmed, leaving executor running' >&2
   fi
-  for proc in "$contacts" "$images" "$truth"; do if test -n "$proc"; then kill -TERM "$proc" 2>/dev/null || true; wait "$proc" || true; fi; done
+  for proc in "$contacts" "$images" "$truth" "$event"; do if test -n "$proc"; then kill -TERM "$proc" 2>/dev/null || true; wait "$proc" || true; fi; done
 }
 trap cleanup EXIT
+if [[ "${PHASE2_SCENE:-}" == two_room_backpacks ]]; then
+  export PHASE2_OBSERVATION_BARRIER="$dest"
+  /usr/bin/python3 "$proj/tools/phase2/scene_event_monitor.py" "$dest" "${PHASE2_CONDITION:-clear}" "${PHASE2_ROOM_SEED:-241}" "${PHASE2_LAYOUT:-right}" >"$dest/event.log" 2>&1 &
+  event=$!
+fi
 if [[ "$fixture" == rooms ]]; then
   /usr/bin/python3 "$proj/tools/phase2/room_observer.py" "$dest" >"$dest/observer.log" 2>&1 &
   truth=$!
@@ -92,4 +108,5 @@ for i in {1..60}; do test -e "$dest/contacts-ready.json" && break; sleep .25; do
 test -f "$dest/contacts-ready.json"
 trial_script="${PHASE2_WAREHOUSE_SRC:-$proj}/tools/phase2/flight_trial.py"
 if [[ "$fixture" == rooms ]]; then trial_script="$proj/tools/phase2/room_trial.py"; fi
+if [[ "${PHASE2_QUALIFY:-0}" == 1 ]]; then trial_script="$proj/tools/phase2/qualify_backpacks.py"; fi
 /usr/bin/python3 -u "$trial_script" "$dest/run" "$@" >"$dest/trial.log" 2>&1

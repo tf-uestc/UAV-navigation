@@ -19,6 +19,8 @@ def main():
     parser.add_argument("--absent",action="store_true")
     parser.add_argument("--kind",choices=("single","dual","absent"))
     parser.add_argument("--seed",type=int,default=0)
+    parser.add_argument("--scene",choices=("warehouse","adjacent_room_backpack","two_room_backpacks"))
+    parser.add_argument("--condition",choices=("clear","partial","change"),default="clear")
     parser.add_argument("--replace",action="store_true")
     parser.add_argument("--reset-grounded",action="store_true")
     args=parser.parse_args()
@@ -52,7 +54,15 @@ def main():
     for name in sorted(removable.intersection(names)):
         if not remove(name).success:
             raise RuntimeError("Failed removing old fixture")
-    if args.kind:
+    if args.scene=="two_room_backpacks":
+        from two_room_world import world as two_rooms
+        tree=two_rooms(args.seed,args.mirror,args.condition)
+    elif args.scene=="adjacent_room_backpack":
+        from room_world import dimensions,room_world
+        from backpack_fixture import replace_rods
+        tree=room_world("dual",args.seed,args.mirror,False)
+        replace_rods(tree.getroot().find("world"),dimensions(args.seed),args.mirror)
+    elif args.kind:
         from room_world import room_world
         tree=room_world(args.kind,args.seed,args.mirror,False)
     else:
