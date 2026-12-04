@@ -225,3 +225,27 @@ class PoleDepthTests(unittest.TestCase):
             depth[-1-i] = .5*(i+1)
         result = self.detector.detect(rgb, depth, "fixture", self.info)
         self.assertEqual(result.depth_m, 2.)
+
+
+
+class RoomProjectionTests(unittest.TestCase):
+    def test_thin_subject_needs_overlapping_boxes_and_coherent_colored_depth(self):
+        import tempfile
+        from pathlib import Path
+        from _support import ROOT
+        with patch.object(sys,"path",[str(ROOT/"tools/phase2")]+sys.path):
+            from room_reference import corroborated_projection
+            from room_policy import project
+            views={"frames":[{"id":"view0","pose":[0.,0.,1.6,0.]}],"K":[100,0,50,0,100,50]}
+            first={"view":0,"box":[330,200,520,800]}
+            second={"view":0,"box":[400,200,550,800]}
+            mask=np.zeros((100,100),bool)
+            mask[24:78,39:43]=True
+            with tempfile.TemporaryDirectory() as directory:
+                folder=Path(directory)
+                np.savez(folder/"view0.npz",depth=np.full(mask.shape,2.4))
+                self.assertIsNone(project(folder,views,second,mask))
+                self.assertIsNotNone(corroborated_projection(folder,views,second,first,mask))
+                self.assertIsNone(corroborated_projection(folder,views,second,dict(first,view=1),mask))
+                self.assertIsNone(corroborated_projection(folder,views,second,dict(first,box=[10,200,200,800]),mask))
+                self.assertIsNone(corroborated_projection(folder,views,second,first,np.zeros_like(mask)))

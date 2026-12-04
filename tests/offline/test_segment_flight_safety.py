@@ -243,6 +243,23 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual((cancel["mission_id"], cancel["through_goal_id"], cancel["gateway_session_id"]),
                          ("trial", 1, "gateway"))
 
+    def test_short_occupied_standoff_remeasures_once_for_matching_goal(self):
+        mission=self.mission
+        mission.phase,mission.epoch,mission.mission,mission.goal_id="WAIT_PLAN",("gateway","planner"),"test",3
+        mission.kind,mission.short_standoff,mission.rejected_standoff="approach",True,None
+        mission.goal=(1.,2.,1.6)
+        envelope=dict(status="REJECTED",reason="invalid_or_occupied_goal",mission_id="test",
+                      gateway_session_id="gateway",planner_session_id="planner")
+        with patch.object(mission,"brake") as brake:
+            mission.on_plan(String(json.dumps(dict(envelope,goal_id=2))))
+            brake.assert_not_called()
+            mission.on_plan(String(json.dumps(dict(envelope,goal_id=3))))
+            brake.assert_called_once_with("DETECT","short_standoff_goal_rejected")
+            self.assertEqual(mission.rejected_standoff,mission.goal)
+            mission.goal=(1.7,2.,1.6)
+            mission.on_plan(String(json.dumps(dict(envelope,goal_id=3))))
+            brake.assert_called_with("FAILED","planner_rejected")
+
     def test_missing_abort_ack_is_reported_as_unconfirmed(self):
         mission = self.mission
         mission.phase = "TRACK"
