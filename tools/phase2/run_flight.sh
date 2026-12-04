@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Experiment wrapper for the existing install06 Gazebo SITL fixture on AutoDL.
+set -eo pipefail
+proj="$(cd "$(dirname "$0")/../.." && pwd)"
+build="${PHASE2_SITL_INSTALL:-/root/autodl-tmp/uav/validation/combined-20261126/install06}"
+dest="${1:?new experiment directory}"
+shift
+mkdir "$dest"
+exec 9>/tmp/uav-phase2-sitl-11311.lock
+flock -n 9 || { echo "Another SITL trial owns the simulator" >&2; exit 1; }
+export UAV_RUNTIME_CONFIG="$build/runtime.env"
+entry="$build/UAV-navigation/tools/deployment/uav_runtime.sh"
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+unset PYTHONHOME PYTHONPATH CMAKE_PREFIX_PATH ROS_PACKAGE_PATH
+source /opt/ros/noetic/setup.bash
+source "$build/business-install/setup.bash"
+export ROS_MASTER_URI=http://127.0.0.1:11311 ROS_IP=127.0.0.1
+ground() {
+  timeout 6 rostopic echo -n1 /mavros/state | grep -q '^armed: False' &&
+  timeout 6 rostopic echo -n1 /mavros/extended_state | grep -q '^landed_state: 1'
+}
+if ! ground; then
+  if ! timeout 4 rostopic list >/dev/null 2>&1; then
+    bash "$entry" start >"$dest/recover-core.json"
+  fi
+  if ! ground; then echo 'Start only from a verified grounded Gazebo instance'; exit 1; fi
+fi
+boot=${PHASE2_CORE:-cold}
+echo "$boot" >"$dest/boot.txt"
+git -C "$proj" rev-parse HEAD >"$dest/commit.txt"
+(cd "$proj" && sha256sum tools/phase2/*.py tools/phase2/*.sh) >"$dest/source-sha256.txt"
+if [[ "$boot" == warm ]]; then
+  /usr/bin/python3 "$proj/tools/phase2/install_scene.py" --reset-grounded >"$dest/reset.log"
+elif [[ "$boot" == cold ]]; then
+bash "$entry" stop >"$dest/stop.json"
+bash "$entry" start >"$dest/start.json"
+px4log="$(/usr/bin/python3 -c 'import json,sys,pathlib; print(pathlib.Path(json.load(open(sys.argv[1]))["owner"]["log"]).with_name("px4.log"))' "$dest/start.json")"
+ready=0
+for i in {1..90}; do if grep -q "Ready for takeoff" "$px4log"; then ready=1; break; fi; sleep 1; done
+test "$ready" = 1
+else
+  echo "Unknown core mode" >&2; exit 2
+fi
+source "$build/runtime.env"
+set -a
+source "$UAV_SECRET_ENV"
+set +a
+case "${PHASE2_LAYOUT:-right}" in
+  right) layout_args=(--held-out --mirror);;
+  left) layout_args=(--held-out);;
+  *) echo "Unknown experiment layout" >&2; exit 2;;
+esac
+printf "%s\n" "${PHASE2_LAYOUT:-right}" > "$dest/layout.txt"
+fixture=warehouse
+if [[ -n "${PHASE2_ROOM_KIND:-}" ]]; then
+  fixture=rooms
+  layout_args=(--kind "$PHASE2_ROOM_KIND" --seed "${PHASE2_ROOM_SEED:-0}")
+  if [[ "${PHASE2_LAYOUT:-right}" == right ]]; then layout_args+=(--mirror); fi
+fi
+if [[ "$boot" == warm ]]; then layout_args+=(--replace); fi
+/usr/bin/python3 "$proj/tools/phase2/install_scene.py" "${layout_args[@]}" >"$dest/world.log"
+roslaunch uav_vln_bringup segment_verified.launch with_detector:=true standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
+launch=$!
+contacts=""; images=""; truth=""
+cleanup() {
+  trap - EXIT
+  if ! ground; then
+    bash "$entry" land >"$dest/cleanup-land.json" 2>&1 || true
+    for i in {1..20}; do if ground; then break; fi; sleep 1; done
+  fi
+  if ground; then
+    kill -TERM "$launch" 2>/dev/null || true
+    wait "$launch" || true
+    echo 'landed and disarmed' >"$dest/ground.txt"
+  else
+    echo 'Landing unconfirmed, leaving executor running' >&2
+  fi
+  for proc in "$contacts" "$images" "$truth"; do if test -n "$proc"; then kill -TERM "$proc" 2>/dev/null || true; wait "$proc" || true; fi; done
+}
+trap cleanup EXIT
+if [[ "$fixture" == rooms ]]; then
+  /usr/bin/python3 "$proj/tools/phase2/room_observer.py" "$dest" >"$dest/observer.log" 2>&1 &
+  truth=$!
+  for i in {1..40}; do test -f "$dest/truth-ready" && break; sleep .25; done
+  test -f "$dest/truth-ready"
+fi
+/usr/bin/python3 "$proj/tools/deployment/record_physics_contacts.py" --out "$dest" --model carton_shelf >"$dest/contact.log" 2>&1 &
+contacts=$!
+/usr/bin/python3 "$proj/tools/deployment/record_detection_frames.py" --out "$dest/detections" >"$dest/frames.log" 2>&1 &
+images=$!
+for i in {1..60}; do test -e "$dest/contacts-ready.json" && break; sleep .25; done
+test -f "$dest/contacts-ready.json"
+trial_script="${PHASE2_WAREHOUSE_SRC:-$proj}/tools/phase2/flight_trial.py"
+if [[ "$fixture" == rooms ]]; then trial_script="$proj/tools/phase2/room_trial.py"; fi
+/usr/bin/python3 -u "$trial_script" "$dest/run" "$@" >"$dest/trial.log" 2>&1
