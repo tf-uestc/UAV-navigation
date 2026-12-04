@@ -94,7 +94,8 @@ class Search:
             from visual_policy import ObservationPolicy
             self.verifier=ObservationPolicy(os.environ["PHASE2_POLICY"],self.live)
         self.fence=rospy.get_param("/uav/segment_config/fence")
-        self.log=dict(instruction=args.target,arm=args.mode,limit=args.steps,steps=[],stage="ground",found=False)
+        self.log=dict(instruction=args.target,arm=os.environ.get("PHASE2_POLICY",args.mode),
+                      search_mode=args.mode,limit=args.steps,steps=[],stage="ground",found=False)
         self.memory=[]
         self.visited=[]
         self.history=[]

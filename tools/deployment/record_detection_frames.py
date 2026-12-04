@@ -1,12 +1,12 @@
 #!/usr/bin/python3
 """Read-only capture of exact RGB frames chosen for individual observations."""
-import argparse,json,signal,threading,time
+import argparse,json,os,signal,threading,time
 from collections import deque
 from pathlib import Path
 import cv2,rospy
 import numpy as np
 from cv_bridge import CvBridge
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CameraInfo,Image
 from std_msgs.msg import String
 ap=argparse.ArgumentParser();ap.add_argument('--out',required=True,type=Path);args=ap.parse_args()
 args.out.mkdir(parents=True,exist_ok=True)
@@ -16,6 +16,13 @@ recent_depth=deque(maxlen=18)
 depth_frames={}
 for sig in (signal.SIGINT,signal.SIGTERM):signal.signal(sig,lambda *a:stop.set())
 bridge=CvBridge()
+geometry_buffer=None
+if os.environ.get("PHASE2_POLICY"):
+ import tf2_ros
+ from tf.transformations import quaternion_matrix
+ geometry_buffer=tf2_ros.Buffer(cache_time=rospy.Duration(120))
+ geometry_listener=tf2_ros.TransformListener(geometry_buffer)
+ calibration=rospy.wait_for_message('/iris_depth_camera/camera/depth/camera_info',CameraInfo,timeout=20)
 def request(m):
  d=json.loads(m.data)
  with lock:
@@ -62,6 +69,15 @@ def result(m):
     name='%s-%s-%d-depth.npz'%(key[0],key[1],selected.header.stamp.to_nsec())
     np.savez_compressed(args.out/name,depth=bridge.imgmsg_to_cv2(selected,'passthrough'))
     saved['exact_depth']=name
+    if geometry_buffer is not None:
+     try:
+      transform=geometry_buffer.lookup_transform('map',calibration.header.frame_id,selected.header.stamp,rospy.Duration(.5)).transform
+      q,p=transform.rotation,transform.translation
+      matrix=quaternion_matrix((q.x,q.y,q.z,q.w))
+      matrix[:3,3]=[p.x,p.y,p.z]
+      saved['camera_geometry']=dict(K=list(calibration.K),map_from_optical=matrix.tolist())
+     except (tf2_ros.LookupException,tf2_ros.ExtrapolationException,tf2_ros.ConnectivityException) as exc:
+      saved['camera_geometry_error']=type(exc).__name__
    rows.append(saved)
 rospy.Subscriber('/uav/instruction',String,request,queue_size=10)
 rospy.Subscriber('/iris_depth_camera/camera/rgb/image_raw',Image,image,queue_size=5)

@@ -28,7 +28,9 @@ class ObservationPolicy:
         if self.name == "A":
             return check(folder, views, instruction, proposal=proposal, exact_relation=exact_relation)
         if self.name == "G":
-            dump(folder/"policy-landmarks.json", list(landmarks))
+            source=folder.name if folder.name.startswith("step-") else "initial"
+            landmarks=[dict(m,source=source+"/view%d"%m["view"]) for m in landmarks]
+            dump(folder/"policy-landmarks.json",landmarks)
         first = self.previous is None
         if not first:
             self.assert_new(views, self.previous)
@@ -97,8 +99,7 @@ def bearings(folder, current, prior, record):
     now = current["frames"][0]["pose"]
     nodes = []
     for mark in read(folder / "policy-landmarks.json"):
-        nodes.append(dict(label=mark["label"], x=mark["x"], y=mark["y"],
-                          source=(folder.name+"/view%d" if folder.name.startswith("step-") else "initial/view%d") % mark["view"]))
+        nodes.append(dict(label=mark["label"], x=mark["x"], y=mark["y"],source=mark["source"]))
     if prior is not None:
         previous = read(prior / "views.json")
         for key in ("target", "reference"):
@@ -156,7 +157,7 @@ def crop_observations(folder, views, prior, record):
 def context(arm,folder,views,prior):
     record=prediction(prior) if prior else {}
     prompt=(" Return status (confirmed, uncertain or withdrawn) and short evidence. "
-            "Preserve the original request and use latest images to check the target and its landmark.")
+            "Preserve the original request and use latest images to check the requested object.")
     meta=dict(arm=arm,previous=prior.name if prior else None)
     extra=[]
     if arm in ("C","D","E") and prior:
@@ -180,7 +181,7 @@ def context(arm,folder,views,prior):
             prompt+=" Compare this prior prediction against current observations: "+pred+". Return prediction_review and revise identification if needed."
             meta["expected"]=pred
     if arm=="F":
-        prompt+=" Separately locate the requested object and its specified reference; use the full panorama for context."
+        prompt+=" Locate the requested object and any reference explicitly named in the request; use the full panorama for context."
         if prior:
             extra,meta["crops"]=crop_observations(folder,views,prior,record)
     if arm=="G":

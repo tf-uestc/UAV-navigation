@@ -122,7 +122,10 @@ def observe(folder,instruction,choices,memory,mode,verifier=None):
             raise ValueError("missing RGB photo")
         label="View %d, map yaw %.0f degrees"%(idx,math.degrees(frame["pose"][3]))
         content.extend([dict(type="text",text=label),image(photo)])
-    content.extend([dict(type="text",text="Geometry map: blue observer; gray unknown; black obstacle; red letters are reachable sites."),
+    legend=("Sensor map: viewpoint at center, letters are reachable sites, dark cells are obstacles."
+            if verifier and not task["landmark"] else
+            "Geometry map: blue observer; gray unknown; black obstacle; red letters are reachable sites.")
+    content.extend([dict(type="text",text=legend),
                     image(cv2.imread(str(folder/"map.png")))])
     payload=dict(model=os.environ["VLM_MODEL"],messages=[dict(role="user",content=content)],modalities=["text"],
                  reasoning_effort="none",response_format=dict(type="json_object"),max_tokens=650,stream=False)

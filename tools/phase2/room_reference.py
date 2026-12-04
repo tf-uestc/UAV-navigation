@@ -148,15 +148,16 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
     if interaction:
         from visual_policy import context
         addon,additional=context(interaction[0],folder,views,interaction[1])
-        schema=dict(target=None,reference=None,needs_reference=has_reference,relation=False,color=None,
-                    evidence="one observed cue",status="uncertain")
+        schema=dict(target=None,color=None,evidence="one observed cue",status="uncertain")
+        if has_reference:
+            schema.update(reference=None,needs_reference=True,relation=False)
         if interaction[0]=="D":
             schema["next_prompt"]="one specific visual question for the next new observation"
         if interaction[0]=="E":
             schema["predicted_landmark"]="a concrete visible cue expected next"
             if interaction[1] is not None:
                 schema["prediction_review"]="whether the prior expectation was supported"
-        prompt=prompt[:prompt.index("Give JSON")]+("Boxes must use view and box=[left,top,right,bottom] in 0..1000 coordinates. "
+        prompt=prompt[:prompt.index("Give JSON")]+('For a visible object use {"view":0,"box":[left,top,right,bottom]} in 0..1000 coordinates. '
                  "Return null for an invisible candidate. ")+addon+" Return one JSON object. All fields in this JSON schema are mandatory: "+json.dumps(schema)
         if exact_relation and has_reference:
             prompt+=" Confirm the specific instructed relation; sharing the room alone is insufficient."
@@ -198,6 +199,10 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
             decoded=json.loads(rec["reply"])
             if isinstance(decoded,list) and len(decoded)==1:
                 decoded=decoded[0]
+            if os.environ.get("PHASE2_POLICY") and not has_reference and isinstance(decoded,dict):
+                # These fields represent the parsed instruction. A subject-only task
+                # has no reference identity or relation to resolve on any frame.
+                decoded.update(reference=None,needs_reference=False,relation=False)
             if (type(decoded.get("needs_reference")) is not bool or type(decoded.get("relation")) is not bool
                     or "target" not in decoded or "reference" not in decoded):
                 raise ValueError("invalid verifier response")
