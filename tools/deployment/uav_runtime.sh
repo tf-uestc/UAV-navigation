@@ -8,7 +8,7 @@ source "$runtime_config"
 set +a
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 unset PYTHONHOME PYTHONPATH VIRTUAL_ENV CONDA_PREFIX CONDA_DEFAULT_ENV CMAKE_PREFIX_PATH ROS_PACKAGE_PATH LD_PRELOAD
-export LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/lib/x86_64-linux-gnu
+export LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/lib/$(gcc -print-multiarch)
 source /opt/ros/noetic/setup.bash
 test -r "$UAV_EGO_SETUP" && test -r "$UAV_BUSINESS_SETUP"
 source "$UAV_EGO_SETUP"

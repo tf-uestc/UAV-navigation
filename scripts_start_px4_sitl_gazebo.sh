@@ -66,11 +66,12 @@ fi
 
 # ========== 设置 ROS 相关环境变量 ==========
 # 确保 Gazebo 能找到 ROS 插件（ROS Gazebo 插件在 /opt/ros/noetic/lib/ 下）
-export GAZEBO_PLUGIN_PATH="/opt/ros/noetic/lib:/usr/lib/x86_64-linux-gnu/gazebo-11/plugins:${GAZEBO_PLUGIN_PATH:-}"
+multiarch="$(gcc -print-multiarch)"
+export GAZEBO_PLUGIN_PATH="/opt/ros/noetic/lib:/usr/lib/${multiarch}/gazebo-11/plugins:${GAZEBO_PLUGIN_PATH:-}"
 # 确保动态链接器能解析 Gazebo 插件的依赖（如 libDepthCameraPlugin.so）
 # 注意：sitl_run.sh 会 source setup_gazebo.bash，它会追加 LD_LIBRARY_PATH，
-# 所以这里必须确保 /usr/lib/x86_64-linux-gnu/gazebo-11/plugins 在最前面
-export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu/gazebo-11/plugins:/opt/ros/noetic/lib:/opt/ros/noetic/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+# 所以这里必须把当前架构的 Gazebo 插件目录放在最前面
+export LD_LIBRARY_PATH="/usr/lib/${multiarch}/gazebo-11/plugins:/opt/ros/noetic/lib:/opt/ros/noetic/lib/${multiarch}:${LD_LIBRARY_PATH:-}"
 export GAZEBO_MODEL_DATABASE_URI=""
 
 # 设置 ROS 版本（让 sitl_run.sh 知道需要加载 ROS1 的 libgazebo_ros_api_plugin.so）

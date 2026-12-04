@@ -103,7 +103,7 @@ class Runtime:
    return dict(reused=True,state=self.health(camera=True),owner=self.owner('sim'))
   if self.master() or subprocess.run(['pgrep','-x','px4'],stdout=subprocess.DEVNULL).returncode==0 or subprocess.run(['pgrep','-x','gzserver'],stdout=subprocess.DEVNULL).returncode==0:
    raise RuntimeError('An unowned ROS/PX4/Gazebo process is running; refusing a duplicate')
-  self.vnc()
+  if os.environ.get("UAV_RENDER_BACKEND") != "native":self.vnc()
   out=self.root/'logs'/('sim-'+time.strftime('%Y%m%d-%H%M%S'));out.mkdir(parents=True)
   env=os.environ.copy();env['UAV_RUN_DIR']=str(out)
   with (out/'supervisor.log').open('w') as sink:

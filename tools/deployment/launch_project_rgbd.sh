@@ -22,12 +22,19 @@ if pgrep -x px4 >/dev/null || pgrep -x gzserver >/dev/null; then
   exit 1
 fi
 echo $$ > "$OUT/supervisor.pid"
-export DISPLAY=:1 XAUTHORITY=/root/.Xauthority
+render=()
+if [[ "${UAV_RENDER_BACKEND:-virtualgl}" == native ]]; then
+  export DISPLAY="${DISPLAY:-:0}"
+else
+  export DISPLAY=:1 XAUTHORITY=/root/.Xauthority
+  render=(/opt/VirtualGL/bin/vglrun -d egl0)
+fi
+libdir="/usr/lib/$(gcc -print-multiarch)"
 export GAZEBO_MODEL_DATABASE_URI=''
 source "$PX4/Tools/simulation/gazebo-classic/setup_gazebo.bash" "$PX4" "$PX4/build/px4_sitl_default"
 export GAZEBO_MODEL_PATH="$PROJECT/simulation/px4_gazebo_classic/models:$GAZEBO_MODEL_PATH"
-export GAZEBO_PLUGIN_PATH="/opt/ros/noetic/lib:/usr/lib/x86_64-linux-gnu/gazebo-11/plugins:$GAZEBO_PLUGIN_PATH"
-export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu/gazebo-11/plugins:/opt/ros/noetic/lib:$LD_LIBRARY_PATH"
+export GAZEBO_PLUGIN_PATH="/opt/ros/noetic/lib:$libdir/gazebo-11/plugins:$GAZEBO_PLUGIN_PATH"
+export LD_LIBRARY_PATH="$libdir/gazebo-11/plugins:/opt/ros/noetic/lib:$LD_LIBRARY_PATH"
 export PX4_SIM_MODEL=gazebo-classic_iris_depth_camera
 export PX4_SYS_AUTOSTART=10015 PX4_SIM_SPEED_FACTOR=1
 export ROS_MASTER_URI=http://localhost:11311 ROS_IP=127.0.0.1
@@ -75,7 +82,7 @@ rosparam set /use_sim_time true
 for plugin in libgazebo_ros_openni_kinect.so libgazebo_ros_api_plugin.so; do
   if ldd "/opt/ros/noetic/lib/$plugin" | grep 'not found'; then exit 1; fi
 done
-/opt/VirtualGL/bin/vglrun -d egl0 gzserver --verbose \
+"${render[@]}" gzserver --verbose \
   -s libgazebo_ros_api_plugin.so \
   "$PROJECT/simulation/px4_gazebo_classic/worlds/search_rescue.world" \
   > "$OUT/gzserver.log" 2>&1 &
@@ -97,7 +104,7 @@ roslaunch uav_vln_bringup mavros_px4_sitl.launch \
 MAVROS_PID=$!
 gui="$(printenv UAV_GUI || true)"
 if test "$gui" != 0;then
-  /opt/VirtualGL/bin/vglrun -d egl0 gzclient --verbose > "$OUT/gzclient.log" 2>&1 &
+  "${render[@]}" gzclient --verbose > "$OUT/gzclient.log" 2>&1 &
   GUI_PID=$!
 fi
 printf 'PX4=%s GAZEBO=%s MAVROS=%s GUI=%s\n' "$PX4_PID" "$GAZEBO_PID" "$MAVROS_PID" "$GUI_PID"
