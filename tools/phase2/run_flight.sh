@@ -70,6 +70,11 @@ if [[ -n "${PHASE2_SCENE:-}" ]]; then
 fi
 if [[ "$boot" == warm ]]; then layout_args+=(--replace); fi
 /usr/bin/python3 "$proj/tools/phase2/install_scene.py" "${layout_args[@]}" >"$dest/world.log"
+if [[ -n "${PHASE2_POLICY:-}" ]]; then
+  export PHASE2_CALL_LEDGER="$dest/provider.jsonl"
+  export PYTHONPATH="$proj/tools/phase2/trial_meter:${PYTHONPATH:-}"
+  touch "$PHASE2_CALL_LEDGER"
+fi
 roslaunch uav_vln_bringup segment_verified.launch with_detector:=true standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
 launch=$!
 contacts=""; images=""; truth=""; event=""
@@ -109,4 +114,8 @@ test -f "$dest/contacts-ready.json"
 trial_script="${PHASE2_WAREHOUSE_SRC:-$proj}/tools/phase2/flight_trial.py"
 if [[ "$fixture" == rooms ]]; then trial_script="$proj/tools/phase2/room_trial.py"; fi
 if [[ "${PHASE2_QUALIFY:-0}" == 1 ]]; then trial_script="$proj/tools/phase2/qualify_backpacks.py"; fi
-/usr/bin/python3 -u "$trial_script" "$dest/run" "$@" >"$dest/trial.log" 2>&1
+timer=()
+if [[ -n "${PHASE2_WALL_LIMIT:-}" ]]; then
+  timer=(timeout --signal=INT --kill-after=90 "${PHASE2_WALL_LIMIT}s")
+fi
+"${timer[@]}" /usr/bin/python3 -u "$trial_script" "$dest/run" "$@" >"$dest/trial.log" 2>&1

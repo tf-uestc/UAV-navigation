@@ -29,7 +29,9 @@ def describe(directory,instruction):
         return rec["parsed"]
     prompt=("Extract the requested subject and qualifying landmark from a navigation instruction. "
             "Use plain English object-category nouns; preserve required appearance in the subject description. "
-            "Do not invent landmarks. 'Adjacent room' alone names no object category and takes null. "
+            "Do not invent landmarks. "
+            +("Use null when the instruction specifies no landmark object. " if os.environ.get("PHASE2_POLICY")
+              else "'Adjacent room' alone names no object category and takes null. ")+
             "For a specified landmark include up to six unambiguous synonymous category names. "
             'Return one JSON object {"subject":"description","landmark":null or "category","aliases":["synonym"]}. '
             "Instruction: "+instruction)

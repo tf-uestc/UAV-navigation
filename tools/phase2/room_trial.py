@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -88,6 +89,10 @@ class Search:
         self.t=Trial(SimpleNamespace(mock=False,live=True,target=args.target,yaw=None))
         self.t.initial()
         self.live=RoomCamera(self.t,args.out)
+        self.verifier=None
+        if os.environ.get("PHASE2_POLICY"):
+            from visual_policy import ObservationPolicy
+            self.verifier=ObservationPolicy(os.environ["PHASE2_POLICY"],self.live)
         self.fence=rospy.get_param("/uav/segment_config/fence")
         self.log=dict(instruction=args.target,arm=args.mode,limit=args.steps,steps=[],stage="ground",found=False)
         self.memory=[]
@@ -139,6 +144,8 @@ class Search:
         self.live.turn(target["yaw"])
         self.t.args.target=(self.args.target+" Return a tight box around the requested object itself. Use landmarks "
                             "for identity only. If the requested instance cannot be identified, return not found.")
+        if self.verifier:
+            self.t.args.target=self.args.target
         mission=self.t.new("room-ground")
         result=self.t.wait_phase(mission,("DONE","FAILED"),260)
         row.setdefault("confirmations",[]).append([mission,result["phase"],result.get("reason")])
@@ -245,7 +252,7 @@ class Search:
             write_json(folder/"choices.json",options)
             self.log["stage"]="interpret"
             self.save()
-            decision,target,landmarks=observe(folder,self.args.target,options,self.memory,self.args.mode)
+            decision,target,landmarks=observe(folder,self.args.target,options,self.memory,self.args.mode,self.verifier)
             write_json(folder/"decision.json",dict(decision=decision,target=target,landmarks=landmarks))
             merge(self.memory,landmarks,index)
             write_json(folder/"memory.json",self.memory)
@@ -259,7 +266,8 @@ class Search:
                     self.log.update(found=True,outcome="target_confirmed")
                     return
             if not options:
-                identity=json.loads((folder/"identity.json").read_text())
+                judged=self.verifier.previous if self.verifier and self.verifier.previous else folder
+                identity=json.loads((judged/"identity.json").read_text())
                 subject=identity.get("subject")
                 if subject and identity["verdict"] not in ("matched","appearance_conflict"):
                     xy=[subject["x"],subject["y"]]

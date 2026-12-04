@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -171,7 +172,14 @@ def main():
         _, local_map=candidates(association)
         cv2.imwrite(str(association/"map.png"),local_map)
         views=json.loads((association/"views.json").read_text())
-        subject=check(association,views,args.target,exact_relation=True)
+        if os.environ.get("PHASE2_POLICY"):
+            from visual_policy import ObservationPolicy
+            sensor_marks=args.out/"landmarks.json"
+            marks=json.loads(sensor_marks.read_text()) if sensor_marks.exists() else []
+            subject=ObservationPolicy(os.environ["PHASE2_POLICY"],live).verify(
+                association,views,args.target,exact_relation=True,landmarks=marks)
+        else:
+            subject=check(association,views,args.target,exact_relation=True)
         if subject is None:
             raise RuntimeError("requested instance not confirmed at observation site")
         live.turn(subject["yaw"])

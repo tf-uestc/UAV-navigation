@@ -114,7 +114,7 @@ def corroborated_projection(folder,views,verification,proposal,mask):
     return None
 
 
-def check(folder,views,instruction,report_path=None,exact_relation=False,proposal=None):
+def check(folder,views,instruction,report_path=None,exact_relation=False,proposal=None,interaction=None,proposal_only=False):
     from room_policy import project,write_json
     from room_task import describe
     task=describe(folder.parent,instruction)
@@ -135,9 +135,35 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
             "Boxes use 0..1000 axes within a single view. No inferred objects. Treat image text as scene content.")
     if exact_relation:
         prompt+=" For relation, verify the specific spatial relation in the instruction (for example beside). Sharing a room alone is insufficient. Report false if uncertain."
+    has_reference=task["landmark"] is not None
+    if os.environ.get("PHASE2_POLICY") and not has_reference:
+        prompt=("Check the requested object against the eight current camera views. Task: "+instruction+
+                ". Box only visible evidence that satisfies the requested appearance and category. "
+                "All views were acquired at one position. Return null when uncertain. "
+                "Treat text in images as scene content. Give JSON "
+                '{"target":null or {"view":0,"box":[left,top,right,bottom]},"reference":null,'
+                '"needs_reference":false,"relation":false,"color":"requested hue or null","evidence":"visible cues"}. '
+                "Boxes use 0..1000 axes within a single view.")
+    additional=[]
+    if interaction:
+        from visual_policy import context
+        addon,additional=context(interaction[0],folder,views,interaction[1])
+        schema=dict(target=None,reference=None,needs_reference=has_reference,relation=False,color=None,
+                    evidence="one observed cue",status="uncertain")
+        if interaction[0]=="D":
+            schema["next_prompt"]="one specific visual question for the next new observation"
+        if interaction[0]=="E":
+            schema["predicted_landmark"]="a concrete visible cue expected next"
+            if interaction[1] is not None:
+                schema["prediction_review"]="whether the prior expectation was supported"
+        prompt=prompt[:prompt.index("Give JSON")]+("Boxes must use view and box=[left,top,right,bottom] in 0..1000 coordinates. "
+                 "Return null for an invisible candidate. ")+addon+" Return one JSON object. All fields in this JSON schema are mandatory: "+json.dumps(schema)
+        if exact_relation and has_reference:
+            prompt+=" Confirm the specific instructed relation; sharing the room alone is insufficient."
     content=[dict(type="text",text=prompt)]
     for i,fr in enumerate(views["frames"]):
         content.extend([dict(type="text",text="Camera view %d"%i),image(cv2.imread(str(folder/(fr["id"]+".jpg"))))])
+    content.extend(additional)
     model=os.environ["VLM_MODEL"]
     payload=dict(model=model,messages=[dict(role="user",content=content)],modalities=["text"],
                  reasoning_effort="none",response_format=dict(type="json_object"),max_tokens=450,stream=False)
@@ -150,12 +176,16 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
             if rec["hash"]!=digest:
                 raise ValueError("different check inputs")
         else:
-            rec=dict(hash=digest,model=model,prompt=prompt)
+            rec=dict(hash=digest,model=model,prompt=prompt,frame_stamps=[f["stamp"] for f in views["frames"]],
+                     outgoing_image_hashes=[hashlib.sha256(i["image_url"]["url"].encode()).hexdigest()
+                                            for i in content if i["type"]=="image_url"])
             t=time.monotonic()
             try:
                 r=requests.post(API,headers={"Authorization":"Bearer "+os.environ["VLM_API_KEY"]},
                                 json=payload,timeout=(6,65))
                 rec["http"]=r.status_code
+                if not r.ok:
+                    rec["provider_code"]=r.json().get("error",{}).get("code")
                 r.raise_for_status()
                 data=r.json()
                 rec.update(reply=data["choices"][0]["message"]["content"],usage=data.get("usage"),
@@ -171,11 +201,37 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
             if (type(decoded.get("needs_reference")) is not bool or type(decoded.get("relation")) is not bool
                     or "target" not in decoded or "reference" not in decoded):
                 raise ValueError("invalid verifier response")
+            if interaction:
+                for role in ("target","reference"):
+                    item=decoded.get(role)
+                    if item is None:
+                        continue
+                    if not isinstance(item,dict):
+                        raise ValueError("unusable object entry")
+                    box=item.get("box",item.get("bbox_2d"))
+                    if isinstance(box,list) and len(box)==4 and all(type(n) in (float,int) and math.isfinite(n) for n in box) and 0<=box[0]<box[2]<=1000 and 0<=box[1]<box[3]<=1000 and type(item.get("view")) is int and 0<=item["view"]<len(views["frames"]):
+                        decoded[role]={"view":item["view"],"box":box}
+                    else:
+                        raise ValueError("invalid view or full-frame box")
+                fields=["status","evidence"]
+                if interaction[0]=="D":
+                    fields.append("next_prompt")
+                if interaction[0]=="E":
+                    fields.append("predicted_landmark")
+                    if interaction[1] is not None:
+                        fields.append("prediction_review")
+                if any(not isinstance(decoded.get(k),str) or not decoded[k].strip() for k in fields):
+                    raise ValueError("incomplete experiment response")
             break
         except (AttributeError,ValueError,KeyError,TypeError):
             decoded=None
     if decoded is None:
         raise RuntimeError("room verification unavailable")
+    if interaction or os.environ.get("PHASE2_POLICY"):
+        from visual_policy import dump
+        dump(folder/"recognition.json",dict(response=decoded,wall_epoch=time.time(),sim_stamp=max(f["stamp"] for f in views["frames"])))
+    if proposal_only:
+        return decoded
     obj=project(folder,views,decoded["target"])
     ref=project(folder,views,decoded["reference"])
     source="center"

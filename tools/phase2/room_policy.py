@@ -82,7 +82,7 @@ def merge(memory, current, step):
         known["observations"].append(dict(step=step,**point))
 
 
-def observe(folder,instruction,choices,memory,mode):
+def observe(folder,instruction,choices,memory,mode,verifier=None):
     from room_task import describe,noun
     task=describe(folder.parent,instruction)
     views=json.loads((folder/"views.json").read_text())
@@ -105,6 +105,16 @@ def observe(folder,instruction,choices,memory,mode):
         '{"view":0,"box":[0,0,0,0]},"landmarks":[{"label":"short noun","guides_search":false,"view":0,"box":[0,0,0,0]}]}. '
         "Current location "+json.dumps(current)+". Sites "+json.dumps(choices_public)+
         ". Previously observed landmarks "+json.dumps(history)+".")
+    if verifier and not task["landmark"]:
+        prompt=("Navigation instruction: "+instruction+
+                ". Select a reachable candidate for a useful new observation, using the photographs "
+                "and the sensor map. Report a tight box only for a directly visible match. "
+                "If uncertain use null. Report other visible landmarks with short nouns. "
+                "Boxes use image-relative [left,top,right,bottom] on a 0..1000 scale. "
+                'Return JSON {"site":"candidate ID or null","reason":"visual evidence","target":null or '
+                '{"view":0,"box":[0,0,0,0]},"landmarks":[{"label":"noun","guides_search":false,'
+                '"view":0,"box":[0,0,0,0]}]}. Location '+json.dumps(current)+
+                ". Reachable candidates "+json.dumps(choices_public)+". Observed landmarks "+json.dumps(history))
     content=[dict(type="text",text=prompt)]
     for idx,frame in enumerate(views["frames"]):
         photo=cv2.imread(str(folder/(frame["id"]+".jpg")))
@@ -182,7 +192,11 @@ def observe(folder,instruction,choices,memory,mode):
                     reference_locations=[(g["label"],g["x"],g["y"]) for g in guides]))
                 decision["site"]=best
             from room_reference import check
-            verified=check(folder,views,instruction,proposal=decision["target"])
+            if verifier is None:
+                verified=check(folder,views,instruction,proposal=decision["target"])
+            else:
+                landmarks=[dict(label=label,view=p["view"],x=p["x"],y=p["y"]) for label,p in items]
+                verified=verifier.verify(folder,views,instruction,proposal=decision["target"],landmarks=landmarks)
             return decision,verified,items
         except (KeyError,IndexError,TypeError,ValueError,AttributeError) as exc:
             rec["invalid"]=str(exc)
