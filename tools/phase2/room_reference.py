@@ -10,6 +10,7 @@ import numpy as np
 import requests
 
 from rank_views import API, image
+from receiver import normalize_reply, validate_decoded
 
 
 def color_pixels(frame,color):
@@ -166,20 +167,51 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
         content.extend([dict(type="text",text="Camera view %d"%i),image(cv2.imread(str(folder/(fr["id"]+".jpg"))))])
     content.extend(additional)
     model=os.environ["VLM_MODEL"]
-    payload=dict(model=model,messages=[dict(role="user",content=content)],modalities=["text"],
-                 reasoning_effort="none",response_format=dict(type="json_object"),max_tokens=450,stream=False)
-    digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+    # Schema reminder reused verbatim in the format-feedback repair retry.
+    if interaction:
+        schema_json=json.dumps(schema)
+    else:
+        schema_json=json.dumps(dict(target=None,reference=None,needs_reference=has_reference,
+                                    relation=False,color=None,evidence="one observed cue"))
+    image_hashes=[hashlib.sha256(i["image_url"]["url"].encode()).hexdigest()
+                  for i in content if i["type"]=="image_url"]
+    frame_stamps=[f["stamp"] for f in views["frames"]]
+    def make_payload(extra_messages=()):
+        msgs=[dict(role="user",content=content)]
+        msgs.extend(extra_messages)
+        return dict(model=model,messages=msgs,modalities=["text"],
+                    reasoning_effort="none",response_format=dict(type="json_object"),max_tokens=450,stream=False)
     decoded=None
+    last_error=None
+    last_reply=None
     for attempt in (1,2):
+        feedback=None
+        if attempt==2 and last_reply is not None:
+            # Layer 2: targeted repair. Feed back the model's own previous reply and
+            # the specific FORMAT error only (no content judgement), restate the schema,
+            # and ask it to re-check against the images rather than anchor on its prior answer.
+            feedback=("Your previous response failed format validation: "+last_error+
+                      ". Re-emit ONE corrected JSON object conforming to this schema: "+schema_json+
+                      ". Re-check against the images; do not assume your previous identification was correct. "
+                      "Fix the format and keep every required field.")
+            payload=make_payload([dict(role="assistant",content=last_reply),
+                                  dict(role="user",content=[dict(type="text",text=feedback)])])
+        else:
+            payload=make_payload()
+        digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
         path=folder/("verify-%d.json"%attempt)
         if path.exists():
             rec=json.loads(path.read_text())
             if rec["hash"]!=digest:
                 raise ValueError("different check inputs")
         else:
-            rec=dict(hash=digest,model=model,prompt=prompt,frame_stamps=[f["stamp"] for f in views["frames"]],
-                     outgoing_image_hashes=[hashlib.sha256(i["image_url"]["url"].encode()).hexdigest()
-                                            for i in content if i["type"]=="image_url"])
+            rec=dict(hash=digest,model=model,prompt=prompt,frame_stamps=frame_stamps,
+                     outgoing_image_hashes=image_hashes)
+            if feedback is not None:
+                rec["repair_of"]="verify-1.json"
+                rec["feedback"]=feedback
+                rec["previous_reply"]=last_reply
+                rec["previous_error"]=last_error
             t=time.monotonic()
             try:
                 r=requests.post(API,headers={"Authorization":"Bearer "+os.environ["VLM_API_KEY"]},
@@ -195,40 +227,13 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
                 rec["error"]=type(exc).__name__
             rec["seconds"]=round(time.monotonic()-t,3)
             write_json(path,rec)
+        last_reply=rec.get("reply")
         try:
-            decoded=json.loads(rec["reply"])
-            if isinstance(decoded,list) and len(decoded)==1:
-                decoded=decoded[0]
-            if os.environ.get("PHASE2_POLICY") and not has_reference and isinstance(decoded,dict):
-                # These fields represent the parsed instruction. A subject-only task
-                # has no reference identity or relation to resolve on any frame.
-                decoded.update(reference=None,needs_reference=False,relation=False)
-            if (type(decoded.get("needs_reference")) is not bool or type(decoded.get("relation")) is not bool
-                    or "target" not in decoded or "reference" not in decoded):
-                raise ValueError("invalid verifier response")
-            if interaction:
-                for role in ("target","reference"):
-                    item=decoded.get(role)
-                    if item is None:
-                        continue
-                    if not isinstance(item,dict):
-                        raise ValueError("unusable object entry")
-                    box=item.get("box",item.get("bbox_2d"))
-                    if isinstance(box,list) and len(box)==4 and all(type(n) in (float,int) and math.isfinite(n) for n in box) and 0<=box[0]<box[2]<=1000 and 0<=box[1]<box[3]<=1000 and type(item.get("view")) is int and 0<=item["view"]<len(views["frames"]):
-                        decoded[role]={"view":item["view"],"box":box}
-                    else:
-                        raise ValueError("invalid view or full-frame box")
-                fields=["status","evidence"]
-                if interaction[0]=="D":
-                    fields.append("next_prompt")
-                if interaction[0]=="E":
-                    fields.append("predicted_landmark")
-                    if interaction[1] is not None:
-                        fields.append("prediction_review")
-                if any(not isinstance(decoded.get(k),str) or not decoded[k].strip() for k in fields):
-                    raise ValueError("incomplete experiment response")
+            decoded=normalize_reply(rec["reply"])
+            decoded=validate_decoded(decoded,len(views["frames"]),interaction,has_reference)
             break
-        except (AttributeError,ValueError,KeyError,TypeError):
+        except (AttributeError,ValueError,KeyError,TypeError) as exc:
+            last_error=str(exc) or type(exc).__name__
             decoded=None
     if decoded is None:
         raise RuntimeError("room verification unavailable")

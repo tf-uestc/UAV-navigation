@@ -1,0 +1,266 @@
+[
+ {
+  "order": 2,
+  "policy": "B",
+  "shape": "array_length_2",
+  "reply": "[\n  {\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack is visible on the table.\", \"status\": \"confirmed\", \"view\": 2, \"box\": [59, 563, 187, 764]},\n  {\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack is visible on the table.\", \"status\": \"confirmed\", \"view\": 3, \"box\": [580, 537, 690, 704]}\n]"
+ },
+ {
+  "order": 2,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "{\"target\":\"红色背包\",\"color\":\"红色\",\"evidence\":\"A red backpack with black straps is clearly visible on the wooden table in view 2.\",\"status\":\"confirmed\",\"box\":[68,573,194,760],\"view\":2}"
+ },
+ {
+  "order": 3,
+  "policy": "C",
+  "shape": "target_string",
+  "reply": "[{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red object with a rounded shape consistent with a backpack is visible on the table in view 0.\", \"status\": \"confirmed\", \"box\": [412,563,487,639], \"view\": 0}]"
+ },
+ {
+  "order": 3,
+  "policy": "C",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": null, \"evidence\": \"The red object on the table is not clearly identifiable as a backpack from any of the provided camera angles.\", \"status\": \"uncertain\"\n}"
+ },
+ {
+  "order": 7,
+  "policy": "G",
+  "shape": "array_length_2",
+  "reply": "[\n  {\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack is clearly visible on the table in view 2.\", \"box\": [195, 586, 293, 740], \"status\": \"confirmed\"},\n  {\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"The same red backpack is visible from a different angle on the table in view 3.\", \"box\": [657, 578, 757, 727], \"status\": \"confirmed\"}\n]"
+ },
+ {
+  "order": 7,
+  "policy": "G",
+  "shape": "array_length_2",
+  "reply": "[\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack is clearly visible on the wooden table in camera view 2.\", \"status\": \"confirmed\", \"box\": [198, 583, 297, 740], \"view\": 2},\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"The same red backpack seen in view 2 is also visible on the table from a different angle in view 3.\", \"status\": \"confirmed\", \"box\": [656, 576, 758, 729], \"view\": 3}\n]"
+ },
+ {
+  "order": 10,
+  "policy": "E",
+  "shape": "target_string",
+  "reply": "[{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red object is partially visible behind a cardboard box on the table in view 0 and also seen in view 7.\", \"status\": \"uncertain\", \"predicted_landmark\": \"table with objects\"}]"
+ },
+ {
+  "order": 10,
+  "policy": "E",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table in view 0.\", \"status\": \"confirmed\", \"predicted_landmark\": \"the edge of a wooden table\"\n}"
+ },
+ {
+  "order": 12,
+  "policy": "G",
+  "shape": "array_length_2",
+  "reply": "[\n{\"target\": \"红色背包\", \"box\": [569, 548, 583, 602], \"view\": 0},\n{\"target\": \"红色背包\", \"box\": [78, 544, 93, 601], \"view\": 7}\n]"
+ },
+ {
+  "order": 12,
+  "policy": "G",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"红色\", \"evidence\": \"In camera view 0, a red object with the shape of a backpack is visible on the table, partially occluded by a cardboard box.\", \"status\": \"confirmed\", \"box_2d\": [563, 547, 581, 604], \"view\": 0}"
+ },
+ {
+  "order": 13,
+  "policy": "A",
+  "shape": "missing_target",
+  "reply": "[{\"view\": 0, \"box\": [568, 571, 583, 624], \"reference\": null, \"needs_reference\": false, \"relation\": false, \"color\": \"red\", \"evidence\": \"A red backpack is partially visible behind the cardboard box on the table.\"}]"
+ },
+ {
+  "order": 13,
+  "policy": "A",
+  "shape": "array_length_0",
+  "reply": "[]"
+ },
+ {
+  "order": 14,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "{\"target\":\"红色背包\",\"color\":\"red\",\"evidence\":\"A red backpack is clearly visible on the table in Camera View 2.\",\"status\":\"confirmed\",\"box\":[315,579,418,736],\"view\":2}"
+ },
+ {
+  "order": 14,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack with black straps is clearly visible on the table in view 2.\", \"status\": \"confirmed\", \"box\": [319, 578, 416, 730], \"view\": 2}"
+ },
+ {
+  "order": 16,
+  "policy": "F",
+  "shape": "array_length_2",
+  "reply": "[{\"target\": {\"view\": 5, \"box\": [98,603,187,762]}, \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table.\", \"status\": \"confirmed\"}, {\"target\": {\"view\": 6, \"box\": [589,641,681,764]}, \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table.\", \"status\": \"confirmed\"}]"
+ },
+ {
+  "order": 16,
+  "policy": "F",
+  "shape": "target_list",
+  "reply": "{\n  \"target\": [\n    {\n      \"view\": 5,\n      \"box\": [\n        102,\n        608,\n        179,\n        774\n      ]\n    }\n  ],\n  \"color\": \"red\",\n  \"evidence\": \"A red backpack is clearly visible on the table in view 5.\",\n  \"status\": \"confirmed\"\n}"
+ },
+ {
+  "order": 17,
+  "policy": "G",
+  "shape": "target_list",
+  "reply": "{\n  \"target\": [\n    {\n      \"view\": 1,\n      \"box\": [\n        398,\n        502,\n        447,\n        579\n      ]\n    }\n  ],\n  \"color\": \"red\",\n  \"evidence\": \"A red backpack is clearly visible on the table in view 1.\",\n  \"status\": \"confirmed\"\n}"
+ },
+ {
+  "order": 17,
+  "policy": "G",
+  "shape": "array_length_3",
+  "reply": "[{\"target\": \"红色背包\", \"color\": \"红色\", \"evidence\": \"在视角1和视角2中，桌子上有一个红色的、带提手的球形物体。虽然其形状与典型的软质背包不同（更像是一个硬壳容器或球），但其颜色和作为可携带物品的属性（有提手）符合“红色”的要求，且是该类别下最显著的候选物。考虑到可能的形态差异，标记为不确定。\", \"status\": \"uncertain\"}, {\"view\": 1, \"box\": [395, 498, 450, 576]}, {\"view\": 2, \"box\": [868, 517, 935, 609]}]"
+ },
+ {
+  "order": 19,
+  "policy": "B",
+  "shape": "array_length_2",
+  "reply": "[\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"The red backpack is clearly visible on the table in both camera views 0 and 7.\", \"status\": \"confirmed\", \"box\": [541, 549, 586, 623]}, \n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"The red backpack is clearly visible on the table in both camera views 0 and 7.\", \"status\": \"confirmed\", \"box\": [12, 566, 78, 668]}\n]"
+ },
+ {
+  "order": 19,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "{\"target\":\"红色背包\",\"color\":\"红色\",\"evidence\":\"在视图0和7中，桌面上可见一个红色的背包。\",\"status\":\"confirmed\",\"box\":{\"view\":0,\"box\":[542,551,583,619]}}"
+ },
+ {
+  "order": 24,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "[{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red object matching the shape of a backpack is partially visible on the table in view 0.\", \"status\": \"confirmed\", \"box\": [419, 562, 483, 637], \"view\": 0}]"
+ },
+ {
+  "order": 24,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "[{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red object with the shape of a backpack is visible on the table in View 0.\", \"status\": \"confirmed\", \"box\": [412,568,439,637], \"view\": 0}]"
+ },
+ {
+  "order": 25,
+  "policy": "C",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"In camera view 0, a red object with the shape of a backpack is visible on the table.\", \"status\": \"confirmed\"\n, \"box\": [568, 561, 593, 620]\n}"
+ },
+ {
+  "order": 25,
+  "policy": "C",
+  "shape": "target_string",
+  "reply": "{\"target\":\"红色背包\",\"color\":\"red\",\"evidence\":\"在视图0中，桌子上的纸箱后面可以看到一个红色的圆形物体，符合背包的外观特征。\",\"status\":\"confirmed\",\"box\":[562, 568, 579, 614] }"
+ },
+ {
+  "order": 27,
+  "policy": "E",
+  "shape": "target_list",
+  "reply": "{\n  \"target\": [\n    {\n      \"view\": 0,\n      \"box\": [\n        578,\n        549,\n        613,\n        621\n      ]\n    }\n  ],\n  \"color\": \"red\",\n  \"evidence\": \"A red backpack is partially visible behind a cardboard box on the table in view 0.\",\n  \"status\": \"confirmed\",\n  \"predicted_landmark\": \"The full shape of the red backpack should be revealed if the camera pans left or zooms out from its current position.\"\n}"
+ },
+ {
+  "order": 27,
+  "policy": "E",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"红色\", \"evidence\": \"partial red object visible behind brown box on table in view 0 and view 7\", \"status\": \"confirmed\", \"predicted_landmark\": \"brown cardboard box on wooden table\"\n, \"box_2d\": [568, 559, 614, 621], \"view\": 0}"
+ },
+ {
+  "order": 29,
+  "policy": "B",
+  "shape": "array_length_3",
+  "reply": "[\n  {\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table in view 0 and also seen from another angle in view 1.\", \"status\": \"confirmed\"},\n  {\"view\": 0, \"box\": [23, 578, 96, 648]},\n  {\"view\": 1, \"box\": [548, 535, 585, 600]}\n]"
+ },
+ {
+  "order": 29,
+  "policy": "B",
+  "shape": "array_length_2",
+  "reply": "[\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is on the table in view 0.\", \"status\": \"confirmed\", \"box\": [21, 563, 94, 648], \"view\": 0},\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is on the table in view 1.\", \"status\": \"confirmed\", \"box\": [545, 537, 584, 602], \"view\": 1}\n]"
+ },
+ {
+  "order": 30,
+  "policy": "C",
+  "shape": "array_length_2",
+  "reply": "[\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table in view 0 and view 1.\", \"status\": \"confirmed\", \"box\": [428, 549, 462, 615]},\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table in view 0 and view 1.\", \"status\": \"confirmed\", \"box\": [903, 552, 970, 634]}\n]"
+ },
+ {
+  "order": 30,
+  "policy": "C",
+  "shape": "target_string",
+  "reply": "[\n{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack is clearly visible on the table in camera view 0.\", \"status\": \"confirmed\", \"box\": [418, 546, 462, 619], \"view\": 0}\n]"
+ },
+ {
+  "order": 31,
+  "policy": "D",
+  "shape": "target_string",
+  "reply": "{\n  \"target\": \"红色背包\",\n  \"color\": \"red\",\n  \"evidence\": \"In view 0, a red object is visible on the table behind a cardboard box. Its color matches, but its shape and features are occluded by the box, making it impossible to confirm if it is a backpack.\",\n  \"status\": \"uncertain\",\n  \"next_prompt\": \"Is there a different angle from which the full shape of the red object on the table can be seen?\"\n}"
+ },
+ {
+  "order": 31,
+  "policy": "D",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"a red backpack is visible on the table in view 0 and partially in view 7.\", \"status\": \"confirmed\", \"box\": [586, 564, 613, 629], \"next_prompt\": \"Please provide a clearer image of the red backpack from another angle.\"}"
+ },
+ {
+  "order": 34,
+  "policy": "G",
+  "shape": "target_string",
+  "reply": "{\n  \"target\": \"[0, 538, 461, 625]\",\n  \"color\": \"red\",\n  \"evidence\": \"A red backpack is partially visible behind a cardboard box on the table in View 0.\",\n  \"status\": \"confirmed\"\n}"
+ },
+ {
+  "order": 34,
+  "policy": "G",
+  "shape": "target_string",
+  "reply": "{\n  \"target\": \"[396,547,421,620]\",\n  \"color\": \"red\",\n  \"evidence\": \"A red object is partially visible behind a cardboard box on the table in View 0. The color matches '红色' (red), but its shape is obscured by occlusion and cannot be definitively identified as a backpack.\",\n  \"status\": \"uncertain\"\n}"
+ },
+ {
+  "order": 35,
+  "policy": "A",
+  "shape": "array_length_2",
+  "reply": "[{\"view\": 2, \"box\": [286, 639, 357, 791], \"reference\": null, \"needs_reference\": false, \"relation\": false, \"color\": \"red\", \"evidence\": \"A red backpack with black handle and strap is visible on the table.\"}, {\"view\": 3, \"box\": [764, 653, 850, 827], \"reference\": null, \"needs_reference\": false, \"relation\": false, \"color\": \"red\", \"evidence\": \"A red backpack with black top handle and side strap is clearly visible next to a cardboard box.\"}]"
+ },
+ {
+  "order": 35,
+  "policy": "A",
+  "shape": "array_length_2",
+  "reply": "[{\"target\": {\"view\": 2, \"box\": [285, 630, 359, 797]}, \"reference\": null, \"needs_reference\": false, \"relation\": false, \"color\": \"红色\", \"evidence\": \"A red backpack is clearly visible on the table.\"}, {\"target\": {\"view\": 3, \"box\": [764, 654, 851, 827]}, \"reference\": null, \"needs_reference\": false, \"relation\": false, \"color\": \"红色\", \"evidence\": \"The same red backpack appears from another angle on the table.\"}]"
+ },
+ {
+  "order": 37,
+  "policy": "E",
+  "shape": "target_string",
+  "reply": "{\n  \"target\": \"[539,558,582,627]\",\n  \"color\": \"red\",\n  \"evidence\": \"A red backpack is visible on the table in Camera View 0.\",\n  \"status\": \"confirmed\",\n  \"predicted_landmark\": \"table\"\n}"
+ },
+ {
+  "order": 37,
+  "policy": "E",
+  "shape": "target_string",
+  "reply": "[{\"target\": \"红色背包\", \"color\": \"red\", \"evidence\": \"A red backpack is clearly visible on the table in Camera View 0.\", \"box\": [543, 561, 584, 629], \"status\": \"confirmed\", \"predicted_landmark\": \"table\"}]"
+ },
+ {
+  "order": 38,
+  "policy": "F",
+  "shape": "target_string",
+  "reply": "{\"target\":\"[328, 561, 390, 721]\",\"color\":\"red\",\"evidence\":\"A red backpack is on the table.\",\"status\":\"confirmed\" }"
+ },
+ {
+  "order": 38,
+  "policy": "F",
+  "shape": "target_list",
+  "reply": "{\"target\": [8], \"color\": \"红色\", \"evidence\": \"在视图2和3中，桌子上有一个红色的物体，其形状符合背包的特征（圆润的轮廓、背带结构），且部分被纸箱遮挡。\", \"status\": \"confirmed\" }"
+ },
+ {
+  "order": 41,
+  "policy": "B",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": null, \"evidence\": \"No red backpack found in any of the eight views.\", \"status\": \"withdrawn\"\n}"
+ },
+ {
+  "order": 41,
+  "policy": "B",
+  "shape": "array_length_2",
+  "reply": "[\n{\"target\": \"红色背包\", \"color\": \"红色\", \"evidence\": \"在视图1和视图2中，桌子上有一个红色的球形物体，顶部有黑色提手，符合背包的典型特征。\", \"status\": \"confirmed\", \"box\": [408, 536, 459, 603]},\n{\"target\": \"红色背包\", \"color\": \"红色\", \"evidence\": \"该视角从侧面展示了桌上的红色背包，其颜色和形状与请求一致。\", \"status\": \"confirmed\", \"box\": [908, 557, 978, 648]}\n]"
+ },
+ {
+  "order": 42,
+  "policy": "C",
+  "shape": "target_string",
+  "reply": "{\"target\": \"红色背包\", \"color\": \"红色\", \"evidence\": \"a red backpack is visible behind the cardboard box on the table in view 0, with its shape and color clearly identifiable.\", \"status\": \"confirmed\", \"box\": [562, 571, 580, 619] }"
+ },
+ {
+  "order": 42,
+  "policy": "C",
+  "shape": "array_length_2",
+  "reply": "[\n  {\n    \"target\": \"红色背包\",\n    \"box\": [\n      560,\n      567,\n      583,\n      621\n    ],\n    \"view\": 0,\n    \"status\": \"confirmed\",\n    \"evidence\": \"在视图0中，桌子后面可见一个红色的物体，其形状和颜色符合红色背包的特征。\"\n  },\n  {\n    \"target\": \"红色背包\",\n    \"box\": [\n      91,\n      591,\n      114,\n      647\n    ],\n    \"view\": 7,\n    \"status\": \"confirmed\",\n    \"evidence\": \"在视图7中，从另一角度可以看到桌子后方的同一个红色物体，确认为红色背包。\"\n  }\n]"
+ }
+]

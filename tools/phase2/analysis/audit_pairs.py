@@ -21,6 +21,7 @@ def search_request_stats(folder):
     return dict(requests=len(calls),timed=len(times),seconds=round(sum(times),3),
                 longest_request_s=round(max(times),3) if times else None,
                 http_failures=sum(v.get("http")!=200 for v in calls),
+                format_repairs=sum(bool(v.get("repair_of")) for v in calls),
                 tokens_reported=len(usage),total_tokens=sum(v.get("total_tokens") or 0 for v in usage))
 
 
