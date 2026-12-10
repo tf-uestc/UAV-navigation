@@ -22,6 +22,10 @@ ground() {
 if ! ground; then
   if ! timeout 4 rostopic list >/dev/null 2>&1; then
     bash "$entry" start >"$dest/recover-core.json"
+  elif ! timeout 6 rostopic echo -n1 /clock >/dev/null 2>&1; then
+    # roscore alive but Gazebo dead (half-dead core): full stop+start recovery.
+    bash "$entry" stop >"$dest/recover-stop.json" 2>&1
+    bash "$entry" start >"$dest/recover-core.json" 2>&1
   fi
   if ! ground; then echo 'Start only from a verified grounded Gazebo instance'; exit 1; fi
 fi
