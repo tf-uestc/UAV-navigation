@@ -19,8 +19,9 @@ def main():
     parser.add_argument("--absent",action="store_true")
     parser.add_argument("--kind",choices=("single","dual","absent"))
     parser.add_argument("--seed",type=int,default=0)
-    parser.add_argument("--scene",choices=("warehouse","adjacent_room_backpack","two_room_backpacks"))
-    parser.add_argument("--condition",choices=("clear","partial","change"),default="clear")
+    parser.add_argument("--scene",choices=("warehouse","adjacent_room_backpack","two_room_backpacks",
+                                           "three_room_backpacks","same_room_backpacks","blind_corner_backpacks"))
+    parser.add_argument("--condition",choices=("clear","partial","change","near","far","low","high"),default="clear")
     parser.add_argument("--replace",action="store_true")
     parser.add_argument("--reset-grounded",action="store_true")
     args=parser.parse_args()
@@ -57,6 +58,15 @@ def main():
     if args.scene=="two_room_backpacks":
         from two_room_world import world as two_rooms
         tree=two_rooms(args.seed,args.mirror,args.condition)
+    elif args.scene=="three_room_backpacks":
+        from three_room_world import world as three_rooms
+        tree=three_rooms(args.seed,args.mirror,args.condition)
+    elif args.scene=="same_room_backpacks":
+        from same_room_world import world as same_rooms
+        tree=same_rooms(args.seed,args.mirror,args.condition)
+    elif args.scene=="blind_corner_backpacks":
+        from blind_corner_world import world as blind_rooms
+        tree=blind_rooms(args.seed,args.mirror,args.condition)
     elif args.scene=="adjacent_room_backpack":
         from room_world import dimensions,room_world
         from backpack_fixture import replace_rods

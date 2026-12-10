@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from backpack_visibility import classify,read
-from two_room_world import geometry
+import scene_specs
 
 
 def optional(path,default):
@@ -62,13 +62,13 @@ def judgment_history(run,offset,world):
     return batches,seq
 
 
-def score(folder,policy,condition,layout,seed,exitcode):
+def score(folder,policy,condition,layout,seed,exitcode,scene="two_room_backpacks"):
     run=folder/"run"
     flight=optional(run/"flight.json",{})
     contact=optional(folder/"physics-contacts.json",{})
     trajectory=optional(folder/"truth-trajectory.json",{}).get("rows",[])
     observations=optional(folder/"detections/observations.json",{}).get("rows",[])
-    world=geometry(seed,layout=="right")
+    world=scene_specs.geometry(scene,seed,layout=="right",condition)
     end,odom=flight.get("end_world_xy"),flight.get("end_map_xy")
     offset=[end[i]-odom[i] for i in (0,1)] if end and odom else None
     batches,history=judgment_history(run,offset,world)
@@ -77,14 +77,19 @@ def score(folder,policy,condition,layout,seed,exitcode):
     point=flight.get("target_point")
     xyz=[point[0]+offset[0],point[1]+offset[1],point[2]] if point and offset else None
     error=round(math.dist(xyz,world["red"]),3) if xyz else None
-    door=world["door_x"]
-    crossed=False
-    for p,q in zip(trajectory,trajectory[1:]):
-        if p[1]<=door<q[1]:
-            u=(door-p[1])/(q[1]-p[1])
-            y=p[2]+u*(q[2]-p[2])
-            crossed |= abs(y-world["door_y"])<world["door_width"]/2
-    entered=bool(crossed and any(p[1]>door+.15 for p in trajectory))
+    doors=world.get("doors") or []
+    if doors:
+        _,value,center,width=doors[0]
+        crossed=False
+        for p,q in zip(trajectory,trajectory[1:]):
+            if p[1]<=value<q[1]:
+                u=(value-p[1])/(q[1]-p[1])
+                y=p[2]+u*(q[2]-p[2])
+                crossed |= abs(y-center)<width/2
+        entered=bool(crossed and any(p[1]>value+.15 for p in trajectory))
+    else:
+        entered=bool(trajectory and any(p[1]>world["entry_x"] for p in trajectory))
+    path_length=round(sum(math.dist(p[1:4],q[1:4]) for p,q in zip(trajectory,trajectory[1:])),3) if trajectory else None
     mission=flight.get("terminal_mission")
     terminal=[r for r in observations if mission and r.get("result",{}).get("mission_id")==mission
               and r["result"].get("status")=="SUCCEEDED" and r["result"].get("point")]
@@ -100,7 +105,8 @@ def score(folder,policy,condition,layout,seed,exitcode):
     failure=str(flight.get("failure",""))
     infra=[]
     limited=exitcode==124 or any(r["event"]=="limit" for r in calls)
-    if not trajectory or not contact.get("positive_control_contacts") or not flight or not (folder/"scene-event.json").exists():
+    need_event=scene=="two_room_backpacks" and condition=="change"
+    if not trajectory or not contact.get("positive_control_contacts") or not flight or (need_event and not (folder/"scene-event.json").exists()):
         infra.append("missing simulator evidence")
     if flight.get("found") and (not evidence or not offset):
         infra.append("missing terminal recorder evidence")
@@ -113,10 +119,11 @@ def score(folder,policy,condition,layout,seed,exitcode):
     if not starts and not limited: infra.append("no provider requests")
     success=all(checks.values()) and not limited
     status="infrastructure" if infra else "passed" if success else "task_failed"
-    row=dict(policy=policy,condition=condition,layout=layout,seed=seed,
+    row=dict(policy=policy,condition=condition,layout=layout,seed=seed,scene=scene,
              status=status,success=success if not infra else None,first_judgment=first,
              final_world_xyz=json.dumps(xyz) if xyz else None,target_error_m=error,
              entered=entered,landed=grounded,no_collision=clear,elapsed_s=flight.get("elapsed_s"),
+             path_length_m=path_length,
              observation_batches=len(batches),terminal_observations=len(observations),
              batches_until_first_red=recovery,vlm_calls=len(starts),reason=" | ".join(infra) if infra else
              ("budget" if limited else outcome),evidence_path=str(folder))

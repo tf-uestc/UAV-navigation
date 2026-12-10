@@ -1,0 +1,1049 @@
+{
+ "layout_seed": 20261210,
+ "scene": "multi_topology",
+ "steps": 8,
+ "families": [
+  {
+   "scene": "two_room_backpacks",
+   "condition": "clear"
+  },
+  {
+   "scene": "two_room_backpacks",
+   "condition": "partial"
+  },
+  {
+   "scene": "three_room_backpacks",
+   "condition": "near"
+  },
+  {
+   "scene": "three_room_backpacks",
+   "condition": "far"
+  },
+  {
+   "scene": "same_room_backpacks",
+   "condition": "far"
+  },
+  {
+   "scene": "same_room_backpacks",
+   "condition": "near"
+  },
+  {
+   "scene": "blind_corner_backpacks",
+   "condition": "low"
+  },
+  {
+   "scene": "blind_corner_backpacks",
+   "condition": "high"
+  }
+ ],
+ "trials": [
+  {
+   "order": 1,
+   "policy": "A",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 2,
+   "policy": "B",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 3,
+   "policy": "C",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 4,
+   "policy": "D",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 5,
+   "policy": "E",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 6,
+   "policy": "F",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 7,
+   "policy": "G",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 8,
+   "policy": "A",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 9,
+   "policy": "B",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 10,
+   "policy": "C",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 11,
+   "policy": "D",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 12,
+   "policy": "E",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 13,
+   "policy": "F",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 14,
+   "policy": "G",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 15,
+   "policy": "A",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 16,
+   "policy": "B",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 17,
+   "policy": "C",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 18,
+   "policy": "D",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 19,
+   "policy": "E",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 20,
+   "policy": "F",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 21,
+   "policy": "G",
+   "scene": "three_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 22,
+   "policy": "A",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 23,
+   "policy": "B",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 24,
+   "policy": "C",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 25,
+   "policy": "D",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 26,
+   "policy": "E",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 27,
+   "policy": "F",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 28,
+   "policy": "G",
+   "scene": "two_room_backpacks",
+   "condition": "clear-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 29,
+   "policy": "A",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 30,
+   "policy": "B",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 31,
+   "policy": "C",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 32,
+   "policy": "D",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 33,
+   "policy": "E",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 34,
+   "policy": "F",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 35,
+   "policy": "G",
+   "scene": "blind_corner_backpacks",
+   "condition": "low-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 36,
+   "policy": "A",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 37,
+   "policy": "B",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 38,
+   "policy": "C",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 39,
+   "policy": "D",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 40,
+   "policy": "E",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 41,
+   "policy": "F",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 42,
+   "policy": "G",
+   "scene": "same_room_backpacks",
+   "condition": "near-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 43,
+   "policy": "A",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 44,
+   "policy": "B",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 45,
+   "policy": "C",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 46,
+   "policy": "D",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 47,
+   "policy": "E",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 48,
+   "policy": "F",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 49,
+   "policy": "G",
+   "scene": "two_room_backpacks",
+   "condition": "clear-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 50,
+   "policy": "A",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 51,
+   "policy": "B",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 52,
+   "policy": "C",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 53,
+   "policy": "D",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 54,
+   "policy": "E",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 55,
+   "policy": "F",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 56,
+   "policy": "G",
+   "scene": "same_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 57,
+   "policy": "A",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 58,
+   "policy": "B",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 59,
+   "policy": "C",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 60,
+   "policy": "D",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 61,
+   "policy": "E",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 62,
+   "policy": "F",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 63,
+   "policy": "G",
+   "scene": "three_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 64,
+   "policy": "A",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 65,
+   "policy": "B",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 66,
+   "policy": "C",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 67,
+   "policy": "D",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 68,
+   "policy": "E",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 69,
+   "policy": "F",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 70,
+   "policy": "G",
+   "scene": "three_room_backpacks",
+   "condition": "far-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 71,
+   "policy": "A",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 72,
+   "policy": "B",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 73,
+   "policy": "C",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 74,
+   "policy": "D",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 75,
+   "policy": "E",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 76,
+   "policy": "F",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 77,
+   "policy": "G",
+   "scene": "two_room_backpacks",
+   "condition": "partial-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 78,
+   "policy": "A",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 79,
+   "policy": "B",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 80,
+   "policy": "C",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 81,
+   "policy": "D",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 82,
+   "policy": "E",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 83,
+   "policy": "F",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 84,
+   "policy": "G",
+   "scene": "same_room_backpacks",
+   "condition": "near-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 85,
+   "policy": "A",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 86,
+   "policy": "B",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 87,
+   "policy": "C",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 88,
+   "policy": "D",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 89,
+   "policy": "E",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 90,
+   "policy": "F",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 91,
+   "policy": "G",
+   "scene": "two_room_backpacks",
+   "condition": "partial-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 92,
+   "policy": "A",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 93,
+   "policy": "B",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 94,
+   "policy": "C",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 95,
+   "policy": "D",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 96,
+   "policy": "E",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 97,
+   "policy": "F",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 98,
+   "policy": "G",
+   "scene": "blind_corner_backpacks",
+   "condition": "high-left",
+   "layout": "left",
+   "seed": 20261210,
+   "steps": 6
+  },
+  {
+   "order": 99,
+   "policy": "A",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 100,
+   "policy": "B",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 101,
+   "policy": "C",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 102,
+   "policy": "D",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 103,
+   "policy": "E",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 104,
+   "policy": "F",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 105,
+   "policy": "G",
+   "scene": "three_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 8
+  },
+  {
+   "order": 106,
+   "policy": "A",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 107,
+   "policy": "B",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 108,
+   "policy": "C",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 109,
+   "policy": "D",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 110,
+   "policy": "E",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 111,
+   "policy": "F",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  },
+  {
+   "order": 112,
+   "policy": "G",
+   "scene": "same_room_backpacks",
+   "condition": "far-right",
+   "layout": "right",
+   "seed": 20261210,
+   "steps": 5
+  }
+ ]
+}

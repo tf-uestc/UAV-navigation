@@ -60,7 +60,7 @@ fi
 if [[ -n "${PHASE2_SCENE:-}" ]]; then
   case "$PHASE2_SCENE" in
     warehouse) ;;
-    two_room_backpacks|adjacent_room_backpack)
+    two_room_backpacks|adjacent_room_backpack|three_room_backpacks|same_room_backpacks|blind_corner_backpacks)
       [[ "$boot" == cold ]] || { echo 'Named room scenes require a fresh world'; exit 2; }
       fixture=rooms
       layout_args=(--scene "$PHASE2_SCENE" --seed "${PHASE2_ROOM_SEED:-241}" --condition "${PHASE2_CONDITION:-clear}")

@@ -34,9 +34,9 @@ def main(root,plan,qualification):
     import fcntl
     task=json.loads(plan.read_text())
     configs=task["trials"]
-    expected={(a,c+"-"+d) for a in "ABCDEFG" for c in ("clear","partial","change") for d in ("left","right")}
-    if len(configs)!=42 or {(i["policy"],i["condition"]) for i in configs}!=expected:
-        raise ValueError("The frozen matrix must contain all 42 paired trials")
+    keys=[(i["policy"],i.get("scene","two_room_backpacks"),i["condition"]) for i in configs]
+    if len(set(keys))!=len(keys) or {i["policy"] for i in configs}!=set("ABCDEFG"):
+        raise ValueError("The frozen matrix must contain unique paired trials covering all seven policies")
     if not all(v["passed"] for v in json.loads(qualification.read_text()).values()):
         raise RuntimeError("The six visual qualification flights must pass")
     root.mkdir(parents=True,exist_ok=True)
@@ -46,9 +46,12 @@ def main(root,plan,qualification):
     changes=subprocess.check_output(["git","status","--porcelain","--untracked-files=no"],text=True,cwd=str(REPO))
     if changes: raise RuntimeError("Checkout differs from frozen commit")
     freeze=dict(commit=commit,plan=task,qualification_sha256=sha(qualification),wall_limit_seconds=600,
-                call_limit=32,steps=5,model=os.environ["VLM_MODEL"],scene="two_room_backpacks",
+                call_limit=32,steps=task.get("steps",8),model=os.environ["VLM_MODEL"],
+                scene=task.get("scene","multi_topology"),
                 files={str(p.relative_to(REPO)):sha(p) for p in
-                       [HERE/"two_room_world.py",HERE/"backpack_fixture.py",HERE/"backpack-unit.dae",
+                       [HERE/"two_room_world.py",HERE/"three_room_world.py",HERE/"same_room_world.py",
+                        HERE/"blind_corner_world.py",HERE/"scene_specs.py",HERE/"install_scene.py",
+                        HERE/"backpack_fixture.py",HERE/"backpack-unit.dae",
                         HERE/"backpack_grade.py",HERE/"backpack_visibility.py",HERE/"visual_policy.py",
                         HERE/"run_flight.sh",HERE/"experiment.py",HERE/"trial_meter/sitecustomize.py"]})
     frozen=root/"frozen.json"
@@ -68,14 +71,15 @@ def main(root,plan,qualification):
                     start=time.time()
                     env=dict(os.environ,UAV_GUI="0")
                     cmd=["/usr/bin/python3",str(HERE/"experiment.py"),str(folder/"flight"),
-                         "--policy",policy,"--scene",freeze["scene"],"--condition",condition,
-                         "--seed",str(task["layout_seed"])]
+                         "--policy",policy,"--scene",spec.get("scene","two_room_backpacks"),
+                         "--condition",condition,"--seed",str(spec.get("seed",task["layout_seed"]))]
                     if layout=="right": cmd.append("--mirror")
                     with (folder/"wrapper.log").open("w") as f:
                         code=subprocess.call(cmd,env=env,stdout=f,stderr=subprocess.STDOUT)
                     write_json(folder/"execution.json",dict(returncode=code,wall_seconds=round(time.time()-start,2)))
                 execution=json.loads((folder/"execution.json").read_text()) if (folder/"execution.json").exists() else {}
-                grade=score(folder/"flight",policy,condition,layout,task["layout_seed"],execution.get("returncode"))
+                grade=score(folder/"flight",policy,condition,layout,spec.get("seed",task["layout_seed"]),
+                            execution.get("returncode"),scene=spec.get("scene","two_room_backpacks"))
                 grade["row"].update(order=spec["order"],block=spec["block"],attempt=n,
                                     wall_seconds=execution.get("wall_seconds"),commit=commit)
                 if not execution:
