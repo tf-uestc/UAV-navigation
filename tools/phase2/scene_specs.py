@@ -31,11 +31,11 @@ CONDITIONS = {
 STEPS = {
     ("two_room_backpacks", "clear"): 5,
     ("two_room_backpacks", "partial"): 5,
-    ("three_room_backpacks", "near"): 5,
+    ("three_room_backpacks", "near"): 6,
     ("three_room_backpacks", "far"): 8,
     ("same_room_backpacks", "far"): 5,
-    ("same_room_backpacks", "near"): 6,
-    ("blind_corner_backpacks", "low"): 5,
+    ("same_room_backpacks", "near"): 5,
+    ("blind_corner_backpacks", "low"): 6,
     ("blind_corner_backpacks", "high"): 6,
 }
 

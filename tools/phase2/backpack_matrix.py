@@ -96,8 +96,8 @@ def main(root,plan,qualification):
             print(ident,"infrastructure",n,row["reason"],flush=True)
         else:
             print(ident,"pending after three infrastructure interruptions",flush=True)
-    write_json(root/"batch-status.json",dict(trials=len(scored),attempts=len(attempts),expected=42))
-    return len(scored)==42
+    write_json(root/"batch-status.json",dict(trials=len(scored),attempts=len(attempts),expected=len(configs)))
+    return len(scored)==len(configs)
 
 
 if __name__=="__main__":
