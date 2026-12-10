@@ -21,11 +21,38 @@ ground() {
 }
 if ! ground; then
   if ! timeout 4 rostopic list >/dev/null 2>&1; then
-    bash "$entry" start >"$dest/recover-core.json"
+    bash "$entry" start >"$dest/recover-core.json" 2>&1 || true
   elif ! timeout 6 rostopic echo -n1 /clock >/dev/null 2>&1; then
-    # roscore alive but Gazebo dead (half-dead core): full stop+start recovery.
-    bash "$entry" stop >"$dest/recover-stop.json" 2>&1
-    bash "$entry" start >"$dest/recover-core.json" 2>&1
+    # Half-dead core (roscore/px4 alive, Gazebo dead): entry stop/start refuse to
+    # reset it, so tear down the recorded sim process group, then cold start.
+    /usr/bin/python3 - "$build" >"$dest/recover-teardown.json" 2>&1 <<'PY' || true
+import json, os, signal, sys, time
+from pathlib import Path
+state = Path(sys.argv[1]) / 'session-state'
+done = []
+for role in ('mission', 'sim'):
+    p = state / (role + '.json')
+    if not p.exists():
+        continue
+    rec = json.loads(p.read_text()); pid = int(rec['pid'])
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        try: os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError: pass
+    for _ in range(80):
+        try: os.kill(pid, 0)
+        except ProcessLookupError: break
+        time.sleep(.2)
+    else:
+        try: os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError): pass
+    time.sleep(1)
+    p.unlink()
+    done.append(role)
+print(json.dumps(dict(torn_down=done)))
+PY
+    bash "$entry" start >"$dest/recover-core.json" 2>&1 || true
   fi
   if ! ground; then echo 'Start only from a verified grounded Gazebo instance'; exit 1; fi
 fi
