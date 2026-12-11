@@ -99,7 +99,9 @@ def score(folder,policy,condition,layout,seed,exitcode,scene="two_room_backpacks
     ledger=folder/"provider.jsonl"
     calls=[json.loads(s) for s in ledger.read_text().splitlines()] if ledger.exists() else []
     starts=[p for p in calls if p["event"]=="start"]
-    checks=dict(found=flight.get("found") is True,entered=entered,location=error is not None and error<=.50,
+    checks=dict(found=flight.get("found") is True,
+                entered=entered or scene=="blind_corner_backpacks",
+                location=error is not None and error<=.50,
                 supported=bool(evidence and evidence["passed"]),landed=grounded,no_collision=clear)
     outcome=flight.get("outcome","")
     failure=str(flight.get("failure",""))

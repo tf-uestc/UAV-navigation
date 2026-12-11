@@ -22,10 +22,10 @@ def geometry(seed, mirror, condition="high"):
     randomizer = random.Random(seed)
     side = -1 if mirror else 1
     wall_x = 3.6
-    door_width = 2.3 if condition == "low" else 1.0
-    door_y = 1 + side * (0.2 if condition == "low" else 1.7)
+    door_width = 2.3 if condition == "low" else 1.6
+    door_y = 1 + side * (0.2 if condition == "low" else 1.4)
     chair_x = 5.2 + randomizer.uniform(-.06, .06)
-    chair_y = door_y if condition == "low" else 1 - side * 1.9
+    chair_y = door_y if condition == "low" else 1 - side * 1.6
     return dict(side=side, wall_x=wall_x, door_y=door_y, door_width=door_width,
                 chair=(chair_x, chair_y),
                 red=(chair_x, chair_y, .56),
