@@ -18,13 +18,17 @@ def geometry(seed, mirror, condition="far"):
     randomizer = random.Random(seed)
     side = -1 if mirror else 1
     door_y = 1 + .19 * side
+    # near: offset the FIRST doorway so the middle-room target is NOT visible from
+    # the launch pad (drone must enter); far: both doors aligned (straight run).
+    door1_y = door_y if condition == "far" else 1 - side * 1.2
     target_x = (3.3 if condition == "near" else 5.5) + randomizer.uniform(-.06, .06)
     table_y = 1 + side * (.64 + randomizer.uniform(-.05, .05))
-    return dict(side=side, door1_x=2.2, door2_x=4.4, door_y=door_y, door_width=2.0,
+    return dict(side=side, door1_x=2.2, door2_x=4.4, door_y=door_y, door1_y=door1_y,
+                door2_y=door_y, door_width=2.0,
                 table=(target_x, table_y), top=.86,
                 red=(target_x + .24, table_y, 1.11),
                 blue=(0.6, 1 - .84 * side, .25),
-                doors=[("x", 2.2, door_y, 2.0), ("x", 4.4, door_y, 2.0)],
+                doors=[("x", 2.2, door1_y, 2.0), ("x", 4.4, door_y, 2.0)],
                 entry_x=None)
 
 
@@ -45,9 +49,9 @@ def world(seed, mirror, condition="far"):
     wall("room_east", east, 1, .14, north - south)
     wall("room_north", (west + east) / 2, north, east - west, .14)
     wall("room_south", (west + east) / 2, south, east - west, .14)
-    for tag, dx in (("one", g["door1_x"]), ("two", g["door2_x"])):
-        for name, low, high in (("partition_%s_south" % tag, south, g["door_y"] - g["door_width"] / 2),
-                                ("partition_%s_north" % tag, g["door_y"] + g["door_width"] / 2, north)):
+    for tag, dx, dy in (("one", g["door1_x"], g["door1_y"]), ("two", g["door2_x"], g["door2_y"])):
+        for name, low, high in (("partition_%s_south" % tag, south, dy - g["door_width"] / 2),
+                                ("partition_%s_north" % tag, dy + g["door_width"] / 2, north)):
             wall(name, dx, (low + high) / 2, .16, high - low)
     table = furniture(scene, "desk", *g["table"])
     board(table, "top", (0, 0, g["top"] - .045), (1.42, 2.16, .09), ".53 .37 .22")

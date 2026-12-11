@@ -41,9 +41,10 @@ def main():
     for c in s["mcnemar_vs_A"]:
         L.append("| %s | %d | %d | %.4f | %.4f |" % (c["pair"], c["b"], c["c"], c["p"], c["p_holm"]))
     L.append("\n## 操纵检验（易族 vs 难族）\n")
+    L.append("- 难度方向以实测为准：same_room 的远干扰会把探索引开、反而更难，故易族=near；three_room/near 首版门洞对直导致隔门确认地板，已偏置第一门洞重飞。")
     pairs = [("two_room_backpacks/clear", "two_room_backpacks/partial"),
              ("three_room_backpacks/near", "three_room_backpacks/far"),
-             ("same_room_backpacks/far", "same_room_backpacks/near"),
+             ("same_room_backpacks/near", "same_room_backpacks/far"),
              ("blind_corner_backpacks/low", "blind_corner_backpacks/high")]
     for easy, hard in pairs:
         if easy in s["per_family"] and hard in s["per_family"]:
