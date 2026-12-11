@@ -53,7 +53,11 @@ def steps(scene, condition):
 
 
 def geometry(scene, seed, mirror, condition):
-    g = SCENES[scene].geometry(seed, mirror, condition)
+    mod = SCENES[scene]
+    if scene == "two_room_backpacks":
+        g = mod.geometry(seed, mirror)
+    else:
+        g = mod.geometry(seed, mirror, condition)
     g = dict(g)
     if "doors" not in g:
         g["doors"] = [("x", g["door_x"], g["door_y"], g["door_width"])]
