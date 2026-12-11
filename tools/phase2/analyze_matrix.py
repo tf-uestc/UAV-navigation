@@ -63,8 +63,13 @@ def main():
     out = a.out or a.root
     out.mkdir(parents=True, exist_ok=True)
     if Path(FONT).exists():
-        font_manager.fontManager.addfont(FONT)
-        plt.rcParams["font.family"] = font_manager.FontProperties(fname=FONT).get_name()
+        prop = font_manager.FontProperties(fname=FONT)
+        if hasattr(font_manager.fontManager, "addfont"):
+            font_manager.fontManager.addfont(FONT)
+        else:  # matplotlib < 3.2
+            font_manager.fontManager.ttflist.append(
+                font_manager.FontEntry(fname=FONT, name=prop.get_name()))
+        plt.rcParams["font.family"] = prop.get_name()
     rows = load(a.root)
     scored = [r for r in rows if r.get("success") is not None]
     by_pol = {p: [r for r in scored if r["policy"] == p] for p in POLICIES}
