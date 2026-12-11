@@ -27,12 +27,12 @@ def build(seed):
     rng.shuffle(episodes)
     trials = []
     order = 0
-    for scene, cond, mirror in episodes:
+    for ep, (scene, cond, mirror) in enumerate(episodes, 1):
         for policy in "ABCDEFG":
             order += 1
             trials.append(dict(order=order, policy=policy, scene=scene,
                                condition="%s-%s" % (cond, mirror), layout=mirror, seed=seed,
-                               steps=scene_specs.steps(scene, cond)))
+                               block="E%02d" % ep, steps=scene_specs.steps(scene, cond)))
     return dict(layout_seed=seed, scene="multi_topology", steps=max(t["steps"] for t in trials),
                 families=[dict(scene=s, condition=c) for s, c in FAMILIES], trials=trials)
 
