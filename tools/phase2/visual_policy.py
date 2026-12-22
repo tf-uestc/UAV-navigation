@@ -15,18 +15,21 @@ POLICIES = tuple("ABCDEFG")
 
 class ObservationPolicy:
     """B–G revisit the first judged panorama once. Later sites provide their own new frames."""
-    def __init__(self, name, camera):
+    def __init__(self, name, camera, post=None):
         if name not in POLICIES:
             raise ValueError("Unknown visual policy")
         self.name = name
         self.camera = camera
+        if post is not None:
+            self.post = post
         self.previous = None
 
     def verify(self, folder, views, instruction, proposal=None, exact_relation=False, landmarks=()):
         from room_reference import check
         from frontiers import candidates
         if self.name == "A":
-            return check(folder, views, instruction, proposal=proposal, exact_relation=exact_relation)
+            return check(folder, views, instruction, proposal=proposal, exact_relation=exact_relation,
+                         post=getattr(self,"post",None))
         if self.name == "G":
             source=folder.name if folder.name.startswith("step-") else "initial"
             landmarks=[dict(m,source=source+"/view%d"%m["view"]) for m in landmarks]
@@ -35,7 +38,7 @@ class ObservationPolicy:
         if not first:
             self.assert_new(views, self.previous)
         result = check(folder, views, instruction, exact_relation=exact_relation, proposal=proposal,
-                       interaction=(self.name,self.previous), proposal_only=first)
+                       interaction=(self.name,self.previous), proposal_only=first, post=getattr(self,"post",None))
         self.previous = folder
         if not first:
             return result
@@ -48,12 +51,16 @@ class ObservationPolicy:
             self.camera.out = folder
         fresh_views = read(fresh/"views.json")
         self.assert_new(fresh_views, folder)
-        _, canvas = candidates(fresh)
+        if "origin" in fresh_views:
+            from navigation_core import scaled_candidates
+            _, canvas = scaled_candidates(fresh, [], [])
+        else:
+            _, canvas = candidates(fresh)
         cv2.imwrite(str(fresh/"map.png"),canvas)
         if self.name == "G":
             dump(fresh/"policy-landmarks.json",list(landmarks))
         result = check(fresh, fresh_views, instruction, exact_relation=exact_relation,
-                       interaction=(self.name,folder))
+                       interaction=(self.name,folder),post=getattr(self,"post",None))
         dump(folder/"review.json",dict(source=folder.name,fresh=fresh.name,trigger="first_judged_panorama"))
         self.previous = fresh
         return result
@@ -96,7 +103,7 @@ def prior_state(record):
 
 
 def bearings(folder, current, prior, record):
-    now = current["frames"][0]["pose"]
+    now = current.get("origin",current["frames"][0]["pose"])
     nodes = []
     for mark in read(folder / "policy-landmarks.json"):
         nodes.append(dict(label=mark["label"], x=mark["x"], y=mark["y"],source=mark["source"]))
@@ -132,7 +139,11 @@ def crop_observations(folder, views, prior, record):
         if type(j) is not int or not 0<=j<len(previous["frames"]):
             continue
         heading=previous["frames"][j]["pose"][3]
-        closest=min(views["frames"],key=lambda f: abs(math.atan2(math.sin(f["pose"][3]-heading),math.cos(f["pose"][3]-heading))))
+        if "optical_to_world" in previous["frames"][j]:
+            axis=np.array(previous["frames"][j]["optical_to_world"])[:,2]
+            closest=max(views["frames"],key=lambda f:float(axis@np.array(f["optical_to_world"])[:,2]))
+        else:
+            closest=min(views["frames"],key=lambda f: abs(math.atan2(math.sin(f["pose"][3]-heading),math.cos(f["pose"][3]-heading))))
         rgb=cv2.imread(str(folder/(closest["id"]+".jpg")))
         if rgb is None or not isinstance(box.get("box"),list) or len(box["box"])!=4:
             continue

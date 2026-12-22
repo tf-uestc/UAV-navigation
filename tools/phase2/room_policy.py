@@ -34,6 +34,8 @@ def project(folder, views, entry, sample_mask=None, full_masked_box=False):
     frame=views["frames"][idx]
     dep=np.load(str(folder/(frame["id"]+".npz")))["depth"]
     h,w=dep.shape
+    if sample_mask is not None and sample_mask.shape != dep.shape:
+        sample_mask=cv2.resize(sample_mask.astype(np.uint8),(w,h),interpolation=cv2.INTER_NEAREST).astype(bool)
     a,b,c,d=np.rint(np.array(box)*[w,h,w,h]/1000).astype(int)
     # Central pixels reduce background depth for thin objects. Several coherent
     # pixels must support a range; a model box alone is never a confirmation.
@@ -43,7 +45,7 @@ def project(folder, views, entry, sample_mask=None, full_masked_box=False):
             raise ValueError("full box projection requires an appearance mask")
         dx=dy=0
     roi=dep[b+dy:d-dy,a+dx:c-dx]
-    valid=np.isfinite(roi)&(roi>.22)&(roi<10.)
+    valid=np.isfinite(roi)&(roi>.22)&(roi<views.get("max_depth",10.))
     if sample_mask is not None:
         valid &= sample_mask[b+dy:d-dy,a+dx:c-dx]
     rr,cc=np.where(valid)
@@ -59,6 +61,13 @@ def project(folder, views, entry, sample_mask=None, full_masked_box=False):
     u=float(np.median(cc[use]))+a+dx
     v=float(np.median(rr[use]))+b+dy
     distance=float(np.median(val[use]))
+    if "optical_to_world" in frame:
+        from navigation_core import unproject
+        world=unproject(frame,views["K"],u,v,distance)
+        dx,dy=world[:2]-frame["pose"][:2]
+        return dict(view=idx,box=box,stamp=frame["stamp"],observer=frame["pose"],
+                    x=round(float(world[0]),3),y=round(float(world[1]),3),z=round(float(world[2]),3),
+                    support=int(use.sum()),yaw=math.atan2(dy,dx))
     x,y,z,yaw=frame["pose"]
     k=views["K"]
     left=(k[2]-u)*distance/k[0]
@@ -84,9 +93,9 @@ def merge(memory, current, step):
 
 def observe(folder,instruction,choices,memory,mode,verifier=None):
     from room_task import describe,noun
-    task=describe(folder.parent,instruction)
     views=json.loads((folder/"views.json").read_text())
-    current=views["frames"][0]["pose"][:2]
+    task=views.get("task") or describe(folder.parent,instruction)
+    current=views.get("origin",views["frames"][0]["pose"])[:2]
     choices_public=[{k:c[k] for k in ("id","x","y","bearing","path_m","gain")} for c in choices]
     history=[dict(label=m["label"],x=m["x"],y=m["y"],seen_from=m["observations"][-1]["observer"][:2])
              for m in memory] if mode=="B" else []
@@ -121,6 +130,8 @@ def observe(folder,instruction,choices,memory,mode,verifier=None):
         if photo is None:
             raise ValueError("missing RGB photo")
         label="View %d, map yaw %.0f degrees"%(idx,math.degrees(frame["pose"][3]))
+        if "direction" in frame:
+            label="View %d: %s"%(idx,frame["direction"])
         content.extend([dict(type="text",text=label),image(photo)])
     legend=("Sensor map: viewpoint at center, letters are reachable sites, dark cells are obstacles."
             if verifier and not task["landmark"] else
@@ -141,7 +152,8 @@ def observe(folder,instruction,choices,memory,mode,verifier=None):
         else:
             start=time.monotonic()
             try:
-                resp=requests.post(API,headers={"Authorization":"Bearer "+os.environ["VLM_API_KEY"]},
+                post=getattr(verifier,"post",requests.post)
+                resp=post(API,headers={"Authorization":"Bearer "+os.environ["VLM_API_KEY"]},
                                    json=payload,timeout=(6,65))
                 rec["http"]=resp.status_code
                 resp.raise_for_status()

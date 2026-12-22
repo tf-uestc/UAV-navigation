@@ -43,7 +43,7 @@ def normalize_reply(raw):
     return value
 
 
-def validate_decoded(decoded, n_views, interaction, has_reference):
+def validate_decoded(decoded, n_views, interaction, has_reference, structured=False):
     """Layer 3: strict, shape-level validation. Raises ValueError with a specific
     format error (never a content judgement) so the repair retry can feed it back.
     Per-policy acceptance rules are unchanged from the original receiver.
@@ -52,7 +52,7 @@ def validate_decoded(decoded, n_views, interaction, has_reference):
         if isinstance(decoded, list):
             raise ValueError("root must be a single JSON object, got array of length %d" % len(decoded))
         raise ValueError("root must be a single JSON object, got %s" % type(decoded).__name__)
-    if os.environ.get("PHASE2_POLICY") and not has_reference:
+    if (structured or os.environ.get("PHASE2_POLICY")) and not has_reference:
         decoded.update(reference=None, needs_reference=False, relation=False)
     if "target" not in decoded:
         raise ValueError("missing required key: target")

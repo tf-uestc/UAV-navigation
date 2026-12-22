@@ -115,10 +115,10 @@ def corroborated_projection(folder,views,verification,proposal,mask):
     return None
 
 
-def check(folder,views,instruction,report_path=None,exact_relation=False,proposal=None,interaction=None,proposal_only=False):
+def check(folder,views,instruction,report_path=None,exact_relation=False,proposal=None,interaction=None,proposal_only=False,post=None):
     from room_policy import project,write_json
     from room_task import describe
-    task=describe(folder.parent,instruction)
+    task=views.get("task") or describe(folder.parent,instruction)
     prompt=("Check the identity of an object in a Gazebo indoor scene using only the eight current camera photos. Task: "
             +instruction+". Subject and required reference: "+json.dumps(task)+". First identify the requested subject regardless of room, then separately inspect its "
             "room. All photos are rotations at ONE physical camera center. Different bearings do not mean different rooms. "
@@ -137,7 +137,7 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
     if exact_relation:
         prompt+=" For relation, verify the specific spatial relation in the instruction (for example beside). Sharing a room alone is insufficient. Report false if uncertain."
     has_reference=task["landmark"] is not None
-    if os.environ.get("PHASE2_POLICY") and not has_reference:
+    if (interaction or os.environ.get("PHASE2_POLICY") or views.get("task")) and not has_reference:
         prompt=("Check the requested object against the eight current camera views. Task: "+instruction+
                 ". Box only visible evidence that satisfies the requested appearance and category. "
                 "All views were acquired at one position. Return null when uncertain. "
@@ -145,6 +145,9 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
                 '{"target":null or {"view":0,"box":[left,top,right,bottom]},"reference":null,'
                 '"needs_reference":false,"relation":false,"color":"requested hue or null","evidence":"visible cues"}. '
                 "Boxes use 0..1000 axes within a single view.")
+    if views.get("task"):
+        prompt=prompt.replace("eight current camera views",str(len(views["frames"]))+" current camera views")
+        prompt=prompt.replace("All views were acquired at one position.", "Directions use the camera labels.")
     additional=[]
     if interaction:
         from visual_policy import context
@@ -164,7 +167,10 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
             prompt+=" Confirm the specific instructed relation; sharing the room alone is insufficient."
     content=[dict(type="text",text=prompt)]
     for i,fr in enumerate(views["frames"]):
-        content.extend([dict(type="text",text="Camera view %d"%i),image(cv2.imread(str(folder/(fr["id"]+".jpg"))))])
+        label="Camera view %d"%i
+        if "direction" in fr:
+            label+=": "+fr["direction"]
+        content.extend([dict(type="text",text=label),image(cv2.imread(str(folder/(fr["id"]+".jpg"))))])
     content.extend(additional)
     model=os.environ["VLM_MODEL"]
     # Schema reminder reused verbatim in the format-feedback repair retry.
@@ -214,7 +220,7 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
                 rec["previous_error"]=last_error
             t=time.monotonic()
             try:
-                r=requests.post(API,headers={"Authorization":"Bearer "+os.environ["VLM_API_KEY"]},
+                r=(post or requests.post)(API,headers={"Authorization":"Bearer "+os.environ["VLM_API_KEY"]},
                                 json=payload,timeout=(6,65))
                 rec["http"]=r.status_code
                 if not r.ok:
@@ -230,14 +236,15 @@ def check(folder,views,instruction,report_path=None,exact_relation=False,proposa
         last_reply=rec.get("reply")
         try:
             decoded=normalize_reply(rec["reply"])
-            decoded=validate_decoded(decoded,len(views["frames"]),interaction,has_reference)
+            decoded=validate_decoded(decoded,len(views["frames"]),interaction,has_reference,
+                                     structured=bool(views.get("task")))
             break
         except (AttributeError,ValueError,KeyError,TypeError) as exc:
             last_error=str(exc) or type(exc).__name__
             decoded=None
     if decoded is None:
         raise RuntimeError("room verification unavailable")
-    if interaction or os.environ.get("PHASE2_POLICY"):
+    if interaction or os.environ.get("PHASE2_POLICY") or views.get("task"):
         from visual_policy import dump
         dump(folder/"recognition.json",dict(response=decoded,wall_epoch=time.time(),sim_stamp=max(f["stamp"] for f in views["frames"])))
     if proposal_only:

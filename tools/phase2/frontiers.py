@@ -51,6 +51,15 @@ def candidates(folder, history=(), visited=(), fence=None, excluded=()):
         ys=np.rint(mid-(y-y0+ds*math.sin(yaw)+left*math.cos(yaw))/resolution).astype(int)
         valid=(xs>=0)&(xs<201)&(ys>=0)&(ys<201)
         wall[ys[valid],xs[valid]]=1
+    return select_sites(folder,x0,y0,free,wall,visited,fence,excluded)
+
+
+def select_sites(folder,x0,y0,free,wall,visited,fence,excluded):
+    """Shared phase-2 site ranking. Inputs use the original 0.1-unit, 201-cell grid."""
+    mid=100
+    resolution=.10
+    def pixel(x,y):
+        return (round(mid+(x-x0)/resolution), round(mid-(y-y0)/resolution))
     seen = cv2.morphologyEx(free,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
     clear = cv2.distanceTransform((1-wall).astype(np.uint8),cv2.DIST_L2,5)
     known = ((seen>0)&(clear>=(7 if fence else 4))).astype(np.uint8)
