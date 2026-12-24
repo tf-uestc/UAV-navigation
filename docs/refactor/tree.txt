@@ -1,0 +1,1538 @@
+feat/refactor 受版本控制的文件，共 1293 项。忽略本机环境、数据与缓存。
+
+UAV-navigation/
+├── .omo/
+│   ├── drafts/
+│   │   ├── cleanup-world-v1.md
+│   │   └── f2-grounding.md
+│   ├── notepads/
+│   │   ├── f2-vlm-grounding/
+│   │   │   └── learnings.md
+│   │   └── tf-chain-fix/
+│   │       ├── f1-oracle-review.md
+│   │       ├── f2-code-review.md
+│   │       └── f3-security-review.md
+│   ├── plans/
+│   │   ├── cleanup-world-v1.md
+│   │   ├── f2-vlm-grounding.md
+│   │   └── tf-chain-fix.md
+│   ├── run-continuation/
+│   │   ├── ses_177d04a6dffee5q9jzQOTluc2J.json
+│   │   ├── ses_1820b8cb3ffe4v0rl7p7lMwY1T.json
+│   │   ├── ses_182104303ffeDxVRCRsR1sVGke.json
+│   │   ├── ses_1824bebd4ffeaFEJQLQlkjG2F8.json
+│   │   └── ses_18293db43ffefq34TDoSVXbRVO.json
+│   └── boulder.json
+├── adapters/
+│   ├── airsim/
+│   │   ├── __init__.py
+│   │   └── sim.py
+│   ├── gazebo/
+│   │   ├── __init__.py
+│   │   ├── backpack_fixture.py
+│   │   ├── blind_corner_world.py
+│   │   ├── launch.py
+│   │   ├── make_world.py
+│   │   ├── room_world.py
+│   │   ├── rooms.py
+│   │   ├── same_room_world.py
+│   │   ├── scene_specs.py
+│   │   ├── sensors.py
+│   │   ├── three_room_world.py
+│   │   ├── two_room_world.py
+│   │   └── warehouse.py
+│   ├── real/
+│   │   └── __init__.py
+│   └── __init__.py
+├── benchmarks/
+│   ├── gazebo/
+│   │   ├── __init__.py
+│   │   ├── backpack_grade.py
+│   │   ├── backpack_visibility.py
+│   │   ├── evaluator.py
+│   │   └── room_grade.py
+│   ├── uav_on/
+│   │   ├── __init__.py
+│   │   ├── cli.py
+│   │   ├── compare.py
+│   │   ├── dataset.py
+│   │   ├── evaluator.py
+│   │   ├── runner.py
+│   │   └── visualize.py
+│   ├── __init__.py
+│   └── provenance.py
+├── configs/
+│   ├── gazebo.yaml
+│   ├── policies.yaml
+│   └── uav_on.yaml
+├── docs/
+│   ├── 622状态管理，持续搜索/
+│   │   ├── v1.md
+│   │   ├── v2.md
+│   │   └── 状态记录.md
+│   ├── deployment/
+│   │   ├── records/
+│   │   │   ├── 2026-11-02/
+│   │   │   │   ├── environment-2026-11-02/
+│   │   │   │   │   ├── apt-packages.tsv
+│   │   │   │   │   ├── ego-catkin-toplevel.patch
+│   │   │   │   │   ├── offline-py38-freeze.txt
+│   │   │   │   │   ├── px4-constraints.txt
+│   │   │   │   │   ├── px4-py38-freeze.txt
+│   │   │   │   │   ├── px4-requirements.txt
+│   │   │   │   │   ├── px4-submodules.txt
+│   │   │   │   │   └── system-and-repositories.txt
+│   │   │   │   ├── step56-2026-11-02/
+│   │   │   │   │   ├── after/
+│   │   │   │   │   │   ├── depth-meters.npy
+│   │   │   │   │   │   ├── depth-preview.png
+│   │   │   │   │   │   ├── rgb.png
+│   │   │   │   │   │   └── validation.json
+│   │   │   │   │   ├── after-logs/
+│   │   │   │   │   │   ├── gzclient.log
+│   │   │   │   │   │   ├── gzserver.log
+│   │   │   │   │   │   ├── mavros.log
+│   │   │   │   │   │   ├── px4.log
+│   │   │   │   │   │   ├── roscore.log
+│   │   │   │   │   │   ├── supervisor.log
+│   │   │   │   │   │   └── tf-healthcheck.log
+│   │   │   │   │   ├── before/
+│   │   │   │   │   │   ├── depth-meters.npy
+│   │   │   │   │   │   ├── depth-preview.png
+│   │   │   │   │   │   ├── rgb.png
+│   │   │   │   │   │   └── validation.json
+│   │   │   │   │   ├── before-logs/
+│   │   │   │   │   │   ├── gzclient.log
+│   │   │   │   │   │   ├── gzserver.log
+│   │   │   │   │   │   ├── mavros.log
+│   │   │   │   │   │   ├── px4.log
+│   │   │   │   │   │   ├── roscore.log
+│   │   │   │   │   │   └── supervisor.log
+│   │   │   │   │   ├── clean-start/
+│   │   │   │   │   │   ├── gzclient.log
+│   │   │   │   │   │   ├── gzserver.log
+│   │   │   │   │   │   ├── mavros.log
+│   │   │   │   │   │   ├── px4.log
+│   │   │   │   │   │   ├── roscore.log
+│   │   │   │   │   │   └── supervisor.pid
+│   │   │   │   │   ├── clean-start-validation/
+│   │   │   │   │   │   ├── depth-meters.npy
+│   │   │   │   │   │   ├── depth-preview.png
+│   │   │   │   │   │   ├── rgb.png
+│   │   │   │   │   │   └── validation.json
+│   │   │   │   │   ├── source-before/
+│   │   │   │   │   │   ├── simulation/
+│   │   │   │   │   │   │   └── px4_gazebo_classic/
+│   │   │   │   │   │   │       ├── models/
+│   │   │   │   │   │   │       │   └── depth_camera/
+│   │   │   │   │   │   │       │       └── depth_camera.sdf
+│   │   │   │   │   │   │       └── worlds/
+│   │   │   │   │   │   │           └── search_rescue.world
+│   │   │   │   │   │   └── ws/
+│   │   │   │   │   │       └── src/
+│   │   │   │   │   │           └── uav_vln_bringup/
+│   │   │   │   │   │               └── launch/
+│   │   │   │   │   │                   └── mavros_px4_sitl.launch
+│   │   │   │   │   ├── clean-start-supervisor.log
+│   │   │   │   │   ├── config-changes.patch
+│   │   │   │   │   ├── gzclient.log
+│   │   │   │   │   ├── gzserver.log
+│   │   │   │   │   ├── launch_project_rgbd.sh
+│   │   │   │   │   ├── mavros.log
+│   │   │   │   │   ├── offline-regression.txt
+│   │   │   │   │   ├── project-desktop.png
+│   │   │   │   │   ├── px4.log
+│   │   │   │   │   ├── repository-state.txt
+│   │   │   │   │   ├── rgb-before.png
+│   │   │   │   │   ├── roscore.log
+│   │   │   │   │   ├── source-sha256.json
+│   │   │   │   │   ├── supervisor.log
+│   │   │   │   │   ├── supervisor.pid
+│   │   │   │   │   ├── tf-healthcheck.log
+│   │   │   │   │   └── validate_project_rgbd.py
+│   │   │   │   ├── step78-2026-11-02/
+│   │   │   │   │   ├── ego-devel-release/
+│   │   │   │   │   │   ├── dynamic-obstacle-probe.json
+│   │   │   │   │   │   ├── ego-restarted.log
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── ego-install/
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── ego-install-clean/
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── ego-install-complete/
+│   │   │   │   │   │   ├── dynamic-obstacle-probe.json
+│   │   │   │   │   │   ├── ego-restarted.log
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── ego-install-final/
+│   │   │   │   │   │   ├── ego-restarted.log
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── ego-install-verified/
+│   │   │   │   │   │   ├── dynamic-obstacle-probe.json
+│   │   │   │   │   │   ├── ego-restarted.log
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-devel-wall-accepted/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-devel-wall-final/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-devel-wall-pass/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-devel-wall-release/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-rostest/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-rostest-accepted/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-rostest-final/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-sim/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-sim-complete/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-sim-final/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-wall/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── lifecycle-install-wall-final/
+│   │   │   │   │   │   ├── detector.log
+│   │   │   │   │   │   ├── gateway-1.log
+│   │   │   │   │   │   ├── gateway-4.log
+│   │   │   │   │   │   ├── manager-3.log
+│   │   │   │   │   │   ├── manager-5.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── accepted-summary.json
+│   │   │   │   │   ├── bspline_oracle
+│   │   │   │   │   ├── bspline_oracle.cpp
+│   │   │   │   │   ├── business-build-release.log
+│   │   │   │   │   ├── business-build-verified.log
+│   │   │   │   │   ├── business-build.log
+│   │   │   │   │   ├── business-clean-install-verified.log
+│   │   │   │   │   ├── business-clean-install.log
+│   │   │   │   │   ├── business-default-devel.log
+│   │   │   │   │   ├── business-install-accepted.log
+│   │   │   │   │   ├── business-install-camera-shared.log
+│   │   │   │   │   ├── business-install-complete.log
+│   │   │   │   │   ├── business-install-final.log
+│   │   │   │   │   ├── business-install-release.log
+│   │   │   │   │   ├── business-install-test-entry.log
+│   │   │   │   │   ├── camera-bad-calibration.log
+│   │   │   │   │   ├── camera-installed-node.log
+│   │   │   │   │   ├── camera-installed-validation.json
+│   │   │   │   │   ├── ego-install-build.log
+│   │   │   │   │   ├── ego-install-complete.log
+│   │   │   │   │   ├── ego-install-final.log
+│   │   │   │   │   ├── ego-managed-build.log
+│   │   │   │   │   ├── ego-patch-restore.json
+│   │   │   │   │   ├── ego-patch-restore.log
+│   │   │   │   │   ├── ego-preexisting.patch
+│   │   │   │   │   ├── final-live-state.json
+│   │   │   │   │   ├── install-baseline.log
+│   │   │   │   │   ├── offline-final.txt
+│   │   │   │   │   ├── offline-regression-final.txt
+│   │   │   │   │   ├── patch_business_step78.py
+│   │   │   │   │   ├── patch_ego_managed.py
+│   │   │   │   │   ├── probe_camera_install.py
+│   │   │   │   │   ├── rostest-accepted.log
+│   │   │   │   │   ├── rostest-final.log
+│   │   │   │   │   ├── rostest-summary.log
+│   │   │   │   │   ├── run_ros_stage78.py
+│   │   │   │   │   ├── snapshot-merge.txt
+│   │   │   │   │   └── source-manifest.json
+│   │   │   │   ├── gazebo-classic-plugins-resume.log
+│   │   │   │   ├── standard-iris-desktop-2026-11-02.png
+│   │   │   │   ├── standard-iris-gui.log
+│   │   │   │   ├── standard-iris-mavros-validation-2026-11-02.json
+│   │   │   │   ├── standard-iris-mavros.log
+│   │   │   │   ├── standard-iris-sitl.log
+│   │   │   │   └── start_standard_iris_2026-11-02.sh
+│   │   │   ├── 2026-11-09/
+│   │   │   │   ├── final-regression/
+│   │   │   │   │   ├── accepted-dynamic-1/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-dynamic-2/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-dynamic-3/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-live/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-live-retry/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-obstacle-1/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-obstacle-2/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-obstacle-3/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-obstacle-4/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-obstacle-5/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-replay/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-routes/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── accepted-search/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── prior/
+│   │   │   │   │   │   ├── acute-stop.json
+│   │   │   │   │   │   ├── continuous-replan-rejected.json
+│   │   │   │   │   │   ├── continuous-replan-success.json
+│   │   │   │   │   │   ├── inflated-optimizer-timeout.json
+│   │   │   │   │   │   └── obstacle-safe-stop.json
+│   │   │   │   │   ├── ego.json
+│   │   │   │   │   ├── flight.json
+│   │   │   │   │   ├── matrix-status.txt
+│   │   │   │   │   ├── mavros-state.txt
+│   │   │   │   │   ├── moving-rgbd.json
+│   │   │   │   │   ├── offline.txt
+│   │   │   │   │   ├── perception.json
+│   │   │   │   │   ├── px4-submodules.txt
+│   │   │   │   │   ├── rgbd-final.json
+│   │   │   │   │   ├── ros-lifecycle.json
+│   │   │   │   │   ├── ros-nodes.txt
+│   │   │   │   │   ├── source-manifest.json
+│   │   │   │   │   ├── summary.json
+│   │   │   │   │   ├── unknown-space-policy.json
+│   │   │   │   │   ├── validate_search.py
+│   │   │   │   │   └── versions.txt
+│   │   │   │   ├── step10/
+│   │   │   │   │   ├── final-state.txt
+│   │   │   │   │   ├── fixed-image-response.json
+│   │   │   │   │   ├── fixture-results.json
+│   │   │   │   │   ├── live-results.json
+│   │   │   │   │   ├── model-smoke.json
+│   │   │   │   │   ├── offline-perception.txt
+│   │   │   │   │   └── source-manifest.json
+│   │   │   │   ├── step11-12/
+│   │   │   │   │   ├── live-canonical/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── live-diagnostic/
+│   │   │   │   │   │   ├── capture-1.json
+│   │   │   │   │   │   ├── capture-2.json
+│   │   │   │   │   │   ├── capture-3.json
+│   │   │   │   │   │   ├── capture-4.json
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── live-omni/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── mock-delays/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── mock-extended/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── obstacle/
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── verified-yaw-90/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── verified-yaw0/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── verified-yaw180/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── verified-yaw90/
+│   │   │   │   │   │   ├── heading.json
+│   │   │   │   │   │   ├── results.json
+│   │   │   │   │   │   └── trace.json.gz
+│   │   │   │   │   ├── final-nodes.txt
+│   │   │   │   │   ├── final-rgbd.json
+│   │   │   │   │   ├── final-state.txt
+│   │   │   │   │   ├── initial-negative-yaw-estimator.json
+│   │   │   │   │   ├── initial-replan-guard.json
+│   │   │   │   │   ├── legacy-yaw.json
+│   │   │   │   │   ├── offline.txt
+│   │   │   │   │   └── source-manifest.json
+│   │   │   │   └── step9/
+│   │   │   │       ├── accepted-sitl-yaw-90/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── accepted-sitl-yaw0/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── accepted-sitl-yaw180/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── accepted-sitl-yaw90/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── mock-handoff/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── sitl-fault-arm/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── sitl-fault-height/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── sitl-fault-link/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── sitl-fault-odom/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   ├── run.log
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── build-install-accepted.log
+│   │   │   │       ├── handoff-state.txt
+│   │   │   │       ├── handoff-static-rgbd.json
+│   │   │   │       ├── independent-flight-trace-check.json
+│   │   │   │       ├── initial-yaw-minus90-estimator.json
+│   │   │   │       ├── initial-yaw90-timeout.json
+│   │   │   │       ├── offline-final.txt
+│   │   │   │       ├── restart-rgbd.json
+│   │   │   │       └── source-manifest.json
+│   │   │   ├── 2026-11-10/
+│   │   │   │   └── closeout/
+│   │   │   │       ├── alignment-yawminus/
+│   │   │   │       │   ├── alignment-ready.json
+│   │   │   │       │   ├── motion-flight.json
+│   │   │   │       │   ├── motion-rgbd.json
+│   │   │   │       │   └── status.txt
+│   │   │   │       ├── alignment-yawplus/
+│   │   │   │       │   ├── alignment-ready.json
+│   │   │   │       │   ├── motion-flight.json
+│   │   │   │       │   ├── motion-rgbd.json
+│   │   │   │       │   └── status.txt
+│   │   │   │       ├── dynamic-1/
+│   │   │   │       │   ├── detour.jsonl.gz
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── dynamic-2/
+│   │   │   │       │   ├── detour.jsonl.gz
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── dynamic-3/
+│   │   │   │       │   ├── detour.jsonl.gz
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── motion-yaw0/
+│   │   │   │       │   ├── motion-flight.json
+│   │   │   │       │   ├── motion-rgbd.json
+│   │   │   │       │   └── status.txt
+│   │   │   │       ├── motion-yawminus/
+│   │   │   │       │   ├── motion-flight.json
+│   │   │   │       │   ├── motion-rgbd.json
+│   │   │   │       │   └── status.txt
+│   │   │   │       ├── motion-yawplus/
+│   │   │   │       │   ├── motion-flight.json
+│   │   │   │       │   ├── motion-rgbd.json
+│   │   │   │       │   └── status.txt
+│   │   │   │       ├── regression-fence/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── regression-live/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── regression-replay/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── regression-static/
+│   │   │   │       │   ├── results.json
+│   │   │   │       │   └── trace.json.gz
+│   │   │   │       ├── tools/
+│   │   │   │       │   ├── analyze_dynamic.py
+│   │   │   │       │   ├── detour_probe.py
+│   │   │   │       │   ├── fence_flight.py
+│   │   │   │       │   ├── motion_flight.py
+│   │   │   │       │   ├── observe_alignment.py
+│   │   │   │       │   └── summarize_closeout.py
+│   │   │   │       ├── alignment-status.txt
+│   │   │   │       ├── closeout-summary.json
+│   │   │   │       ├── dynamic-analysis.json
+│   │   │   │       ├── dynamic-status.txt
+│   │   │   │       ├── final-mavros-state.txt
+│   │   │   │       ├── final-ros-nodes.txt
+│   │   │   │       ├── motion-status.txt
+│   │   │   │       ├── offline.txt
+│   │   │   │       ├── regression-status.txt
+│   │   │   │       ├── restored-static.json
+│   │   │   │       └── unknown-scope.json
+│   │   │   ├── 2026-11-20/
+│   │   │   │   ├── final-tasks/
+│   │   │   │   │   ├── step1/
+│   │   │   │   │   │   └── acceptance.json
+│   │   │   │   │   ├── step2/
+│   │   │   │   │   │   └── acceptance.json
+│   │   │   │   │   ├── step3/
+│   │   │   │   │   │   └── acceptance.json
+│   │   │   │   │   ├── step4/
+│   │   │   │   │   │   └── acceptance.json
+│   │   │   │   │   ├── step5/
+│   │   │   │   │   │   └── acceptance.json
+│   │   │   │   │   └── local-evidence-coverage.json
+│   │   │   │   └── search-acceptance/
+│   │   │   │       ├── acceptance-summary.json
+│   │   │   │       ├── budget.json
+│   │   │   │       ├── crosscheck.json
+│   │   │   │       ├── demo-followup.json
+│   │   │   │       ├── final-standby.json
+│   │   │   │       ├── frozen-version-v2.json
+│   │   │   │       ├── known-start.json
+│   │   │   │       ├── map-readiness.json
+│   │   │   │       └── offline-v2.txt
+│   │   │   ├── 2026-11-23/
+│   │   │   │   ├── response-format/
+│   │   │   │   │   ├── mock-search/
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── acceptance.json
+│   │   │   │   │   ├── export-manifest.json
+│   │   │   │   │   ├── format-only.patch
+│   │   │   │   │   ├── offline-final.txt
+│   │   │   │   │   ├── red-before-fix.txt
+│   │   │   │   │   ├── response-format.json
+│   │   │   │   │   ├── ros-perception.json
+│   │   │   │   │   ├── scope-verification.json
+│   │   │   │   │   └── source-backup-manifest.json
+│   │   │   │   └── workflow-final/
+│   │   │   │       ├── camera/
+│   │   │   │       │   ├── startup/
+│   │   │   │       │   │   └── validation.json
+│   │   │   │       │   └── history-output-restoration.json
+│   │   │   │       ├── flights/
+│   │   │   │       │   ├── front-a1/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── hold-diagnosis.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── front-a2/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── guard-dynamic/
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── guard-static/
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── guard-unknown/
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── left45-a1/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── left45-a2/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── left90-a1/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── left90-a2/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── right45-a1/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── hold-diagnosis.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── right45-a2/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── hold-diagnosis.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   ├── right90-a1/
+│   │   │   │       │   │   ├── acceptance.json
+│   │   │   │       │   │   ├── physics-contacts.json
+│   │   │   │       │   │   └── results.json
+│   │   │   │       │   └── right90-a2/
+│   │   │   │       │       ├── acceptance.json
+│   │   │   │       │       ├── physics-contacts.json
+│   │   │   │       │       └── results.json
+│   │   │   │       ├── guards/
+│   │   │   │       │   ├── known-start--90.json
+│   │   │   │       │   ├── known-start-0.json
+│   │   │   │       │   ├── known-start-180.json
+│   │   │   │       │   ├── known-start-90.json
+│   │   │   │       │   ├── methods.json
+│   │   │   │       │   ├── offline-final.txt
+│   │   │   │       │   └── readiness-90.json
+│   │   │   │       ├── historical-acceptance/
+│   │   │   │       │   ├── step1.json
+│   │   │   │       │   ├── step2.json
+│   │   │   │       │   ├── step3.json
+│   │   │   │       │   ├── step4.json
+│   │   │   │       │   ├── step5.json
+│   │   │   │       │   ├── step6.json
+│   │   │   │       │   └── step7.json
+│   │   │   │       ├── archive-manifest.json
+│   │   │   │       ├── environment.json
+│   │   │   │       ├── flight-matrix.json
+│   │   │   │       ├── height-hold-right45-a2.csv
+│   │   │   │       ├── plan.json
+│   │   │   │       ├── stable-entry-check.json
+│   │   │   │       ├── status-after-tests.json
+│   │   │   │       ├── status-restored.json
+│   │   │   │       └── workflow-summary.json
+│   │   │   ├── 2026-11-25/
+│   │   │   │   ├── acceptance-procedures/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── archive_batch.py
+│   │   │   │   │   ├── audit_landing_terminals.py
+│   │   │   │   │   ├── build_landing_candidate.sh
+│   │   │   │   │   ├── collect_cloud_receipts.py
+│   │   │   │   │   ├── collect_f04_v04_restore.py
+│   │   │   │   │   ├── f04_long_retry.py
+│   │   │   │   │   ├── f04_matrix.py
+│   │   │   │   │   ├── f04_obstacle_retry.py
+│   │   │   │   │   ├── f04_targeted_checks.py
+│   │   │   │   │   ├── f04_unknown_observer.py
+│   │   │   │   │   ├── observe_landing.py
+│   │   │   │   │   ├── report_landing_trials.py
+│   │   │   │   │   ├── restore_final_standby.sh
+│   │   │   │   │   ├── run_landing_retests.py
+│   │   │   │   │   ├── verify_grounded_shutdown.py
+│   │   │   │   │   ├── verify_planning.py
+│   │   │   │   │   └── verify_u04_final_install.sh
+│   │   │   │   ├── confirmation-followup/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── front-confirm-after.txt
+│   │   │   │   │   ├── front-confirm-before.txt
+│   │   │   │   │   └── recorded-pair-replay.md
+│   │   │   │   ├── depth/
+│   │   │   │   │   ├── after.json
+│   │   │   │   │   └── before.json
+│   │   │   │   ├── ego-a1/
+│   │   │   │   │   ├── native/
+│   │   │   │   │   │   ├── dynamic-obstacle-probe.json
+│   │   │   │   │   │   ├── ego-restarted.log
+│   │   │   │   │   │   ├── ego-stack.log
+│   │   │   │   │   │   ├── master.log
+│   │   │   │   │   │   └── results.json
+│   │   │   │   │   ├── depth-fixed.json
+│   │   │   │   │   └── handover.json
+│   │   │   │   ├── flight-safety/
+│   │   │   │   │   ├── after.txt
+│   │   │   │   │   ├── before.txt
+│   │   │   │   │   ├── flight-safety-attempt01.json
+│   │   │   │   │   ├── flight-safety-attempt02.json
+│   │   │   │   │   ├── flight-safety-before-attempt01.json
+│   │   │   │   │   ├── flight-safety-before-attempt02.json
+│   │   │   │   │   └── worktree-offline.txt
+│   │   │   │   ├── heading-reset/
+│   │   │   │   │   ├── B04-heading-01.json
+│   │   │   │   │   ├── B04-heading-ground.json
+│   │   │   │   │   ├── B04-local-flight.json
+│   │   │   │   │   ├── B04-local-summary.json
+│   │   │   │   │   ├── B04-local-yaw.json
+│   │   │   │   │   ├── candidate-heading-regression.txt
+│   │   │   │   │   ├── control-local-flight.json
+│   │   │   │   │   ├── control-locally-detected.json
+│   │   │   │   │   ├── diagnose_yaw.py
+│   │   │   │   │   ├── install04-source-overlay.json
+│   │   │   │   │   ├── probe_heading_sitl.py
+│   │   │   │   │   ├── v03-findings.md
+│   │   │   │   │   ├── v03-yaw-events.json
+│   │   │   │   │   └── v03-yaw-replay.json
+│   │   │   │   ├── landing-followup/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── T05-1-unknown-audit.json
+│   │   │   │   │   ├── T05-2-straight-audit.json
+│   │   │   │   │   ├── T05-3-static-audit.json
+│   │   │   │   │   ├── T05-4-dynamic-audit.json
+│   │   │   │   │   ├── T05-attempts.jsonl
+│   │   │   │   │   ├── T05-evidence-manifest.json
+│   │   │   │   │   ├── T05-independent.json
+│   │   │   │   │   ├── T05-offline-system.txt
+│   │   │   │   │   ├── T05-offline.txt
+│   │   │   │   │   ├── install-check.json
+│   │   │   │   │   ├── landing-6b58825-before-tests.txt
+│   │   │   │   │   ├── landing-candidate-offline.txt
+│   │   │   │   │   ├── landing-confirmation-replay.md
+│   │   │   │   │   ├── landing-replay-S04-after.json
+│   │   │   │   │   ├── landing-replay-S04-before.json
+│   │   │   │   │   ├── landing-replay-V03-after.json
+│   │   │   │   │   ├── landing-replay-V03-before.json
+│   │   │   │   │   ├── landing-replay-V04-after.json
+│   │   │   │   │   ├── landing-replay-V04-before.json
+│   │   │   │   │   └── landing_raw_compare.py
+│   │   │   │   ├── lifecycle-sim-02-01/
+│   │   │   │   │   └── results.json
+│   │   │   │   ├── lifecycle-sim-02-02/
+│   │   │   │   │   └── results.json
+│   │   │   │   ├── lifecycle-sim-02-03/
+│   │   │   │   │   └── results.json
+│   │   │   │   ├── planning-F04/
+│   │   │   │   │   ├── feedback/
+│   │   │   │   │   │   ├── README.md
+│   │   │   │   │   │   ├── evidence.json
+│   │   │   │   │   │   └── inspect_feedback.py
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── archives.json
+│   │   │   │   │   ├── audit_batch.py
+│   │   │   │   │   ├── audit_landings.py
+│   │   │   │   │   ├── compare_insertion.py
+│   │   │   │   │   ├── fixture-analysis.md
+│   │   │   │   │   ├── initial-23.json
+│   │   │   │   │   ├── insertion-comparison.json
+│   │   │   │   │   ├── landing-confirmation.md
+│   │   │   │   │   ├── landings-27.json
+│   │   │   │   │   ├── offset-geometry.json
+│   │   │   │   │   ├── reconstruct_offset.py
+│   │   │   │   │   ├── s04-targeted-2.json
+│   │   │   │   │   └── supplement-2.json
+│   │   │   │   ├── planning-final/
+│   │   │   │   │   ├── audit/
+│   │   │   │   │   │   ├── reports/
+│   │   │   │   │   │   │   ├── F03-1-blocked.json
+│   │   │   │   │   │   │   ├── F03-1-dynamic.json
+│   │   │   │   │   │   │   ├── F03-1-long.json
+│   │   │   │   │   │   │   ├── F03-1-outside.json
+│   │   │   │   │   │   │   ├── F03-1-static.json
+│   │   │   │   │   │   │   ├── F03-1-straight.json
+│   │   │   │   │   │   │   ├── F03-2-long.json
+│   │   │   │   │   │   │   ├── F03-2-outside.json
+│   │   │   │   │   │   │   ├── F03-2-static.json
+│   │   │   │   │   │   │   ├── F03-2-straight.json
+│   │   │   │   │   │   │   ├── F03-3-long.json
+│   │   │   │   │   │   │   ├── F03-3-outside.json
+│   │   │   │   │   │   │   ├── F03-3-static.json
+│   │   │   │   │   │   │   ├── F03-3-straight.json
+│   │   │   │   │   │   │   ├── F03-4-long.json
+│   │   │   │   │   │   │   ├── F03-4-outside.json
+│   │   │   │   │   │   │   ├── F03-4-static.json
+│   │   │   │   │   │   │   ├── F03-4-straight.json
+│   │   │   │   │   │   │   ├── F03-5-long.json
+│   │   │   │   │   │   │   ├── F03-5-outside.json
+│   │   │   │   │   │   │   ├── F03-5-static.json
+│   │   │   │   │   │   │   └── F03-5-straight.json
+│   │   │   │   │   │   ├── F03-2-blocked.json
+│   │   │   │   │   │   ├── F03-3-static-original-crosscheck.json
+│   │   │   │   │   │   ├── F03-4-long-original-results.json
+│   │   │   │   │   │   ├── F03-4-static-original-crosscheck.json
+│   │   │   │   │   │   ├── F03-4-static-physical-shutdown.json
+│   │   │   │   │   │   ├── F03-6-long.json
+│   │   │   │   │   │   ├── F03-initial-22.json
+│   │   │   │   │   │   ├── crosscheck_planning.py
+│   │   │   │   │   │   ├── verify_grounded_shutdown.py
+│   │   │   │   │   │   └── verify_planning.py
+│   │   │   │   │   ├── delivery-probe/
+│   │   │   │   │   │   ├── F03-2-blocked-baseline.json
+│   │   │   │   │   │   ├── grade_delivery.py
+│   │   │   │   │   │   ├── new-gateway-order.json
+│   │   │   │   │   │   ├── old-gateway-order.json
+│   │   │   │   │   │   ├── planning_probe.py
+│   │   │   │   │   │   ├── retired-stop-disposition.patch
+│   │   │   │   │   │   ├── run_delivery_case.sh
+│   │   │   │   │   │   └── test_gateway_order.py
+│   │   │   │   │   ├── heading-fixture/
+│   │   │   │   │   │   ├── F03-4-long-replay.json
+│   │   │   │   │   │   ├── heading-fixture.patch
+│   │   │   │   │   │   └── replay_heading_failure.py
+│   │   │   │   │   ├── map/
+│   │   │   │   │   │   ├── F03-1-dynamic-active-params.json
+│   │   │   │   │   │   ├── F03-1-unknown.json
+│   │   │   │   │   │   ├── known-start--90.json
+│   │   │   │   │   │   ├── known-start-0.json
+│   │   │   │   │   │   ├── known-start-180.json
+│   │   │   │   │   │   ├── known-start-90.json
+│   │   │   │   │   │   ├── readiness-90.json
+│   │   │   │   │   │   └── unknown-sitl.json
+│   │   │   │   │   ├── scenarios/
+│   │   │   │   │   │   ├── F03-1-blocked-events.json
+│   │   │   │   │   │   ├── F03-1-dynamic-events.json
+│   │   │   │   │   │   └── all-planning-attempts.json
+│   │   │   │   │   ├── supplement/
+│   │   │   │   │   │   ├── F03-1-unknown/
+│   │   │   │   │   │   │   ├── commit.txt
+│   │   │   │   │   │   │   └── results.json
+│   │   │   │   │   │   ├── F03-2-blocked/
+│   │   │   │   │   │   │   ├── commit.txt
+│   │   │   │   │   │   │   ├── native-delivery.json
+│   │   │   │   │   │   │   └── results.json
+│   │   │   │   │   │   └── F03-6-long/
+│   │   │   │   │   │       ├── commit.txt
+│   │   │   │   │   │       ├── fixture-sha256.txt
+│   │   │   │   │   │       ├── independent-planning.json
+│   │   │   │   │   │       └── results.json
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── extract_frozen_evidence.py
+│   │   │   │   ├── post-stop-frame/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── capture_fixture.py
+│   │   │   │   │   ├── incident.json
+│   │   │   │   │   ├── new-offline.log
+│   │   │   │   │   ├── new-ros.json
+│   │   │   │   │   ├── old-offline.log
+│   │   │   │   │   ├── old-ros.json
+│   │   │   │   │   ├── post-stop-frame.patch
+│   │   │   │   │   ├── replay_ros.py
+│   │   │   │   │   └── run_replay.sh
+│   │   │   │   ├── right90-review/
+│   │   │   │   │   ├── color-full-offline.txt
+│   │   │   │   │   ├── color-retry-offline.txt
+│   │   │   │   │   ├── color-ros.json
+│   │   │   │   │   ├── color-ubuntu-offline.txt
+│   │   │   │   │   ├── findings.md
+│   │   │   │   │   ├── red_pole-7c836647-1-20.116.png
+│   │   │   │   │   ├── red_pole-7c836647-2-24.616.png
+│   │   │   │   │   ├── red_pole-7c836647-3-34.320.png
+│   │   │   │   │   ├── red_pole-7c836647-4-40.616.png
+│   │   │   │   │   ├── red_pole-7c836647-5-42.016.png
+│   │   │   │   │   ├── red_pole-a203a48f-1-20.240.png
+│   │   │   │   │   ├── red_pole-a203a48f-2-24.640.png
+│   │   │   │   │   ├── red_pole-a203a48f-3-26.040.png
+│   │   │   │   │   ├── red_pole-a203a48f-4-31.340.png
+│   │   │   │   │   ├── red_pole-a203a48f-5-32.740.png
+│   │   │   │   │   ├── red_pole-a203a48f-6-36.840.png
+│   │   │   │   │   ├── red_pole-a203a48f-7-43.440.png
+│   │   │   │   │   ├── replay-results.json
+│   │   │   │   │   ├── replay.py
+│   │   │   │   │   └── source.json
+│   │   │   │   ├── u03-V04/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── front-confirmation.json
+│   │   │   │   │   ├── front-confirmation.md
+│   │   │   │   │   ├── red_pole-bab9e176-1-21.476.png
+│   │   │   │   │   ├── red_pole-bab9e176-2-22.976.png
+│   │   │   │   │   ├── review_front_confirmation.py
+│   │   │   │   │   ├── review_right90_hold.py
+│   │   │   │   │   ├── review_u03.py
+│   │   │   │   │   ├── right90-hold.json
+│   │   │   │   │   ├── right90-hold.md
+│   │   │   │   │   ├── v03-crosscheck.json
+│   │   │   │   │   └── v04-raw-audit.json
+│   │   │   │   ├── u04-frozen/
+│   │   │   │   │   ├── commit.txt
+│   │   │   │   │   ├── known-start--90.json
+│   │   │   │   │   ├── known-start-0.json
+│   │   │   │   │   ├── known-start-180.json
+│   │   │   │   │   ├── known-start-90.json
+│   │   │   │   │   ├── map_case.sh
+│   │   │   │   │   └── readiness-90.json
+│   │   │   │   ├── u04-install04/
+│   │   │   │   │   ├── commit.txt
+│   │   │   │   │   ├── known-start--90.json
+│   │   │   │   │   ├── known-start-0.json
+│   │   │   │   │   ├── known-start-180.json
+│   │   │   │   │   ├── known-start-90.json
+│   │   │   │   │   └── readiness-90.json
+│   │   │   │   ├── ulog-V04/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── V03-archive-replay.json
+│   │   │   │   │   ├── V04-archive-replay.json
+│   │   │   │   │   ├── archive-index.json
+│   │   │   │   │   ├── coldstart-heading.json
+│   │   │   │   │   ├── collect_heading.py
+│   │   │   │   │   ├── failed-missions.json
+│   │   │   │   │   ├── replay_archive.py
+│   │   │   │   │   └── startup-crosscheck.json
+│   │   │   │   ├── F04-attempts.jsonl
+│   │   │   │   ├── F04-evidence-manifest.json
+│   │   │   │   ├── F04-supplement-attempts.jsonl
+│   │   │   │   ├── F04-supplement-evidence-manifest.json
+│   │   │   │   ├── S04-attempts.jsonl
+│   │   │   │   ├── S04-evidence-manifest.json
+│   │   │   │   ├── V03-attempts.jsonl
+│   │   │   │   ├── V03-cloud-receipts.json
+│   │   │   │   ├── V03-summary.json
+│   │   │   │   ├── V04-attempts.jsonl
+│   │   │   │   ├── V04-cloud-receipts.json
+│   │   │   │   ├── V04-evidence-manifest.json
+│   │   │   │   ├── V04-summary.json
+│   │   │   │   ├── archive-locations.md
+│   │   │   │   ├── candidate03-offline.log
+│   │   │   │   ├── candidate04-offline.log
+│   │   │   │   ├── evidence-grader-offline.txt
+│   │   │   │   ├── final-standby-owners.json
+│   │   │   │   ├── final-standby-session.json
+│   │   │   │   ├── final-standby-status.json
+│   │   │   │   ├── final-standby-vnc.json
+│   │   │   │   ├── hold-clock-before.json
+│   │   │   │   ├── p01-planning-smoke.json
+│   │   │   │   ├── run-u03-isolated.bash
+│   │   │   │   ├── u03-analysis-full-offline.txt
+│   │   │   │   ├── u03-height-analysis.md
+│   │   │   │   ├── u03-height-complete.json
+│   │   │   │   ├── u03-height-decomposition-tests.txt
+│   │   │   │   ├── u03-height-matrix.json
+│   │   │   │   ├── u03-height-v03.json
+│   │   │   │   ├── u03-offline-py38.txt
+│   │   │   │   ├── u03-replay-attempt1.json
+│   │   │   │   ├── u03-replay-attempt2.json
+│   │   │   │   ├── u03-replay-final.json
+│   │   │   │   ├── u03-review.md
+│   │   │   │   ├── u11-f04-v04-startup.json
+│   │   │   │   ├── u11-flights-V04.md
+│   │   │   │   ├── u11-flights.md
+│   │   │   │   ├── u11-original-checklist.md
+│   │   │   │   ├── u11-restore-snapshot.json
+│   │   │   │   ├── u11-version-manifest.json
+│   │   │   │   ├── uav-verified-v04.sh
+│   │   │   │   ├── uav-verified.sh
+│   │   │   │   ├── visual-arrival-depth-after.txt
+│   │   │   │   ├── visual-arrival-depth-before.txt
+│   │   │   │   ├── visual-depth-recorded-rgbd.json
+│   │   │   │   ├── visual-landing-terminals.json
+│   │   │   │   ├── visual-offline.txt
+│   │   │   │   ├── visual-summary-historical.json
+│   │   │   │   └── visual-summary-tests.txt
+│   │   │   ├── phase2-object-search/
+│   │   │   │   ├── evidence/
+│   │   │   │   │   ├── flight-01/
+│   │   │   │   │   │   ├── run/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── flight.json
+│   │   │   │   │   │   │   ├── live-rank.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   └── ground.txt
+│   │   │   │   │   ├── flight-02/
+│   │   │   │   │   │   ├── run/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── flight.json
+│   │   │   │   │   │   │   ├── live-rank.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   └── ground.txt
+│   │   │   │   │   ├── flight-03/
+│   │   │   │   │   │   ├── run/
+│   │   │   │   │   │   │   └── flight.json
+│   │   │   │   │   │   └── ground.txt
+│   │   │   │   │   ├── flight-04/
+│   │   │   │   │   │   ├── run/
+│   │   │   │   │   │   │   └── flight.json
+│   │   │   │   │   │   └── ground.txt
+│   │   │   │   │   ├── flight-05/
+│   │   │   │   │   │   ├── detections/
+│   │   │   │   │   │   │   ├── observations.json
+│   │   │   │   │   │   │   ├── phase2-find-bd6a94f5-1-79.668.png
+│   │   │   │   │   │   │   └── phase2-reobserve-94771b9b-5-100.372.png
+│   │   │   │   │   │   ├── run/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── flight.json
+│   │   │   │   │   │   │   ├── live-rank.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   ├── ground.txt
+│   │   │   │   │   │   ├── independent-grade.json
+│   │   │   │   │   │   └── physics-contacts.json
+│   │   │   │   │   ├── flight-06/
+│   │   │   │   │   │   ├── detections/
+│   │   │   │   │   │   │   ├── observations.json
+│   │   │   │   │   │   │   ├── phase2-find-156dc8fd-1-82.652.png
+│   │   │   │   │   │   │   └── phase2-find-156dc8fd-3-88.752.png
+│   │   │   │   │   │   ├── run/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── flight.json
+│   │   │   │   │   │   │   ├── live-rank.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   ├── ground.txt
+│   │   │   │   │   │   ├── independent-grade.json
+│   │   │   │   │   │   ├── layout.txt
+│   │   │   │   │   │   └── physics-contacts.json
+│   │   │   │   │   ├── set-a/
+│   │   │   │   │   │   ├── start/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── contrast-table-map.json
+│   │   │   │   │   │   │   ├── landmarks.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   ├── observations.json
+│   │   │   │   │   │   │   ├── rank-eight-19.json
+│   │   │   │   │   │   │   ├── rank-front-19.json
+│   │   │   │   │   │   │   ├── rank-map-19.json
+│   │   │   │   │   │   │   ├── rank-memory-19.json
+│   │   │   │   │   │   │   ├── rank-memory-map-19.json
+│   │   │   │   │   │   │   ├── rank-mosaic-19.json
+│   │   │   │   │   │   │   ├── rank-overlay-19.json
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   └── visibility-audit.json
+│   │   │   │   │   ├── set-absent/
+│   │   │   │   │   │   ├── start/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── landmarks.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   ├── observations.json
+│   │   │   │   │   │   │   ├── rank-eight-19.json
+│   │   │   │   │   │   │   ├── rank-front-19.json
+│   │   │   │   │   │   │   ├── rank-map-19.json
+│   │   │   │   │   │   │   ├── rank-memory-19.json
+│   │   │   │   │   │   │   ├── rank-memory-map-19.json
+│   │   │   │   │   │   │   ├── rank-mosaic-19.json
+│   │   │   │   │   │   │   ├── rank-overlay-19.json
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   └── visibility-audit.json
+│   │   │   │   │   ├── set-b/
+│   │   │   │   │   │   ├── start/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── contrast-table-map.json
+│   │   │   │   │   │   │   ├── landmarks.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   ├── observations.json
+│   │   │   │   │   │   │   ├── rank-eight-19.json
+│   │   │   │   │   │   │   ├── rank-front-19.json
+│   │   │   │   │   │   │   ├── rank-map-19.json
+│   │   │   │   │   │   │   ├── rank-memory-19.json
+│   │   │   │   │   │   │   ├── rank-memory-map-19.json
+│   │   │   │   │   │   │   ├── rank-mosaic-19.json
+│   │   │   │   │   │   │   ├── rank-overlay-19.json
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   └── visibility-audit.json
+│   │   │   │   │   ├── set-holdout/
+│   │   │   │   │   │   ├── start/
+│   │   │   │   │   │   │   ├── choices.json
+│   │   │   │   │   │   │   ├── contrast-table-map.json
+│   │   │   │   │   │   │   ├── landmarks.json
+│   │   │   │   │   │   │   ├── map.png
+│   │   │   │   │   │   │   ├── observations.json
+│   │   │   │   │   │   │   ├── rank-eight-19.json
+│   │   │   │   │   │   │   ├── rank-front-19.json
+│   │   │   │   │   │   │   ├── rank-map-19.json
+│   │   │   │   │   │   │   ├── rank-memory-19.json
+│   │   │   │   │   │   │   ├── rank-memory-map-19.json
+│   │   │   │   │   │   │   ├── rank-mosaic-19.json
+│   │   │   │   │   │   │   ├── rank-overlay-19.json
+│   │   │   │   │   │   │   └── views.json
+│   │   │   │   │   │   └── visibility-audit.json
+│   │   │   │   │   ├── attempts.json
+│   │   │   │   │   ├── comparison.csv
+│   │   │   │   │   ├── contrast.json
+│   │   │   │   │   ├── experiment-source-sha256.json
+│   │   │   │   │   ├── phase1-offline-regression.txt
+│   │   │   │   │   └── phase1-system-regression.txt
+│   │   │   │   ├── README.md
+│   │   │   │   ├── comparison.csv
+│   │   │   │   └── contrast.json
+│   │   │   ├── phase2-repairs-20261203/
+│   │   │   │   ├── README.md
+│   │   │   │   └── checks.json
+│   │   │   └── phase2-room-search/
+│   │   │       ├── README.md
+│   │   │       ├── archive-replay-4c1ad70.json
+│   │   │       ├── baseline-warm-arming.json
+│   │   │       ├── comparison.md
+│   │   │       ├── evidence-sha256.json
+│   │   │       ├── flight-history-use.json
+│   │   │       ├── flight-language-switch.json
+│   │   │       ├── junction-candidates.png
+│   │   │       ├── junction-occluded.jpg
+│   │   │       ├── landmark-audit-4c1ad70.json
+│   │   │       ├── map-observation-example.json
+│   │   │       ├── matrix-4c1ad70.csv
+│   │   │       ├── matrix-9f57cbb.csv
+│   │   │       ├── near-goal-planning.json
+│   │   │       ├── offline-2765c5c.txt
+│   │   │       ├── offline-4c1ad70.txt
+│   │   │       ├── paired-audit-4c1ad70.json
+│   │   │       ├── portable-evidence-4c1ad70.json
+│   │   │       ├── protocol.md
+│   │   │       ├── regression-final-4c1ad70.json
+│   │   │       ├── results.json
+│   │   │       ├── review.json
+│   │   │       ├── revised-offline-map.json
+│   │   │       ├── runtime-manifest.json
+│   │   │       ├── semantic-fork.json
+│   │   │       ├── single-1-A-grid.txt
+│   │   │       ├── single-1-A-standoff.jsonl
+│   │   │       ├── single-2-branch-window.json
+│   │   │       ├── start-landmarks.jpg
+│   │   │       ├── warehouse-choice-diagnosis.json
+│   │   │       ├── warehouse-left-4c1ad70.json
+│   │   │       ├── warehouse-memory-flights.json
+│   │   │       ├── warehouse-memory-replay.json
+│   │   │       ├── warehouse-replay-4c1ad70.json
+│   │   │       ├── warehouse-right-4c1ad70.json
+│   │   │       └── wrong-room-grade.json
+│   │   ├── audit_followup_2026-11-09.md
+│   │   ├── environment_2026-11-02.md
+│   │   ├── final_regression_2026-11-09.md
+│   │   ├── final_tasks_2026-11-20.md
+│   │   ├── flight_execution_validation_2026-11-09.md
+│   │   ├── heading_validation_2026-11-09.md
+│   │   ├── perception_validation_2026-11-09.md
+│   │   ├── response_format_fix_2026-11-23.md
+│   │   ├── rgbd_validation_2026-11-02.md
+│   │   ├── ros_planning_validation_2026-11-02.md
+│   │   ├── search_acceptance_2026-11-20.md
+│   │   ├── segment_validation_2026-11-09.md
+│   │   ├── sitl_closeout_2026-11-10.md
+│   │   └── workflow_closeout_2026-11-23.md
+│   ├── features/
+│   │   ├── F2_grounding/
+│   │   │   ├── implementation.md
+│   │   │   ├── plan.md
+│   │   │   ├── spec.md
+│   │   │   └── task.md
+│   │   ├── F3_TF_frames/
+│   │   │   ├── plan.md
+│   │   │   ├── spec.md
+│   │   │   └── task.md
+│   │   └── F4_planner/
+│   │       ├── plan.md
+│   │       ├── spec.md
+│   │       └── task.md
+│   ├── refactor/
+│   │   ├── architecture.md
+│   │   ├── replay-baseline.json
+│   │   ├── scene-hashes.json
+│   │   ├── tree.txt
+│   │   ├── usage.md
+│   │   └── validation.md
+│   ├── reviews/
+│   │   ├── acceptance_2026-11-25.md
+│   │   ├── architecture_audit_2026-10-27.txt
+│   │   ├── ubuntu_tasks_2026-10-29.txt
+│   │   ├── windows_batch1_tests.txt
+│   │   ├── windows_batch2_tests.txt
+│   │   ├── windows_implementation_notes_2026-10-29.txt
+│   │   ├── windows_replay_traces_2026-10-29.json
+│   │   ├── windows_tasks_2026-10-29.txt
+│   │   └── windows_upload_verification_2026-10-30.txt
+│   ├── uav-on/
+│   │   ├── cabinlake/
+│   │   │   ├── A-official4.json
+│   │   │   ├── A-rot8.json
+│   │   │   ├── A4-official.txt
+│   │   │   ├── A8-official.txt
+│   │   │   ├── D-official4.json
+│   │   │   ├── D-rot8.json
+│   │   │   ├── D4-official.txt
+│   │   │   ├── D8-official.txt
+│   │   │   ├── README.md
+│   │   │   ├── diagnostics.csv
+│   │   │   ├── episodes.csv
+│   │   │   ├── overview.png
+│   │   │   ├── selection.txt
+│   │   │   ├── summary.csv
+│   │   │   └── versions.txt
+│   │   ├── README.md
+│   │   ├── trainset.json
+│   │   └── valset.json
+│   ├── 阶段性总结/
+│   │   └── 阶段总结.docx
+│   ├── .env.example
+│   ├── ARCHITECTURE.md
+│   └── 可行性分析.md
+├── external/
+│   └── ego-planner/
+│       ├── README.md
+│       ├── dependency-manifest.patch
+│       ├── depth-pixel.patch
+│       ├── known-space-guard.patch
+│       └── managed-integration.patch
+├── navigation_core/
+│   ├── exploration/
+│   │   ├── __init__.py
+│   │   ├── approach.py
+│   │   ├── branches.py
+│   │   ├── frontiers.py
+│   │   ├── grid.py
+│   │   ├── routes.py
+│   │   └── search.py
+│   ├── geometry/
+│   │   ├── __init__.py
+│   │   └── projection.py
+│   ├── memory/
+│   │   ├── __init__.py
+│   │   └── semantic.py
+│   ├── perception/
+│   │   ├── __init__.py
+│   │   ├── instruction.py
+│   │   ├── landmarks.py
+│   │   ├── proposal.py
+│   │   ├── ranking.py
+│   │   ├── verifier.py
+│   │   └── vlm.py
+│   ├── policies/
+│   │   ├── __init__.py
+│   │   ├── context.py
+│   │   └── verification.py
+│   ├── receiver/
+│   │   └── __init__.py
+│   ├── __init__.py
+│   ├── interfaces.py
+│   ├── public.py
+│   ├── settings.py
+│   └── storage.py
+├── simulation/
+│   └── px4_gazebo_classic/
+│       ├── models/
+│       │   └── depth_camera/
+│       │       ├── depth_camera.sdf
+│       │       └── model.config
+│       └── worlds/
+│           ├── baylands.world
+│           ├── boat.world
+│           ├── empty.world
+│           ├── hippocampus.world
+│           ├── hitl_iris.world
+│           ├── hitl_standard_vtol.world
+│           ├── iris_irlock.world
+│           ├── ksql_airport.world
+│           ├── mcmillan_airfield.world
+│           ├── ocean.world
+│           ├── ramped_up_wind.world
+│           ├── safe_landing.world
+│           ├── search_rescue.world
+│           ├── sonoma_raceway.world
+│           ├── typhoon_h480.world
+│           ├── uuv_bluerov2_heavy.world
+│           ├── uuv_hippocampus.world
+│           ├── warehouse.world
+│           ├── windy.world
+│           └── yosemite.world
+├── tests/
+│   ├── offline/
+│   │   ├── _support.py
+│   │   ├── fixtures_verifier_failures.json
+│   │   ├── test_bridge_decisions.py
+│   │   ├── test_bspline_math.py
+│   │   ├── test_camera_height_audit.py
+│   │   ├── test_contracts.py
+│   │   ├── test_control_ownership.py
+│   │   ├── test_detection_lifecycle.py
+│   │   ├── test_detector_node.py
+│   │   ├── test_landing_acceptance.py
+│   │   ├── test_local_detour.py
+│   │   ├── test_mission_node.py
+│   │   ├── test_offline_pipeline.py
+│   │   ├── test_perception_contracts.py
+│   │   ├── test_planner_node.py
+│   │   ├── test_post_stop_frame.py
+│   │   ├── test_ros_trajectory_wrappers.py
+│   │   ├── test_segment_flight_safety.py
+│   │   ├── test_sitl_heading_readiness.py
+│   │   ├── test_smoke.py
+│   │   ├── test_target_and_goal.py
+│   │   ├── test_trajectory_execution.py
+│   │   ├── test_verifier_receiver.py
+│   │   ├── test_visual_arrival_depth.py
+│   │   ├── test_visual_attempt_report.py
+│   │   ├── test_vlm_protocol.py
+│   │   ├── test_wait_and_retry.py
+│   │   └── test_yaw_policy.py
+│   ├── refactor/
+│   │   └── test_contracts.py
+│   └── uavon/
+│       ├── test_adapter.py
+│       └── test_upstream.py
+├── tools/
+│   ├── deployment/
+│   │   ├── build_runtime.sh
+│   │   ├── capture_perception_fixtures.py
+│   │   ├── crosscheck_dynamic.py
+│   │   ├── crosscheck_planning.py
+│   │   ├── crosscheck_trajectory_delivery.py
+│   │   ├── crosscheck_visual_flight.py
+│   │   ├── diagnose_yaw.py
+│   │   ├── inspect_camera_height.py
+│   │   ├── launch_project_rgbd.sh
+│   │   ├── observe_physics_contacts.py
+│   │   ├── observe_target_clearance.py
+│   │   ├── record_detection_frames.py
+│   │   ├── record_physics_contacts.py
+│   │   ├── replay_hold_timing.py
+│   │   ├── run_acceptance_case.sh
+│   │   ├── run_visual_matrix.py
+│   │   ├── summarize_visual_attempts.py
+│   │   ├── uav.sh
+│   │   ├── uav_runtime.py
+│   │   ├── uav_runtime.sh
+│   │   ├── validate_continuous_sitl.py
+│   │   ├── validate_depth_edges.py
+│   │   ├── validate_flight_execution.py
+│   │   ├── validate_format_feedback.py
+│   │   ├── validate_handover.py
+│   │   ├── validate_heading_transition.py
+│   │   ├── validate_known_start.py
+│   │   ├── validate_map_readiness.py
+│   │   ├── validate_mission_budget.py
+│   │   ├── validate_moving_rgbd.py
+│   │   ├── validate_native_protocol.py
+│   │   ├── validate_perception.py
+│   │   ├── validate_perception_samples.py
+│   │   ├── validate_planning_sitl.py
+│   │   ├── validate_project_rgbd.py
+│   │   ├── validate_response_format.py
+│   │   ├── validate_scan_stop.py
+│   │   ├── validate_search_sitl.py
+│   │   ├── validate_segment_flight_safety.py
+│   │   ├── validate_segments.py
+│   │   └── validate_unknown_sitl.py
+│   ├── experiments/
+│   │   └── cabinlake/
+│   │       ├── audit20.py
+│   │       ├── charts20.py
+│   │       ├── diagnose.py
+│   │       ├── interpretation20.html
+│   │       ├── overview.py
+│   │       ├── pilot.py
+│   │       ├── publish20.py
+│   │       ├── subset.py
+│   │       └── twenty.py
+│   ├── phase2/
+│   │   ├── analysis/
+│   │   │   ├── audit_landmarks.py
+│   │   │   ├── audit_pairs.py
+│   │   │   ├── hidden_junction.py
+│   │   │   ├── inspect_backoff.py
+│   │   │   ├── pack_evidence.py
+│   │   │   ├── regression.py
+│   │   │   ├── replay_failure.py
+│   │   │   ├── report_pairs.py
+│   │   │   └── review_evidence.py
+│   │   ├── trial_meter/
+│   │   │   └── sitecustomize.py
+│   │   ├── uavon/
+│   │   │   ├── __init__.py
+│   │   │   ├── compare.py
+│   │   │   ├── data.py
+│   │   │   ├── metrics.py
+│   │   │   ├── replay.py
+│   │   │   ├── runner.py
+│   │   │   └── sim.py
+│   │   ├── analyze_matrix.py
+│   │   ├── archive.py
+│   │   ├── audit_fixture.py
+│   │   ├── backpack-unit.dae
+│   │   ├── backpack_fixture.py
+│   │   ├── backpack_grade.py
+│   │   ├── backpack_matrix.py
+│   │   ├── backpack_visibility.py
+│   │   ├── blind_corner_world.py
+│   │   ├── capture_views.py
+│   │   ├── contrast_instruction.py
+│   │   ├── experiment.py
+│   │   ├── flight_trial.py
+│   │   ├── frontiers.py
+│   │   ├── install_scene.py
+│   │   ├── landmarks.py
+│   │   ├── launch_matrix.sh
+│   │   ├── make_matrix_plan.py
+│   │   ├── make_world.py
+│   │   ├── matrix112-plan.json
+│   │   ├── navigation_core.py
+│   │   ├── observation_event.py
+│   │   ├── qualification_report.py
+│   │   ├── qualify_backpacks.py
+│   │   ├── rank_views.py
+│   │   ├── receiver.py
+│   │   ├── render_fixture.sh
+│   │   ├── report.py
+│   │   ├── report_matrix112.py
+│   │   ├── requirements-uavon.txt
+│   │   ├── resume_all.sh
+│   │   ├── room_export.py
+│   │   ├── room_grade.py
+│   │   ├── room_matrix.py
+│   │   ├── room_observer.py
+│   │   ├── room_policy.py
+│   │   ├── room_reference.py
+│   │   ├── room_replay.py
+│   │   ├── room_routes.py
+│   │   ├── room_task.py
+│   │   ├── room_trial.py
+│   │   ├── room_world.py
+│   │   ├── run_flight.sh
+│   │   ├── run_matrix112.sh
+│   │   ├── same_room_world.py
+│   │   ├── scene_event_monitor.py
+│   │   ├── scene_specs.py
+│   │   ├── smoke_topology3.sh
+│   │   ├── smoke_topology4.sh
+│   │   ├── smoke_topology5.sh
+│   │   ├── three_room_world.py
+│   │   ├── two_room_world.py
+│   │   ├── uav_on.py
+│   │   ├── verify_flight.py
+│   │   └── visual_policy.py
+│   ├── regression/
+│   │   ├── __init__.py
+│   │   ├── cabinlake.py
+│   │   ├── flights.py
+│   │   ├── gazebo.py
+│   │   └── worlds.py
+│   ├── run_offline_replay.py
+│   └── run_offline_tests.py
+├── ws/
+│   ├── src/
+│   │   ├── uav_vln_bringup/
+│   │   │   ├── config/
+│   │   │   │   ├── ego_planner_params.yaml
+│   │   │   │   ├── mission_params.yaml
+│   │   │   │   └── segment_mission.yaml
+│   │   │   ├── launch/
+│   │   │   │   ├── README.md
+│   │   │   │   ├── ego_planner.launch
+│   │   │   │   ├── flight_verified.launch
+│   │   │   │   ├── mavros_mocap.launch
+│   │   │   │   ├── mavros_px4_sitl.launch
+│   │   │   │   ├── perception_verified.launch
+│   │   │   │   ├── planner_verified.launch
+│   │   │   │   ├── segment_verified.launch
+│   │   │   │   ├── takeoff_land_demo.launch
+│   │   │   │   ├── test_planner_dummy.launch
+│   │   │   │   ├── test_planner_ego.launch
+│   │   │   │   ├── vlm_navigation.launch
+│   │   │   │   └── vlm_navigation_full.launch
+│   │   │   ├── scripts/
+│   │   │   │   ├── navigation_core/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── bridge.py
+│   │   │   │   │   ├── bspline.py
+│   │   │   │   │   ├── contracts.py
+│   │   │   │   │   ├── control.py
+│   │   │   │   │   ├── grounding.py
+│   │   │   │   │   ├── lifecycle.py
+│   │   │   │   │   ├── perception.py
+│   │   │   │   │   ├── targets.py
+│   │   │   │   │   ├── trajectory.py
+│   │   │   │   │   └── yaw.py
+│   │   │   │   ├── planning/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── base.py
+│   │   │   │   │   ├── dummy_planner.py
+│   │   │   │   │   └── ego_adapter.py
+│   │   │   │   ├── base_detector.py
+│   │   │   │   ├── camera_pose_bridge.py
+│   │   │   │   ├── detector_node.py
+│   │   │   │   ├── flight_executor.py
+│   │   │   │   ├── managed_planner_node.py
+│   │   │   │   ├── mission_manager.py
+│   │   │   │   ├── planner_node.py
+│   │   │   │   ├── qwen_vl_grounding.py
+│   │   │   │   ├── segment_mission.py
+│   │   │   │   ├── setpoint_bridge.py
+│   │   │   │   ├── sitl_heading_readiness.py
+│   │   │   │   ├── takeoff_land.py
+│   │   │   │   ├── test_backend.py
+│   │   │   │   ├── tf_healthcheck.py
+│   │   │   │   └── trajectory_follower.py
+│   │   │   ├── test/
+│   │   │   │   ├── bspline_oracle.cpp
+│   │   │   │   ├── lifecycle_integration.test
+│   │   │   │   ├── lifecycle_integration_ros_test.py
+│   │   │   │   ├── probe_camera_install.py
+│   │   │   │   ├── run_stage78.py
+│   │   │   │   └── stage78_backend.py
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── package.xml
+│   │   │   └── setup.py
+│   │   └── CMakeLists.txt
+│   └── .catkin_workspace
+├── .gitattributes
+├── .gitignore
+├── CLAUDE.md
+├── README.md
+├── analysis.md
+├── plan.md
+├── requirements-offline.txt
+├── requirements-refactor.txt
+├── run.py
+├── scripts_demo_all.sh
+├── scripts_demo_full.sh
+├── scripts_start_px4_sitl_gazebo.sh
+├── task623.md
+├── task_63.md
+├── test_mission_manager.py
+└── 阶段计划

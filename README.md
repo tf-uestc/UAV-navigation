@@ -1,4 +1,35 @@
-# UAV-VLN-Navigation
+# UAV-navigation · 跨平台实验
+
+这个分支从 `feat/uav-on` 的 [d57412f](https://github.com/tf-uestc/UAV-navigation/commit/d57412fd98a5d309d452419e02479f9e1bf1106e) 建立。通过 `run.py` 选择 Gazebo 或 AirSim、场景和 A 至 G 策略。核心算法、平台执行和评测分别维护。旧启动方式保留。
+
+[安装和完整教程](docs/refactor/usage.md) · [架构图、迁移表与 A 至 G](docs/refactor/architecture.md) · [验证记录](docs/refactor/validation.md) · [完整文件树](docs/refactor/tree.txt) · [阶段总结](docs/阶段性总结/阶段总结.docx)
+
+## 从预览开始
+
+在仓库根目录执行。以下命令只输出计划，Windows 可用，无需启动仿真或配置密钥。
+
+```bash
+python run.py --help
+python run.py --platform gazebo --policy A --scene warehouse --dry-run
+python run.py --platform airsim --benchmark uav_on --policy A --scene CabinLake --mode official4 --dry-run
+python run.py --platform airsim --benchmark uav_on --policy D --scene CabinLake --mode rot8 --cohort cabinlake20 --dry-run
+```
+
+在已配置的 Linux 仿真环境中，按教程准备场景、凭据与独立输出目录后再去掉 `--dry-run`。默认仅一轮，`--cohort cabinlake20` 使用历史固定 20 条任务。实际运行会调用模型。`adapters/real` 仅定义接口。
+
+## 本次交付
+
+| 目录 | 用途 |
+|---|---|
+| `navigation_core/` | 感知、几何、记忆、探索、接收和策略 |
+| `adapters/` | Gazebo 传感器及飞控、AirSim RPC 和实机抽象 |
+| `benchmarks/` | UAV-ON 数据、评分、批处理、可视化与 Gazebo 独立评分 |
+| `configs/` | 场景、默认预算、相机模式、策略与固定任务清单 |
+| `tests/`、`tools/regression/` | 离线测试与历史回放 |
+
+Windows 上共 219 项测试通过。CabinLake 80 轮和两房间背包 42 轮均已离线复核。历史记录说明旧版本的实验表现，重构后尚待 Linux 实际仿真。以下为历次开发记录，当前操作请优先使用上面的教程。
+
+---
 
 ## UAV-ON 1.0 迁移实验
 
@@ -10,7 +41,7 @@
 
 ## Windows 离线修复分支状态
 
-本分支正在按 docs/reviews/windows_tasks_2026-10-29.txt 实施。
+早期 Windows 修复计划见 docs/reviews/windows_tasks_2026-10-29.txt。
 离线通过不等于 ROS、Gazebo、PX4 飞行验证通过；Ubuntu 清单仍需执行。
 不要将旧 README 中的历史运行进度当作本修复分支的仿真验收结果。
 
