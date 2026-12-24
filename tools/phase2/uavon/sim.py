@@ -3,6 +3,7 @@ import ast
 from dataclasses import dataclass
 import json
 import math
+import time
 from pathlib import Path
 
 import cv2
@@ -159,9 +160,20 @@ class SimClient:
         api, rpc = self.api, self.rpc
         rpc.simPause(False)
         rpc.reset()
+        # SimpleFlight needs to settle at the simulator origin before arming.
+        # Clear only the reset landing contact, before setting the task pose.
+        time.sleep(1.2)
+        rpc.simGetCollisionInfo()
         rpc.enableApiControl(True)
-        rpc.armDisarm(True)
-        rpc.takeoffAsync()
+        if not rpc.armDisarm(True):
+            raise RuntimeError('arm failed')
+        rpc.takeoffAsync().join()
+        time.sleep(.3)
+        if rpc.getMultirotorState().landed_state != api.LandedState.Flying:
+            raise RuntimeError('takeoff failed before episode')
+        # Release the origin position hold before placing the drone at the official start.
+        rpc.moveByVelocityAsync(0,0,0,30)
+        time.sleep(.25)
         q = api.to_quaternion(pose.pitch,pose.roll,pose.yaw)
         rpc.simSetVehiclePose(api.Pose(api.Vector3r(*pose.ned),q),True)
         rpc.simSetObjectScale('Drone_1',api.Vector3r(.5,.5,.5))
@@ -169,6 +181,12 @@ class SimClient:
         rpc.simPause(True)
         if rpc.simGetCollisionInfo().has_collided:
             raise RuntimeError('spawn collision: inspect initial position, no score')
+
+        actual = rpc.simGetVehiclePose()
+        err = math.dist(actual.position.to_numpy_array(), pose.ned)
+        dyaw = (math.degrees(api.to_eularian_angles(actual.orientation)[2]-pose.yaw)+180)%360-180
+        if not (err <= .5 and abs(dyaw) <= 3):
+            raise RuntimeError('start mismatch: %.3f m, %.2f deg' % (err,dyaw))
 
     def images(self, cameras):
         api = self.api

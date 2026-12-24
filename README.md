@@ -6,6 +6,8 @@
 
 本分支从 SITL `7ce040e` 迁移 A～G 的目标搜索与核验逻辑，提供四相机和主动旋转八视角两种观测方式。离线回放与合成测试单独记录，真实场景成绩由 AirSim 运行生成。
 
+[CabinLake 实测与复现说明](docs/uav-on/cabinlake/README.md) · 20 个任务，A4、A8、D4、D8 共 80 轮。
+
 ## Windows 离线修复分支状态
 
 本分支正在按 docs/reviews/windows_tasks_2026-10-29.txt 实施。

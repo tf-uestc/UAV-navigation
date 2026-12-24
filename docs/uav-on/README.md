@@ -1,6 +1,6 @@
 # UAV-ON 1.0 迁移与复现
 
-本轮先冻结 A 的决策，再对同一组任务分别运行官方四相机和主动旋转八视角。起点是 SITL [7ce040e](https://github.com/tf-uestc/UAV-navigation/commit/7ce040e54a6027ed642842854ad182ed00963654)。Windows 完成离线开发，真实 AirSim 场景和在线 VLM 尚未运行。当前 **A 的 SR、OSR、DTS、SPL 均待测**。请勿把测试通过数、旧 Gazebo 成绩或起点在阈值内的比例当作导航成功率。
+本轮先冻结 A 的决策，再对同一组任务分别运行官方四相机和主动旋转八视角。起点是 SITL [7ce040e](https://github.com/tf-uestc/UAV-navigation/commit/7ce040e54a6027ed642842854ad182ed00963654)。已完成 [CabinLake 20 个任务的 80 轮在线评测](cabinlake/README.md)。完整验证集仍待测。请勿把测试通过数、旧 Gazebo 成绩或起点在阈值内的比例当作导航成功率。
 
 ## 实验合同
 
@@ -60,7 +60,7 @@ git -C outside/UAV_ON checkout --detach 91068321ddb10fdab1db977777fa3d787466b0d1
 
 ## Linux 单场景联调
 
-使用支持图形渲染的 x86-64 Linux，只取 [CabinLake 测试包](https://huggingface.co/datasets/Kyaren/UAV-ON-envs-test/tree/main)，压缩后约 2.12 GB。将其解压到独立目录，确认其中有 CabinLake.sh。无需下载训练场景或完整地图包。先检查磁盘余量和 GPU。使用独立 Python 3.8 环境，安装 AirSim 前先装好其导入时所需的包。以下部署命令尚待在 Linux 验证。
+使用支持图形渲染的 x86-64 Linux，只取 [CabinLake 测试包](https://huggingface.co/datasets/Kyaren/UAV-ON-envs-test/tree/main)，压缩后约 2.12 GB。将其解压到独立目录，确认其中有 CabinLake.sh。无需下载训练场景或完整地图包。先检查磁盘余量和 GPU。使用独立 Python 3.8 环境，安装 AirSim 前先装好其导入时所需的包。已在 Ubuntu 20.04 和 RTX 3080 Ti 上运行，UE4 需要非 root 用户。
 
 ```bash
 python3.8 -m venv .venv

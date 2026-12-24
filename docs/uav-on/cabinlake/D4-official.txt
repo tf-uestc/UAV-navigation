@@ -1,0 +1,47 @@
+===== Evaluation Results =====
+Total Tasks      : 20
+Success Rate (SR): 20.00% (4)
+Oracle  Rate (OSR): 30.00% (2)
+
+Distance to Success (DTS):
+- All     : 88.557
+Success-weighted Path Length (SPL):
+- SPL (Success + Failure): 20.000%
+
+===== Termination Type Statistics =====
+collision   : 0
+step_limit  : 9
+stop        : 11
+error       : 0
+missing     : 0
+unknown     : 0
+
+===== Termination Type Ratios =====
+collision   : 0.00% (0)
+step_limit  : 45.00% (9)
+stop        : 55.00% (11)
+
+===== Additional Statistics =====
+Average Final Frame Number     : 90.45
+Average Final Move Distance    : 163.35
+
+===== Size Category: SMALL =====
+Total Tasks      : 8
+Success Rate (SR): 12.50% (1)
+Oracle  Rate (OSR): 12.50% (0)
+Distance to Success (DTS): 101.620
+SPL: 12.500%
+
+===== Size Category: MID =====
+Total Tasks      : 7
+Success Rate (SR): 14.29% (1)
+Oracle  Rate (OSR): 42.86% (2)
+Distance to Success (DTS): 106.740
+SPL: 14.286%
+
+===== Size Category: BIG =====
+Total Tasks      : 5
+Success Rate (SR): 40.00% (2)
+Oracle  Rate (OSR): 40.00% (0)
+Distance to Success (DTS): 42.200
+SPL: 40.000%
