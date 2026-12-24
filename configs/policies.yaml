@@ -1,0 +1,43 @@
+{
+  "policies": {
+    "A": {
+      "review": false,
+      "prior": false,
+      "feedback": "single"
+    },
+    "B": {
+      "review": true,
+      "prior": false,
+      "feedback": "recheck"
+    },
+    "C": {
+      "review": true,
+      "prior": true,
+      "feedback": "history"
+    },
+    "D": {
+      "review": true,
+      "prior": true,
+      "feedback": "next_prompt"
+    },
+    "E": {
+      "review": true,
+      "prior": true,
+      "feedback": "predicted_landmark"
+    },
+    "F": {
+      "review": true,
+      "prior": false,
+      "feedback": "crop"
+    },
+    "G": {
+      "review": true,
+      "prior": false,
+      "feedback": "bearings"
+    }
+  },
+  "model": "qwen3.8-omni-flash",
+  "verify_tokens": 450,
+  "proposal_tokens": 650,
+  "attempts": 2
+}
