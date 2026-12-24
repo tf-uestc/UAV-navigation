@@ -1,0 +1,103 @@
+{
+  "A/official4": {
+    "count": 20,
+    "scores": {
+      "sr": 0.3,
+      "osr": 0.35,
+      "dts": 52.5165,
+      "spl": 0.28500000000000003
+    },
+    "compared": {
+      "reason": 20,
+      "actions": 20,
+      "calls": 20,
+      "choices": 135,
+      "prompt": 308,
+      "input_sha256": 147,
+      "decision": 129,
+      "identity": 129,
+      "memory": 129,
+      "recognition": 129,
+      "hash": 161
+    },
+    "differences": {},
+    "digest": "b60dddf8fade945ab739bb2003d7e1caf96fe3278139ec7a97d31a7feeae197a"
+  },
+  "A/rot8": {
+    "count": 20,
+    "scores": {
+      "sr": 0.1,
+      "osr": 0.5,
+      "dts": 44.0495,
+      "spl": 0.1
+    },
+    "compared": {
+      "reason": 20,
+      "actions": 20,
+      "calls": 20,
+      "choices": 79,
+      "prompt": 186,
+      "input_sha256": 92,
+      "decision": 75,
+      "identity": 75,
+      "memory": 75,
+      "recognition": 75,
+      "hash": 94
+    },
+    "differences": {},
+    "digest": "9cff0e118e392ea01b9ee97343771e46576bfb6948ea2e9d959968c23e1b9731"
+  },
+  "D/official4": {
+    "count": 20,
+    "scores": {
+      "sr": 0.2,
+      "osr": 0.3,
+      "dts": 88.557,
+      "spl": 0.2
+    },
+    "compared": {
+      "reason": 20,
+      "actions": 20,
+      "calls": 20,
+      "choices": 148,
+      "prompt": 342,
+      "input_sha256": 170,
+      "decision": 145,
+      "memory": 145,
+      "recognition": 165,
+      "review": 20,
+      "hash": 172,
+      "identity": 145
+    },
+    "differences": {
+      "decision": 1,
+      "memory": 1
+    },
+    "digest": "9abbb1caa9d1b68312d0b6b763139848e742c392e816e2ead50912a47afaadf7"
+  },
+  "D/rot8": {
+    "count": 20,
+    "scores": {
+      "sr": 0,
+      "osr": 0.2,
+      "dts": 67.4295,
+      "spl": 0.0
+    },
+    "compared": {
+      "reason": 20,
+      "actions": 20,
+      "calls": 20,
+      "choices": 62,
+      "prompt": 156,
+      "input_sha256": 67,
+      "decision": 61,
+      "memory": 61,
+      "recognition": 81,
+      "review": 20,
+      "hash": 89,
+      "identity": 61
+    },
+    "differences": {},
+    "digest": "a8067398e66eac155c9dbc3bf2c5018b1520cbd6deb04ab9c449a53fde6e7ee1"
+  }
+}
