@@ -59,7 +59,7 @@ fi
 boot=${PHASE2_CORE:-cold}
 echo "$boot" >"$dest/boot.txt"
 git -C "$proj" rev-parse HEAD >"$dest/commit.txt"
-(cd "$proj" && sha256sum tools/phase2/*.py tools/phase2/*.sh) >"$dest/source-sha256.txt"
+(cd "$proj" && sha256sum tools/phase2/*.py tools/phase2/*.sh run.py configs/*.yaml navigation_core/*.py navigation_core/*/*.py adapters/gazebo/*.py benchmarks/gazebo/*.py) >"$dest/source-sha256.txt"
 if [[ "$boot" == warm ]]; then
   /usr/bin/python3 "$proj/tools/phase2/install_scene.py" --reset-grounded >"$dest/reset.log"
 elif [[ "$boot" == cold ]]; then
@@ -75,6 +75,7 @@ fi
 source "$build/runtime.env"
 set -a
 source "$UAV_SECRET_ENV"
+if [[ -n "${PHASE2_MODEL_OVERRIDE:-}" ]]; then export VLM_MODEL="$PHASE2_MODEL_OVERRIDE"; fi
 set +a
 case "${PHASE2_LAYOUT:-right}" in
   right) layout_args=(--held-out --mirror);;

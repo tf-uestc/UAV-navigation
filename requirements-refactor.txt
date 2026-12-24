@@ -1,0 +1,2 @@
+# Offline stack shared with the original UAV-ON workflow.
+-r tools/phase2/requirements-uavon.txt

@@ -1,0 +1,54 @@
+{
+  "seed": 241,
+  "call_limit": 32,
+  "seconds": 600,
+  "scenes": {
+    "two_room_backpacks": {
+      "instruction": "红色背包",
+      "matrix_instruction": "请找到房间里的红色背包。",
+      "conditions": {
+        "clear": 5,
+        "partial": 5,
+        "change": 5
+      }
+    },
+    "three_room_backpacks": {
+      "instruction": "红色背包",
+      "matrix_instruction": "请找到房间里的红色背包。",
+      "conditions": {
+        "near": 6,
+        "far": 8
+      }
+    },
+    "same_room_backpacks": {
+      "instruction": "椅面上的红色背包",
+      "matrix_instruction": "请找到椅面上的红色背包。",
+      "conditions": {
+        "far": 5,
+        "near": 5
+      }
+    },
+    "blind_corner_backpacks": {
+      "instruction": "红色背包",
+      "matrix_instruction": "请找到房间里的红色背包。",
+      "conditions": {
+        "low": 6,
+        "high": 6
+      }
+    },
+    "adjacent_room_backpack": {
+      "instruction": "In the neighboring room, find the red backpack resting on the seat of a chair. Exclude the backpack on the floor.",
+      "matrix_instruction": "In the neighboring room, find the red backpack resting on the seat of a chair. Exclude the backpack on the floor.",
+      "conditions": {
+        "clear": 5
+      }
+    },
+    "warehouse": {
+      "instruction": null,
+      "matrix_instruction": null,
+      "conditions": {
+        "clear": 1
+      }
+    }
+  }
+}

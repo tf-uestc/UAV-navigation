@@ -8,6 +8,7 @@ The format-feedback repair retry (layer 2) lives in room_reference.check(); it
 feeds the validator's error string back to the model. Keeping these two helpers
 free of cv2/numpy/requests lets the offline test suite exercise them directly.
 """
+
 import json
 import math
 import os
@@ -27,16 +28,16 @@ def normalize_reply(raw):
     if text.startswith("```"):
         nl = text.find("\n")
         if nl != -1:
-            text = text[nl + 1:]
+            text = text[nl + 1 :]
         if text.rstrip().endswith("```"):
             text = text.rstrip()[:-3]
         text = text.strip()
     obj_start, obj_end = text.find("{"), text.rfind("}")
     arr_start, arr_end = text.find("["), text.rfind("]")
     if obj_start != -1 and obj_end > obj_start and (arr_start == -1 or obj_start < arr_start):
-        text = text[obj_start:obj_end + 1]
+        text = text[obj_start : obj_end + 1]
     elif arr_start != -1 and arr_end > arr_start:
-        text = text[arr_start:arr_end + 1]
+        text = text[arr_start : arr_end + 1]
     value = json.loads(text)
     if isinstance(value, list) and len(value) == 1:
         value = value[0]
@@ -66,12 +67,21 @@ def validate_decoded(decoded, n_views, interaction, has_reference, structured=Fa
             if item is None:
                 continue
             if not isinstance(item, dict):
-                raise ValueError("%s must be an object {view,box} or null, got %s" % (role, type(item).__name__))
+                raise ValueError(
+                    "%s must be an object {view,box} or null, got %s" % (role, type(item).__name__)
+                )
             box = item.get("box", item.get("bbox_2d"))
-            if not (isinstance(box, list) and len(box) == 4
-                    and all(type(n) in (float, int) and math.isfinite(n) for n in box)
-                    and 0 <= box[0] < box[2] <= 1000 and 0 <= box[1] < box[3] <= 1000):
-                raise ValueError("%s.box must be [left,top,right,bottom] with 0<=left<right<=1000 and 0<=top<bottom<=1000" % role)
+            if not (
+                isinstance(box, list)
+                and len(box) == 4
+                and all(type(n) in (float, int) and math.isfinite(n) for n in box)
+                and 0 <= box[0] < box[2] <= 1000
+                and 0 <= box[1] < box[3] <= 1000
+            ):
+                raise ValueError(
+                    "%s.box must be [left,top,right,bottom] with 0<=left<right<=1000 and 0<=top<bottom<=1000"
+                    % role
+                )
             if not (type(item.get("view")) is int and 0 <= item["view"] < n_views):
                 raise ValueError("%s.view must be an integer in [0,%d)" % (role, n_views))
             decoded[role] = {"view": item["view"], "box": box}

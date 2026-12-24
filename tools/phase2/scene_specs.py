@@ -2,6 +2,9 @@
 tokens for every topology used by the A-G matrix. Keeps grading and the runner
 scene-agnostic instead of hard-coding the two-room world.
 """
+from pathlib import Path
+import sys
+
 import blind_corner_world
 import same_room_world
 import three_room_world
@@ -14,30 +17,13 @@ SCENES = {
     "blind_corner_backpacks": blind_corner_world,
 }
 
-INSTRUCTIONS = {
-    "two_room_backpacks": "请找到房间里的红色背包。",
-    "three_room_backpacks": "请找到房间里的红色背包。",
-    "same_room_backpacks": "请找到椅面上的红色背包。",
-    "blind_corner_backpacks": "请找到房间里的红色背包。",
-}
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from navigation_core.settings import load
 
-CONDITIONS = {
-    "two_room_backpacks": ("clear", "partial"),
-    "three_room_backpacks": ("near", "far"),
-    "same_room_backpacks": ("far", "near"),
-    "blind_corner_backpacks": ("low", "high"),
-}
-
-STEPS = {
-    ("two_room_backpacks", "clear"): 5,
-    ("two_room_backpacks", "partial"): 5,
-    ("three_room_backpacks", "near"): 6,
-    ("three_room_backpacks", "far"): 8,
-    ("same_room_backpacks", "far"): 5,
-    ("same_room_backpacks", "near"): 5,
-    ("blind_corner_backpacks", "low"): 6,
-    ("blind_corner_backpacks", "high"): 6,
-}
+_specs = load('gazebo')['scenes']
+INSTRUCTIONS = {s: _specs[s]['matrix_instruction'] for s in SCENES}
+CONDITIONS = {s: tuple(c for c in _specs[s]['conditions'] if c != 'change') for s in SCENES}
+STEPS = {(s, c): _specs[s]['conditions'][c] for s in SCENES for c in CONDITIONS[s]}
 
 
 def conditions(scene):

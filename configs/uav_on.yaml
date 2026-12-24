@@ -1,0 +1,44 @@
+{
+  "scene": "CabinLake",
+  "modes": [
+    "official4",
+    "rot8"
+  ],
+  "seed": 42,
+  "port": 41451,
+  "max_actions": 150,
+  "call_limit": 32,
+  "threshold_m": 20.0,
+  "actions": {
+    "forward": 5,
+    "left": 5,
+    "right": 5,
+    "ascend": 2,
+    "descend": 2,
+    "rotl": 15,
+    "rotr": 15,
+    "stop": 0
+  },
+  "cabinlake20": [
+    "25",
+    "23",
+    "19",
+    "45",
+    "46",
+    "37",
+    "30",
+    "2",
+    "29",
+    "6",
+    "28",
+    "36",
+    "7",
+    "17",
+    "41",
+    "39",
+    "10",
+    "27",
+    "13",
+    "16"
+  ]
+}

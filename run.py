@@ -1,0 +1,125 @@
+import argparse
+from pathlib import Path
+import json
+import os
+import sys
+
+from navigation_core.settings import load
+from navigation_core.policies import POLICIES, SETTINGS
+
+
+def parser():
+    p = argparse.ArgumentParser(description="Navigation experiments. Use --dry-run for an offline preview.")
+    p.add_argument("--platform", choices=["gazebo", "airsim"], required=True)
+    p.add_argument("--benchmark", choices=["uav_on"])
+    p.add_argument("--policy", choices=POLICIES, default="A")
+    p.add_argument("--scene", required=True)
+    p.add_argument("--mode", choices=load("uav_on")["modes"], help="AirSim camera schedule")
+    p.add_argument("--condition", help="Gazebo scene variant")
+    p.add_argument("--mirror", action="store_true", help="mirror the Gazebo layout")
+    p.add_argument(
+        "--limit", "--tasks", type=int, help="number of tasks (default 1 or all 20 in frozen cohort)"
+    )
+    p.add_argument("--cohort", choices=["cabinlake20"], help="frozen historical IDs, no random selection")
+    p.add_argument("--seed", type=int)
+    p.add_argument("--model", help="VLM model, overrides VLM_MODEL")
+    p.add_argument("--out", "--output", type=Path)
+    p.add_argument(
+        "--max-actions",
+        "--action-budget",
+        type=int,
+        help="fixed actions in UAV-ON, search sites in rooms, one observation move in warehouse",
+    )
+    p.add_argument("--call-limit", type=int, help="VLM calls per trial, including repairs")
+    p.add_argument("--data", type=Path, default=Path("outside/UAV-ON-data"))
+    p.add_argument("--port", type=int, help="local AirSim RPC port")
+    p.add_argument("--dry-run", action="store_true", help="no simulator, API, network, or file writes")
+    return p
+
+
+def make_plan(a):
+    air = a.platform == "airsim"
+    cfg = load("uav_on" if air else "gazebo")
+    if a.limit is None:
+        a.limit = 20 if a.cohort else 1
+    if a.call_limit is None:
+        a.call_limit = cfg["call_limit"]
+    if a.seed is None:
+        a.seed = cfg["seed"]
+    if a.limit < 1 or a.call_limit < 1 or (a.max_actions is not None and a.max_actions < 1):
+        raise ValueError("counts and budgets must be positive")
+    if a.model is None:
+        a.model = os.environ.get("VLM_MODEL") or (SETTINGS["model"] if air else None)
+    if a.model is not None and not a.model.strip():
+        raise ValueError("empty model")
+    if a.out is None:
+        a.out = Path("test-results") / ("uav-on" if air else "gazebo")
+    if air:
+        from benchmarks.uav_on.dataset import SCENES, MANIFESTS
+
+        if a.scene not in SCENES or a.condition or a.mirror:
+            raise ValueError("invalid AirSim scene or Gazebo-only flags")
+        a.benchmark = "uav_on"
+        a.mode = a.mode or cfg["modes"][0]
+        a.port = cfg["port"] if a.port is None else a.port
+        a.max_actions = a.max_actions or cfg["max_actions"]
+        if a.max_actions > cfg["max_actions"] or not 1 <= a.port <= 65535:
+            raise ValueError("invalid UAV-ON action budget or RPC port")
+        if a.cohort and (a.scene != "CabinLake" or a.limit > len(cfg[a.cohort]) or a.seed != cfg["seed"]):
+            raise ValueError("cabinlake20 requires CabinLake, seed 42 and at most 20 tasks")
+        available = json.loads((MANIFESTS / "valset.json").read_bytes())["scenes"][a.scene]["episodes"]
+        if a.limit > available:
+            raise ValueError("limit exceeds validation split")
+        from benchmarks.uav_on.dataset import selected
+
+        info = dict(unit="fixed actions", rpc="127.0.0.1", annotation="missing")
+        if (a.data / "valset" / (a.scene + ".json")).is_file():
+            info.update(annotation="verified", episodes=[str(t["episode_id"]) for t in selected(a)])
+        elif a.cohort:
+            info["episodes"] = cfg[a.cohort][: a.limit]
+        return info
+
+    if any((a.mode, a.benchmark, a.cohort, a.port is not None)):
+        raise ValueError("AirSim-only flags supplied to Gazebo")
+    from adapters.gazebo.launch import options
+
+    condition, count = options(a.scene, a.condition, a.max_actions)
+    a.max_actions, a.condition = count, condition
+    return dict(
+        unit="observation move" if a.scene == "warehouse" else "search steps",
+        model_source="runtime.env / UAV_SECRET_ENV" if a.model is None else "override",
+        seconds=cfg["seconds"],
+    )
+
+
+def main(argv=None):
+    p = parser()
+    a = p.parse_args(argv)
+    try:
+        info = make_plan(a)
+    except (ValueError, OSError) as error:
+        p.error(str(error))
+    if a.dry_run:
+        print(json.dumps(dict(vars(a), **info), indent=2, default=str, ensure_ascii=False))
+        return 0
+    if not sys.platform.startswith("linux"):
+        p.error("live trials require Linux. Use --dry-run on Windows")
+    if a.platform == "gazebo":
+        from adapters.gazebo.launch import batch
+
+        return batch(a)
+    if info["annotation"] == "missing":
+        p.error("fetch the validation annotation first (see docs/refactor/usage.md)")
+    if not os.environ.get("VLM_API_KEY"):
+        p.error("set VLM_API_KEY in the process environment")
+    os.environ["VLM_MODEL"] = a.model
+    from adapters.airsim.sim import SimClient
+    from benchmarks.uav_on.dataset import selected
+    from benchmarks.uav_on.runner import batch
+
+    print(json.dumps(batch(a, selected(a), SimClient), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
