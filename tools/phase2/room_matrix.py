@@ -37,7 +37,8 @@ def plan():
 def sources():
     # Hash the files actually being run in addition to recording the Git SHA.
     names=sorted(p for p in HERE.iterdir() if p.suffix in (".py",".sh"))
-    return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in names}
+    from benchmarks.provenance import code_hash
+    return dict({p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in names}, architecture_sha256=code_hash())
 
 
 def report(root):

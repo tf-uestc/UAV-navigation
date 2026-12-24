@@ -21,7 +21,7 @@ b=Path(sys.argv[1]);d=Path(sys.argv[2])
 files=subprocess.check_output(['git','-C',str(b),'ls-files','--modified','--others','--exclude-standard','-z']).decode().strip('\0').split('\0')
 manifest={}
 for name in files:
- if not (name.startswith(('ws/','tools/','external/','simulation/','tests/')) or name=='.gitignore'):continue
+ if not (name.startswith(('ws/','tools/','external/','simulation/','tests/','navigation_core/','adapters/','benchmarks/','configs/')) or name in ('.gitignore','run.py')):continue
  p=b/name
  if not p.is_file() or p.name=='.env':continue
  dest=d/'UAV-navigation'/name;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,dest)

@@ -54,6 +54,8 @@ def main(root,plan,qualification):
                         HERE/"backpack_fixture.py",HERE/"backpack-unit.dae",
                         HERE/"backpack_grade.py",HERE/"backpack_visibility.py",HERE/"visual_policy.py",
                         HERE/"run_flight.sh",HERE/"experiment.py",HERE/"trial_meter/sitecustomize.py"]})
+    from benchmarks.provenance import code_hash
+    freeze["architecture_sha256"]=code_hash()
     frozen=root/"frozen.json"
     if frozen.exists() and json.loads(frozen.read_text())!=freeze: raise RuntimeError("Freeze differs")
     if not frozen.exists(): write_json(frozen,freeze)

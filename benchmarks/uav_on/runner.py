@@ -11,7 +11,7 @@ from navigation_core.exploration.approach import navigate
 from navigation_core.exploration.search import SearchPolicy
 from navigation_core.interfaces import EndEpisode, Task
 from navigation_core.storage import write_json
-from navigation_core.settings import ROOT
+from benchmarks.provenance import code_hash as code_hash
 from .dataset import REV, instruction, selection as selection
 from .evaluator import evaluate, export, report
 
@@ -52,18 +52,6 @@ def run_one(client, start, goal, policy_name, mode, root, calls, max_actions=MAX
         raise
     finally:
         write_json(root / "actions.json", flight.trace)
-
-
-def code_hash():
-    """Include adapter, benchmark, core and configuration. Never resume across revisions."""
-    digest = hashlib.sha256()
-    files = [ROOT / "run.py"]
-    for name in ("adapters", "navigation_core", "benchmarks", "configs"):
-        files.extend(f for f in (ROOT / name).rglob("*") if f.suffix in (".py", ".yaml"))
-    for path in sorted(files):
-        digest.update(path.relative_to(ROOT).as_posix().encode())
-        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
-    return digest.hexdigest()
 
 
 def manifest(args, tasks):
