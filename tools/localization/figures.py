@@ -145,13 +145,15 @@ def panorama(run,out):
 def descent(rows,out):
     """Compare three separate streams near the last descent in the same layout."""
     from tools.localization.metrics import read,track
+    seed = max(r["seed"] for r,_,_ in rows)
     selected=[(r,tr,d) for r,tr,d in rows if tr is not None and
-              r["scene"]=="two_room_backpacks" and r["seed"]==242]
+              r["scene"]=="two_room_backpacks" and r["seed"]==seed]
     if not selected:
         return
     a=np.full((185+246*len(selected),1410,3),BG,np.uint8)
     purple=(156,58,113)
-    txt(a,36,49,"Landing altitude   /   Two rooms, right layout, seed 242",.96,INK,2)
+    layout = "right" if seed == 242 else "left"
+    txt(a,36,49,f"Landing altitude   /   Two rooms, {layout} layout, seed {seed}",.96,INK,2)
     txt(a,36,91,"Gazebo truth",.55,SEA,2)
     txt(a,218,91,"Navigation",.55,ORANGE,2)
     txt(a,385,91,"PX4 via MAVROS",.55,purple,2)
@@ -184,18 +186,25 @@ def descent(rows,out):
 
 
 def grid(rows,out):
-    a=np.full((169+338*(len(rows)//4),1640,3),BG,np.uint8)
+    left_only=all(r["seed"]==241 for r,_,_ in rows)
+    if left_only:
+        rows=rows[::2]+rows[1::2]
+    columns = len(rows)//2 if left_only else 4
+    a=np.full((169+338*(len(rows)//columns),max(1640,40+400*columns),3),BG,np.uint8)
     txt(a,34,46,"Strategy A    /    Paired flight trials",1.05,INK,2)
     txt(a,34,83,"Gazebo trajectory",.56,SEA,2)
     txt(a,236,83,"Navigation odometry",.56,ORANGE,2)
     txt(a,481,83,"Gray: registered returns above 0.2 m     |     Time includes cold boot and cleanup",.52,GREY)
-    for i,s in enumerate(["Warehouse   /   left","Warehouse   /   right","Two rooms   /   left","Two rooms   /   right"]):
+    headers = ([r["group"]+"   /   left" for r,_,_ in rows[:columns]] if left_only else
+               ["Warehouse   /   left","Warehouse   /   right","Two rooms   /   left","Two rooms   /   right"])
+    for i,s in enumerate(headers):
         txt(a,38+400*i,136,s,.66,INK,2)
     for i,(row,track,d) in enumerate(rows):
-        x,y=32+i%4*400,153+i//4*338
+        x,y=32+i%columns*400,153+i//columns*338
         a[y:y+318,x:x+378]=PAPER
         ok=row["success"]
-        txt(a,x+14,y+27,row["group"]+"   "+("PASS" if ok else "FAIL"),.58,SEA if ok else ORANGE,2)
+        label = ("Warehouse" if row["scene"]=="warehouse" else "Two rooms") if left_only else row["group"]
+        txt(a,x+14,y+27,label+"   "+("PASS" if ok else "FAIL"),.58,SEA if ok else ORANGE,2)
         txt(a,x+187,y+27,"%ds   /   %d calls"%(row["cold_wall_s"],row["calls"]),.49,GREY)
         if track is not None:
             projection(a,d,track,(x+5,y+42,368,225),(-3.5,8.5,-4.3,6.3))

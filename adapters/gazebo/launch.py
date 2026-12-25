@@ -43,6 +43,14 @@ def command(out, scene, policy, condition, mirror, seed, steps, call_limit, mode
         "PHASE2_WAREHOUSE_SRC",
         "PHASE2_SHARED_TASK_DIR",
         "PHASE2_MODEL_OVERRIDE",
+        "UAV_LOC_TEST",
+        "UAV_LOCALIZATION",
+        "UAV_CAMERA",
+        "UAV_IMU",
+        "UAV_MAVROS_TF",
+        "UAV_CAM_POSE",
+        "UAV_ODOM_TOPIC",
+        "UAV_CAM_FOCAL",
     ):
         env.pop(override, None)
     if model:
@@ -75,6 +83,9 @@ def batch(a):
             dest, a.scene, a.policy, a.condition, a.mirror, a.seed + i, a.max_actions, a.call_limit, a.model
         )
         env.update(UAV_LOCALIZATION=a.localization, UAV_CAMERA=a.camera, UAV_IMU=a.imu)
+        if a.localization_test:
+            # Keep only the launcher and destination, never mix in mission flags.
+            args = args[:3] + ["--localization-test", a.localization_test]
         result = subprocess.call(args, env=env)
         if result:
             return result

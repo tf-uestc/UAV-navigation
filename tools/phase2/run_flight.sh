@@ -5,6 +5,21 @@ proj="$(cd "$(dirname "$0")/../.." && pwd)"
 build="${PHASE2_SITL_INSTALL:-/root/autodl-tmp/uav/validation/combined-20261126/install06}"
 dest="${1:?new experiment directory}"
 shift
+loc_test=""
+if [[ -n "${UAV_LOC_TEST:-}" ]]; then
+  echo "Unset UAV_LOC_TEST and use run.py --localization-test" >&2; exit 2
+fi
+if [[ "${1:-}" == --localization-test ]]; then
+  [[ $# == 2 && "${UAV_LOCALIZATION:-}" == fast_livo && "${UAV_IMU:-}" == internal &&
+     "${PHASE2_POLICY:-}" == A && "${PHASE2_CORE:-}" == cold && "${PHASE2_LAYOUT:-}" == left &&
+     "${PHASE2_CONDITION:-}" == clear && "${PHASE2_ROOM_SEED:-}" == 241 ]] || exit 2
+  case "$2/${PHASE2_SCENE:-}" in
+    sequence/two_room_backpacks|landing/warehouse|landing/two_room_backpacks|landing-pad/warehouse|landing-pad/two_room_backpacks) loc_test=$2 ;;
+    *) echo "Invalid localization test or scene" >&2; exit 2 ;;
+  esac
+  shift 2
+fi
+readonly loc_test
 mkdir "$dest"
 exec 9>/tmp/uav-phase2-sitl-11311.lock
 flock -n 9 || { echo "Another SITL trial owns the simulator" >&2; exit 1; }
@@ -124,7 +139,7 @@ if [[ "${UAV_LOCALIZATION:-legacy}" != legacy ]]; then
   export UAV_CAM_FOCAL="$(cat "$dest/focal")"
   (cd "$proj" && sha256sum adapters/localization/*.py tools/localization/*.{py,sh} simulation/localization/*.cpp configs/localization/*.yaml) >>"$dest/source-sha256.txt"
 fi
-if [[ -z "${UAV_LOC_TEST:-}" ]]; then
+if [[ -z "$loc_test" ]]; then
   set -a
   source "$UAV_SECRET_ENV"
   if [[ -n "${PHASE2_MODEL_OVERRIDE:-}" ]]; then export VLM_MODEL="$PHASE2_MODEL_OVERRIDE"; fi
@@ -136,7 +151,7 @@ if [[ -n "${PHASE2_POLICY:-}" ]]; then
   touch "$PHASE2_CALL_LEDGER"
 fi
 detector=true
-if [[ -n "${UAV_LOC_TEST:-}" ]]; then detector=false; fi
+if [[ -n "$loc_test" ]]; then detector=false; fi
 roslaunch uav_vln_bringup segment_verified.launch with_detector:="$detector" standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
 launch=$!
 contacts=""; images=""; truth=""; event=""
@@ -179,7 +194,10 @@ test -f "$dest/contacts-ready.json"
 trial_script="${PHASE2_WAREHOUSE_SRC:-$proj}/tools/phase2/flight_trial.py"
 if [[ "$fixture" == rooms ]]; then trial_script="$proj/tools/phase2/room_trial.py"; fi
 if [[ "${PHASE2_QUALIFY:-0}" == 1 ]]; then trial_script="$proj/tools/phase2/qualify_backpacks.py"; fi
-if [[ -n "${UAV_LOC_TEST:-}" ]]; then trial_script="$proj/tools/localization/trajectory.py"; fi
+if [[ -n "$loc_test" ]]; then
+  trial_script="$proj/tools/localization/trajectory.py"
+  set -- "$loc_test"
+fi
 timer=()
 if [[ -n "${PHASE2_WALL_LIMIT:-}" ]]; then
   timer=(timeout --signal=INT --kill-after=90 "${PHASE2_WALL_LIMIT}s")

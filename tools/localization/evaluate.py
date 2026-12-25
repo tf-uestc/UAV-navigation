@@ -8,7 +8,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from tools.localization.metrics import errors, quality, read, resources
+from tools.localization.metrics import errors, evidence, quality, read, resources
 
 
 def load(path):
@@ -88,7 +88,8 @@ def evaluate(group,scene,seed):
 
 def qualification(d,out):
     flight=load(d/"run/flight.json")
-    metrics,track=quality(read(d/"samples.jsonl"))
+    samples=read(d/"samples.jsonl")
+    metrics,track=quality(samples)
     t,gt,rg,e,r=track[:5]
     events=flight["events"]
     rows=[]
@@ -121,6 +122,8 @@ def qualification(d,out):
                        all_views=all((d/"run"/(f["id"]+suffix)).is_file() for f in frames
                                      for suffix in (".jpg",".npz")))
         metrics["verified"]=all([metrics["ground"],metrics["contacts_ok"],metrics["views"]==8,
+                                 metrics["evidence_ok"],metrics["coverage"]>.98,
+                                 evidence(samples,events[0][1],events[-1][1]),
                                  metrics.get("through_door"),metrics["all_views"],
                                  metrics["ev_xyz_flags"]==metrics["gps_off_flags"]==metrics["air_flags"]>0,
                                  not metrics["fault"],[r["test"][:2] for r in rows]==
@@ -134,6 +137,7 @@ def main(argv=None):
     p.add_argument("root",type=Path)
     p.add_argument("output",type=Path)
     p.add_argument("--qualification")
+    p.add_argument("--left-only",action="store_true",help="one seed per scene (241)")
     p.add_argument("--groups",nargs="*",default=["L0","L1","L2","L3"])
     args=p.parse_args(argv)
     out=args.output
@@ -150,7 +154,7 @@ def main(argv=None):
     for name in args.groups:
         group=args.root/name
         for scene in ("warehouse","two_room_backpacks"):
-            for seed in (241,242):
+            for seed in ((241,) if args.left_only else (241,242)):
                 row,track,d=evaluate(group,scene,seed)
                 row["revision"]=(group/"commit").read_text().strip()
                 rows.append((row,track,d))
@@ -159,7 +163,7 @@ def main(argv=None):
     if rows:
         grid(rows,out/"trials.png")
         descent(rows,out/"landing.png")
-    return 0
+    return int(bool(args.qualification) and not metrics.get("verified", False))
 
 
 if __name__=="__main__":

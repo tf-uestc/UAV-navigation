@@ -3,6 +3,11 @@
 set -euo pipefail
 group=${1:?L0,L1,L2,L3}
 out=${2:?new absolute directory}
+case "${3:-both}" in
+ both) seeds=(241 242);;
+ --left-only) seeds=(241);;
+ *) exit 2;;
+esac
 case "$group" in
  L0) flags=();;
  L1) flags=(--localization mavros);;
@@ -21,7 +26,7 @@ mkdir -m 700 "$out"
 git rev-parse HEAD > "$out/commit"
 bash "$entry" check > "$out/check.json"
 for scene in warehouse two_room_backpacks; do
- for seed in 241 242; do
+ for seed in "${seeds[@]}"; do
   if [[ "$seed" = 241 ]]; then extra=(); side=left; else extra=(--mirror); side=right; fi
   key="$scene-$seed"
   d="$out/$scene/A/clear-$side/seed-$seed"

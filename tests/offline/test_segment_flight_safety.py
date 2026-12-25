@@ -268,3 +268,48 @@ class SafetyTests(unittest.TestCase):
         self.advance(mission.settle_timeout+.01)
         mission.tick(self.wall)
         self.assertEqual((mission.phase, mission.reason), ("FAILED","flight_feedback_unavailable_stop_unconfirmed"))
+
+    def test_localization_rejects_wrong_source_bad_stamp_and_invalid_report(self):
+        node = self.executor
+        node.loc_source = "fast_livo"
+        good = dict(source=node.loc_source, valid=True, stamp=Time.current)
+        ros = node.localization.__globals__["rospy"]
+        with patch.object(ros, "get_time", lambda: Time.current, create=True):
+            for bad in (dict(source="mavros"), dict(valid=False), dict(stamp=self.wall-.4),
+                        dict(stamp=self.wall+.1), dict(stamp=None)):
+                node.localization(String(json.dumps(good)))
+                self.assertTrue(node.localization_ready(self.wall))
+                node.localization(String(json.dumps(dict(good, **bad))))
+                self.assertFalse(node.localization_ready(self.wall))
+            node.localization(String("bad json"))
+            self.assertFalse(node.localization_ready(self.wall))
+
+    def test_lost_navigation_revokes_track_and_lands_with_fresh_fcu(self):
+        node = self.executor
+        node.loc_source = "fast_livo"
+        node.loc_at = self.wall
+        node.owned = node.graph = True
+        node.bridge.mode = "TRACK"
+        self.advance(.6)
+        node.graph_at = self.wall
+        self.sensors(.2, ground=False)
+        ros = node.run.__globals__["rospy"]
+        with patch.object(ros, "is_shutdown", side_effect=[False, True]), \
+                patch.object(node, "action") as action, patch("time.sleep"):
+            node.run()
+        self.assertEqual(node.bridge.mode, "LANDING")
+        self.assertEqual(node.stop_reason, "navigation_odometry_lost")
+        self.assertIsNone(node.control.buffer.active)
+        action.assert_called_once_with("AUTO.LAND")
+        self.assertFalse(json.loads(node.status.messages[-1].data)["ready"])
+
+    def test_no_takeoff_on_missing_navigation(self):
+        node = self.executor
+        node.loc_source = "mavros"
+        node.state[0].armed = False
+        self.sensors(0)
+        self.advance(.1)
+        self.sensors(0)
+        node.command(String(json.dumps(dict(command="TAKEOFF", seq=1, flight_session_id=node.session))))
+        self.assertFalse(node.owned)
+        self.assertEqual(node.bridge.mode, "IDLE")

@@ -81,6 +81,27 @@ def errors(t,gt,rg,e,re_):
                 tracked_s=float(t[-1]-t[0]),matched=len(t))
 
 
+def window_gap(rows, start, end):
+    """Largest unobserved interval, including missing leading and trailing samples."""
+    if not np.isfinite([start, end]).all() or end <= start:
+        raise ValueError("invalid observation window")
+    stamps = np.asarray([row[0] for row in rows], dtype=float)
+    if not np.isfinite(stamps).all() or np.any(np.diff(stamps) < 0):
+        raise ValueError("invalid or reversed timestamps")
+    inside = stamps[(stamps >= start) & (stamps <= end)]
+    return float(np.diff(np.r_[start, inside, end]).max()) if len(inside) else float("inf")
+
+
+def evidence(data, start, end):
+    """Check independent logs against the requested event window in simulation time."""
+    gaps = {key: window_gap(data.get(key, []), start, end)
+            for key in ("truth", "estimate", "px4", "health")}
+    healthy = all(r[3].get("valid") is True and not r[3].get("fault")
+                  for r in data.get("health", []) if start <= r[0] <= end)
+    return healthy and all(gap <= (.35 if key == "health" else .15)
+                           for key, gap in gaps.items())
+
+
 def quality(data):
     est=track(data)
     t,gt,rg,e,re_,_,_=est
@@ -90,11 +111,19 @@ def quality(data):
         stats["air_ate_m"]=rms(np.linalg.norm(e[air]-gt[air],axis=1))
     stats["horizontal_rmse_m"]=rms(np.linalg.norm(e[:,:2]-gt[:,:2],axis=1))
     series=np.array([r[:3] for r in data["estimate"]])
+    # Fraction of truth time bracketed by consecutive matched samples <=150 ms apart.
+    # Keep the old sample match ratio separately for comparisons with archived reports.
+    start, end = data["truth"][0][0], data["truth"][-1][0]
+    if end <= start:
+        raise ValueError("invalid truth interval")
+    dt = np.diff(t)
+    coverage = float(dt[dt <= .15].sum() / (end-start))
     stats.update(odom_hz=(len(series)-1)/(series[-1,0]-series[0,0]),
                  max_gap_ms=np.diff(series[:,0]).max()*1000,
                  age_p95_ms=np.percentile(series[:,1]-series[:,0],95)*1000,
                  sim_wall_ratio=(series[-1,0]-series[0,0])/(series[-1,2]-series[0,2]),
-                 coverage=stats["matched"]/len(series),
+                 matched_fraction=stats["matched"]/len(series), coverage=coverage,
+                 evidence_ok=evidence(data, start, end),
                  fault=next((r[3]["fault"] for r in data["health"] if r[3]["fault"]),None))
     if data.get("px4"):
         controller=track(data,"px4")

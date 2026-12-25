@@ -16,6 +16,8 @@ def parser():
     p.add_argument("--policy", choices=POLICIES, default="A")
     p.add_argument("--scene")
     p.add_argument("--localization", choices=["legacy","mavros","fast_livo"])
+    p.add_argument("--localization-test", choices=["sequence", "landing", "landing-pad"],
+                   help="Gazebo only, run a fixed LIO trajectory without VLM calls")
     p.add_argument("--camera", choices=["default","d435i"])
     p.add_argument("--imu", choices=["internal","fcu"])
     p.add_argument("--mode", choices=load("uav_on")["modes"], help="AirSim camera schedule")
@@ -42,6 +44,10 @@ def parser():
 
 
 def make_plan(a):
+    if a.localization_test and a.platform != "gazebo":
+        raise ValueError("--localization-test requires Gazebo")
+    if a.platform == "gazebo" and os.environ.get("UAV_LOC_TEST"):
+        raise ValueError("unset UAV_LOC_TEST and use --localization-test for a dedicated test")
     if a.platform=="real":
         if not a.check_only or a.localization!="fast_livo" or a.camera!="d435i" or any((
             a.scene,a.mode,a.benchmark,a.condition,a.out,a.imu,a.mirror,a.port is not None,
@@ -107,6 +113,15 @@ def make_plan(a):
     from adapters.gazebo.launch import options
 
     condition, count = options(a.scene, a.condition, a.max_actions)
+    if a.localization_test:
+        if (a.localization != "fast_livo" or a.imu != "internal" or a.policy != "A"
+                or a.limit != 1 or a.mirror or a.seed != 241 or condition != "clear"
+                or a.scene not in ("two_room_backpacks", "warehouse")
+                or (a.localization_test == "sequence" and a.scene != "two_room_backpacks")):
+            raise ValueError("use fast_livo, internal IMU, A, clear left, seed 241, one trial; "
+                             "sequence requires two_room_backpacks, landing also permits warehouse")
+        a.condition, a.call_limit, a.model = condition, 0, None
+        return dict(unit="fixed localization trajectory", detector=False, seconds=cfg["seconds"])
     a.max_actions, a.condition = count, condition
     return dict(
         unit="observation move" if a.scene == "warehouse" else "search steps",

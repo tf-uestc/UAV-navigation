@@ -13,16 +13,18 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from adapters.gazebo.sensors import Trial, LiveSearch, decode
 
 
-def main(dest):
-    check = os.environ.get("UAV_LOC_TEST")
+def main(dest, check):
+    if check not in ("sequence", "landing", "landing-pad"):
+        raise ValueError("explicit localization test required")
     landing = check in ("landing","landing-pad")
-    if landing and os.environ.get("UAV_LOCALIZATION") != "fast_livo":
-        raise RuntimeError("landing check requires simulated FAST-LIVO2")
-    if landing and (os.environ.get("PHASE2_SCENE") not in ("warehouse","two_room_backpacks")
+    if os.environ.get("UAV_LOCALIZATION") != "fast_livo" or os.environ.get("UAV_IMU") != "internal":
+        raise RuntimeError("requires simulated FAST-LIVO2 with internal IMU")
+    if (os.environ.get("PHASE2_SCENE") not in ("warehouse","two_room_backpacks")
+                    or (not landing and os.environ["PHASE2_SCENE"] != "two_room_backpacks")
                     or os.environ.get("PHASE2_LAYOUT")!="left"
                     or os.environ.get("PHASE2_CONDITION")!="clear"
                     or os.environ.get("PHASE2_ROOM_SEED")!="241"):
-        raise RuntimeError("landing checks require the clear left layout, seed 241")
+        raise RuntimeError("invalid scene or layout for localization test")
     dest.mkdir()
     rospy.init_node("localization_qualification")
     if not (rospy.get_param("/use_sim_time",False) and
@@ -32,7 +34,7 @@ def main(dest):
     t=Trial(SimpleNamespace(mock=False,live=True,target="test",yaw=None))
     t.initial()
     live=LiveSearch(t,dest)
-    log=dict(events=[],passed=False)
+    log=dict(events=[],passed=False,localization_test=check)
     if landing:
         from sensor_msgs.msg import Imu
         # Independent, unfiltered body-up reference from the simulated inverted
@@ -118,4 +120,4 @@ def main(dest):
 
 
 if __name__=="__main__":
-    raise SystemExit(main(Path(sys.argv[1])))
+    raise SystemExit(main(Path(sys.argv[1]), sys.argv[2]))

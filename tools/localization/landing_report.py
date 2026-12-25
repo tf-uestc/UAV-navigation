@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from tools.localization.evaluate import load,write
-from tools.localization.metrics import quality,read,track
+from tools.localization.metrics import evidence,quality,read,track,window_gap
 
 
 def touchdown(t,z,begin):
@@ -45,9 +45,12 @@ def evaluate(root):
     ctrl=track(samples,"px4")
     t,actual,_,pos=ctrl[:4]
     impact,floor=touchdown(t,actual[:,2],begin)
+    # Independent event bounds also catch simultaneous recorder shutdown.
+    end = max(flight["events"][-1][1], impact + 1.5)
+    complete = evidence(samples, begin, end)
     accel=np.asarray(load(d/"run/impact.json"))
     around=accel[(accel[:,0]>=impact-.15)&(accel[:,0]<=impact+.15)]
-    if len(around)<70 or np.diff(around[:,0]).max()>.0081:
+    if len(around)<70 or window_gap(around, impact-.15, impact+.15)>.0081:
         raise ValueError("incomplete 250 Hz impact window")
     peak=float(np.abs(around[:,1]).max()/9.80665)
     z=pos[:,2]-actual[:,2]
@@ -64,6 +67,7 @@ def evaluate(root):
     profile=rig.get("sitl_contact",{}).get("profile","stock")
     # Regression limits for this simulated rig only, not acceptance for real flight.
     passed=bool(ground and clear and fused and not stats["fault"] and peak<16
+                and complete and stats["evidence_ok"]
                 and px4_peak<=.20 and rebound<=.10 and stats["coverage"]>.98)
     row=dict(trial=root.name,profile=profile,scene=d.parents[2].name,
              surface="pad" if floor>.065 else "floor",camera=rig["camera"],
@@ -72,7 +76,9 @@ def evaluate(root):
              rebound_upper_m=rebound,final_z_m=floor,impact_s=impact,
              descent_to_end_s=flight["events"][-1][1]-begin,
              ev_count=stats["ev_xyz_flags"],fusion_ok=fused,contacts_ok=clear,
-             disarmed=ground,passed=passed,revision=(d/"commit.txt").read_text().strip())
+             disarmed=ground,passed=passed,revision=(d/"commit.txt").read_text().strip(),
+             coverage=stats["coverage"],max_gap_ms=stats["max_gap_ms"],
+             evidence_ok=stats["evidence_ok"],descent_complete=complete)
     return row,(t-impact,z,nt-impact,nav[3][:,2]-nav[1][:,2],accel[:,0]-impact,accel[:,1]/9.80665)
 
 
@@ -89,7 +95,8 @@ def main():
         print(r["trial"],r["profile"],r["scene"],r["surface"],
               "%.2f g  PX4 %.3f m  LIO %.3f m"%(r["peak_body_g"],r["px4_land_peak_m"],r["lio_land_peak_m"]),r["passed"])
     comparison(results,args.out/"touchdown.png")
-    return int(any(not r["passed"] for r,_ in results if r["profile"]!="stock"))
+    candidates = [r for r,_ in results if r["profile"] != "stock"]
+    return int(any(not r["passed"] for r in (candidates or [r for r,_ in results])))
 
 
 def comparison(results,path):
