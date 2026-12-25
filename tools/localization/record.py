@@ -11,7 +11,7 @@ import rospy
 from gazebo_msgs.msg import ModelStates
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PoseStamped
-from sensor_msgs.msg import CameraInfo, Imu
+from sensor_msgs.msg import CameraInfo, Imu, Image
 from std_msgs.msg import String
 
 
@@ -61,7 +61,23 @@ def record(dest):
         for sensor in ["mid360"]+(["d435i"] if os.environ.get("UAV_CAMERA")=="d435i" else []):
             m=rospy.wait_for_message("/uav/sim/"+sensor+"/imu",Imu,timeout=5)
             sample(sensor,m.header.stamp.to_sec(),[m.header.frame_id, m.linear_acceleration.z])
-    info=rospy.wait_for_message("/iris_depth_camera/camera/depth/camera_info",CameraInfo,timeout=6)
+    # OpenNI only updates camera_info while a depth image consumer is active.
+    base="/iris_depth_camera/camera/"
+    images={"depth": {}, "rgb": {}}
+    def image(msg,name):
+        images[name][msg.header.stamp.to_nsec()]=(msg.width,msg.height,msg.encoding,msg.header.frame_id)
+    temp=[rospy.Subscriber(base+n+"/image_raw",Image,image,n,queue_size=2) for n in images]
+    info=rospy.wait_for_message(base+"depth/camera_info",CameraInfo,timeout=8)
+    end=time.monotonic()+6
+    while not images["rgb"].keys() & images["depth"].keys() and time.monotonic()<end:
+        time.sleep(.1)
+    for sub in temp:
+        sub.unregister()
+    stamp=max(images["rgb"].keys() & images["depth"].keys())
+    pair=[images[n][stamp] for n in ("rgb","depth")]
+    if not all((a,b,f)==(info.width,info.height,info.header.frame_id) for a,b,_,f in pair):
+        raise RuntimeError("RGB-D intrinsics mismatch")
+    sample("synchronized",stamp/1e9,pair)
     sample("camera",info.header.stamp.to_sec(),[info.width,info.height,list(info.K)])
     (dest/"focal").write_text(str(info.K[0]))
     binaries=Path(os.environ["PX4_AUTOPILOT_DIR"])/"build/px4_sitl_default/bin"
