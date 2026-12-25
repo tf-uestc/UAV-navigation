@@ -1,6 +1,8 @@
 """Read-only observer. No controller or estimator imports the truth stream."""
 from pathlib import Path
 import json
+import math
+import numpy as np
 import os
 import signal
 import subprocess
@@ -11,7 +13,7 @@ import rospy
 from gazebo_msgs.msg import ModelStates
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PoseStamped
-from sensor_msgs.msg import CameraInfo, Imu, Image
+from sensor_msgs.msg import CameraInfo, Imu, Image, PointCloud2, PointField
 from std_msgs.msg import String
 
 
@@ -47,6 +49,21 @@ def record(dest):
         lambda m: sample("health",rospy.get_time(),json.loads(m.data))))
     lidar=os.environ.get("UAV_LOCALIZATION")=="fast_livo"
     if lidar:
+        # Only for offline visualization. Preserve the LIO world frame.
+        cloud=(dest/"registered.xyzf").open("wb",buffering=0)
+        saved=[-1.]
+        def snapshot(m):
+            stamp=m.header.stamp.to_sec()
+            if stamp-saved[0]<.5 or m.height!=1 or m.is_bigendian:
+                return
+            offsets={f.name:f.offset for f in m.fields if f.datatype==PointField.FLOAT32}
+            if [offsets.get(k) for k in "xyz"]!=[0,4,8]:
+                return
+            xyz=np.ndarray((m.width,3),dtype="<f4",buffer=m.data,strides=(m.point_step,4))[::5]
+            cloud.write(xyz.tobytes())
+            sample("cloud",stamp,[m.header.frame_id,len(xyz)])
+            saved[0]=stamp
+        subs.append(rospy.Subscriber("/cloud_registered",PointCloud2,snapshot,queue_size=1))
         subs.append(rospy.Subscriber("/aft_mapped_to_init",Odometry,odom,"scan"))
         subs.append(rospy.Subscriber("/mavros/vision_pose/pose",PoseStamped,
             lambda m: sample("external",m.header.stamp.to_sec(),pose(m.pose))))
@@ -75,6 +92,12 @@ def record(dest):
         sub.unregister()
     stamp=max(images["rgb"].keys() & images["depth"].keys())
     pair=[images[n][stamp] for n in ("rgb","depth")]
+    cfg=json.loads((Path(__file__).resolve().parents[2]/"configs/localization/rig.yaml").read_text())
+    spec=cfg["camera"][os.environ.get("UAV_CAMERA","default")]
+    expected=info.width/(2*math.tan(spec["hfov"]/2))
+    if (info.width,info.height)!=(640,480) or abs(info.K[0]-expected)>1 or \
+            pair[0][2] not in ("rgb8","bgr8") or pair[1][2]!="32FC1":
+        raise RuntimeError("unexpected simulated camera profile")
     if not all((a,b,f)==(info.width,info.height,info.header.frame_id) for a,b,_,f in pair):
         raise RuntimeError("RGB-D intrinsics mismatch")
     sample("synchronized",stamp/1e9,pair)

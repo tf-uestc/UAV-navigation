@@ -61,6 +61,8 @@ def main(dest, source):
                 raise RuntimeError(state["fault"])
             if state["valid"] and not ready:
                 print(state,flush=True)
+                if bridge.alignment is not None:
+                    (dest/"map_from_local.json").write_text(json.dumps(bridge.alignment.map_from_local.tolist()))
                 (dest/"localization-ready").write_text(json.dumps(state))
                 ready=True
             time.sleep(.1)

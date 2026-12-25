@@ -14,7 +14,7 @@ test "${out:0:1}" = /
 export UAV_RUNTIME_CONFIG="${PHASE2_SITL_INSTALL:?}/runtime.env" UAV_GUI=0
 entry="$PHASE2_SITL_INSTALL/UAV-navigation/tools/deployment/uav_runtime.sh"
 cd "$PHASE2_SITL_INSTALL/UAV-navigation"
-if pgrep -x 'gzserver|px4|rosmaster|mavros_node|fastlivo_mapping' >/dev/null; then
+if pgrep -x 'gzserver|px4|rosmaster|mavros_node|fastlivo_mappin' >/dev/null; then
   echo "Start with idle SITL" >&2; exit 2
 fi
 mkdir -m 700 "$out"
@@ -27,11 +27,18 @@ for scene in warehouse two_room_backpacks; do
   d="$out/$scene/A/clear-$side/seed-$seed"
   echo "$(date -Is) begin $key"
   start=$(date +%s)
+  monitor=""
+  if command -v tegrastats >/dev/null; then
+    tegrastats --interval 1000 >"$out/$key.stats" 2>&1 &
+    monitor=$!
+  fi
   rc=0
   python3 -u run.py --platform gazebo --scene "$scene" --policy A --out "$out" \
      --condition clear --seed "$seed" --tasks 1 --call-limit 32 "${extra[@]}" "${flags[@]}" \
      >"$out/$key.log" 2>&1 || rc=$?
+  if test -n "$monitor"; then kill -TERM "$monitor" 2>/dev/null || true; wait "$monitor" || true; fi
   echo "$rc" > "$out/$key.rc"
+  echo "$(($(date +%s)-start))" > "$out/$key.seconds"
   echo "$(date -Is) end $key $rc $(($(date +%s)-start))"
   grep -q 'landed and disarmed' "$d/ground.txt"
   test -s "$d/run/flight.json" && test -s "$d/physics-contacts.json" && test -s "$d/provider.jsonl" || exit 3
