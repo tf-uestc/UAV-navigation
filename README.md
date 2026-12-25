@@ -30,7 +30,7 @@ python run.py --platform airsim --benchmark uav_on --policy D --scene CabinLake 
 | `configs/` | 场景、默认预算、相机模式、策略与固定任务清单 |
 | `tests/`、`tools/regression/` | 离线测试与历史回放 |
 
-本分支在 Windows 通过 232 项测试，在 Jetson 通过 213 项测试。Jetson 上还完成了 Gazebo 七项动作验收及策略 A 的 16 轮冷启动对照。雷达惯性定位在 8 轮导航中的三维均方根误差平均为 5.63 厘米。部分降落阶段的飞控高度反馈有明显偏差，实机尚未验证。
+Jetson 上已经完成 Gazebo 七项动作验收及策略 A 的 16 轮冷启动对照。雷达惯性定位在 8 轮导航中的三维均方根误差平均为 5.63 厘米。针对当时出现的飞控高度反馈偏差，后续仅调整了 FAST-LIVO2 仿真的机体接触模型。[降落专项的 7 轮回归](docs/localization/touchdown.md)均通过降落检查，实机尚未验证。
 
 下文为历史开发记录。CabinLake 80 轮和双房间背包 42 轮为原有离线复核数据。当前分支的操作请优先参考[定位使用说明](docs/localization/usage.md)。
 

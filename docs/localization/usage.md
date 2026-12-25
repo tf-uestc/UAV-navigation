@@ -1,5 +1,7 @@
 # 在 Jetson 上复现定位和 Gazebo 导航
 
+**降落专项更新**　FAST-LIVO2 仿真默认使用带接触阻尼的独立 Iris 模型。复现旧版 16 轮中的 L2、L3 时，在命令前加 `UAV_LIO_CONTACT=stock`。测试新版本或运行降落专项时参考[接地高度偏差与复测](touchdown.md)。这项调整不启用图像定位。
+
 从 `feat/refactor@af47dce` 新建 `feat/localization`，分别检出到独立的 Git 工作树。保留同一套场景、A 至 G 策略和终点判据。全部飞行测试都在 Gazebo 中进行，对比实验只使用 A。AirSim 与 UAV-ON 不读取这套定位参数。
 
 ## 1. 先预览，再启动
