@@ -1,0 +1,332 @@
+{
+  "publishers": {
+    "/iris_depth_camera/camera/depth/camera_info": [
+      "/gazebo"
+    ],
+    "/tf_static": [
+      "/cam_mount_tf",
+      "/cam_optical_tf",
+      "/mavros"
+    ],
+    "/tf": [
+      "/mavros",
+      "/uav_localization",
+      "/laserMapping"
+    ],
+    "/uav/sim/mid360/lidar": [
+      "/gazebo"
+    ],
+    "/uav/sim/mid360/imu": [
+      "/gazebo"
+    ],
+    "/uav/sim/d435i/imu": [
+      "/gazebo"
+    ],
+    "/mavros/local_position/odom": [
+      "/mavros"
+    ],
+    "/uav/localization/odom": [
+      "/uav_localization"
+    ],
+    "/mavros/vision_pose/pose": [
+      "/uav_localization"
+    ],
+    "/aft_mapped_to_init": [
+      "/laserMapping"
+    ],
+    "/LIVO2/imu_propagate": [
+      "/laserMapping"
+    ],
+    "/uav/planning/depth": [
+      "/camera_pose_bridge"
+    ],
+    "/uav/planning/camera_pose": [
+      "/camera_pose_bridge"
+    ]
+  },
+  "subscribers": {
+    "/tf": [
+      "/mavros",
+      "/observation_image_recorder_125710_1798193353043",
+      "/camera_pose_bridge",
+      "/detector_node",
+      "/phase2_sitl_search_trial_125827_1798193355573"
+    ],
+    "/tf_static": [
+      "/mavros",
+      "/observation_image_recorder_125710_1798193353043",
+      "/camera_pose_bridge",
+      "/detector_node",
+      "/phase2_sitl_search_trial_125827_1798193355573"
+    ],
+    "/mavros/vision_pose/pose": [
+      "/mavros",
+      "/localization_evidence"
+    ],
+    "/mavros/local_position/odom": [
+      "/uav_localization",
+      "/localization_evidence",
+      "/flight_executor"
+    ],
+    "/uav/sim/mid360/imu": [
+      "/uav_localization",
+      "/laserMapping"
+    ],
+    "/aft_mapped_to_init": [
+      "/uav_localization",
+      "/localization_evidence"
+    ],
+    "/LIVO2/imu_propagate": [
+      "/uav_localization"
+    ],
+    "/uav/sim/mid360/lidar": [
+      "/laserMapping"
+    ],
+    "/uav/localization/odom": [
+      "/localization_evidence",
+      "/ego_planner_node",
+      "/segment_mission",
+      "/phase2_sitl_search_trial_125827_1798193355573"
+    ],
+    "/uav/sim/d435i/imu": [],
+    "/iris_depth_camera/camera/depth/camera_info": [
+      "/camera_pose_bridge",
+      "/detector_node"
+    ],
+    "/uav/planning/depth": [
+      "/ego_planner_node"
+    ],
+    "/uav/planning/camera_pose": [
+      "/ego_planner_node"
+    ]
+  },
+  "stamps": {
+    "/uav/sim/mid360/imu": {
+      "n": 1183,
+      "hz": 250.0,
+      "max_gap_ms": 4.0,
+      "monotone": true
+    },
+    "/uav/sim/d435i/imu": {
+      "n": 1181,
+      "hz": 250.0,
+      "max_gap_ms": 4.0,
+      "monotone": true
+    },
+    "/uav/sim/mid360/lidar": {
+      "n": 47,
+      "hz": 10.0,
+      "max_gap_ms": 100.0,
+      "monotone": true
+    },
+    "/aft_mapped_to_init": {
+      "n": 47,
+      "hz": 9.991,
+      "max_gap_ms": 112.0,
+      "monotone": true
+    },
+    "/uav/localization/odom": {
+      "n": 237,
+      "hz": 50.514,
+      "max_gap_ms": 28.0,
+      "monotone": true
+    },
+    "/iris_depth_camera/camera/depth/camera_info": {
+      "n": 29,
+      "hz": 10.234,
+      "max_gap_ms": 132.0,
+      "monotone": true
+    }
+  },
+  "beams": [
+    [
+      2454,
+      80859999
+    ],
+    [
+      2422,
+      81520000
+    ],
+    [
+      2453,
+      80879999
+    ],
+    [
+      2452,
+      81580000
+    ],
+    [
+      2450,
+      81020000
+    ],
+    [
+      2430,
+      81519999
+    ],
+    [
+      2453,
+      80960000
+    ],
+    [
+      2451,
+      80079999
+    ],
+    [
+      2448,
+      81100000
+    ],
+    [
+      2422,
+      80220000
+    ],
+    [
+      2457,
+      81119999
+    ],
+    [
+      2457,
+      80240000
+    ],
+    [
+      2462,
+      81179999
+    ],
+    [
+      2425,
+      80380000
+    ],
+    [
+      2453,
+      81200000
+    ],
+    [
+      2454,
+      80319999
+    ],
+    [
+      2464,
+      81260000
+    ],
+    [
+      2429,
+      80459999
+    ],
+    [
+      2446,
+      81280000
+    ],
+    [
+      2453,
+      80480000
+    ],
+    [
+      2461,
+      81419999
+    ],
+    [
+      2435,
+      80620000
+    ],
+    [
+      2436,
+      81359999
+    ],
+    [
+      2466,
+      80560000
+    ],
+    [
+      2453,
+      81500000
+    ],
+    [
+      2450,
+      80699999
+    ],
+    [
+      2452,
+      80400000
+    ],
+    [
+      2465,
+      81339999
+    ],
+    [
+      2428,
+      80540000
+    ],
+    [
+      2442,
+      81280000
+    ],
+    [
+      2456,
+      80479999
+    ],
+    [
+      2453,
+      81420000
+    ],
+    [
+      2439,
+      80619999
+    ],
+    [
+      2430,
+      81360000
+    ],
+    [
+      2469,
+      80640000
+    ],
+    [
+      2456,
+      81499999
+    ],
+    [
+      2447,
+      80780000
+    ],
+    [
+      2428,
+      81439999
+    ],
+    [
+      2459,
+      80720000
+    ],
+    [
+      2459,
+      81580000
+    ],
+    [
+      2455,
+      80859999
+    ],
+    [
+      2423,
+      81520000
+    ],
+    [
+      2453,
+      80879999
+    ],
+    [
+      2453,
+      81580000
+    ],
+    [
+      2450,
+      81020000
+    ],
+    [
+      2431,
+      81519999
+    ],
+    [
+      2453,
+      80960000
+    ]
+  ],
+  "mavros_tf": false
+}

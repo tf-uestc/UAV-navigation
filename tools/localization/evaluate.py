@@ -20,7 +20,7 @@ def write(path,rows):
         return
     keys=list(dict.fromkeys(k for r in rows for k in r))
     with path.open("w",encoding="utf-8-sig",newline="") as f:
-        w=csv.DictWriter(f,fieldnames=keys)
+        w=csv.DictWriter(f,fieldnames=keys,lineterminator="\n")
         w.writeheader()
         for row in rows:
             w.writerow({k:round(float(v),6) if isinstance(v,(float,np.floating)) else v
