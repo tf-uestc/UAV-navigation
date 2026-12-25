@@ -61,12 +61,21 @@ def main(dest):
         x,y=origin[:2]
         move(x,y,True)
         mark("advance" if landing else "T3-out-back")
-        move(x+1.1,y)
         if landing:
+            # Replay the original L3 left-warehouse waypoint or the qualified
+            # two-room doorway. Both end on the floor, beyond the raised pad.
+            if os.environ.get("PHASE2_SCENE")=="warehouse":
+                live.turn(math.radians(52.3))
+                move(1.778,2.161)
+                live.turn(0)
+            else:
+                live.turn(0)
+                move(x+3.1,y+.15)
             rospy.sleep(2.)
             mark("T2-land")
             log["passed"]=True
             return 0
+        move(x+1.1,y)
         # The depth map only certifies observed free space. Look behind
         # before attempting a return through the camera's former blind spot.
         live.turn(math.pi)
