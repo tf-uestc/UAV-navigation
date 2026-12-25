@@ -142,6 +142,47 @@ def panorama(run,out):
     out.write_bytes(cv2.imencode(".jpg",a,[cv2.IMWRITE_JPEG_QUALITY,92])[1].tobytes())
 
 
+def descent(rows,out):
+    """Compare three separate streams near the last descent in the same layout."""
+    from tools.localization.metrics import read,track
+    selected=[(r,tr,d) for r,tr,d in rows if tr is not None and
+              r["scene"]=="two_room_backpacks" and r["seed"]==242]
+    if not selected:
+        return
+    a=np.full((185+246*len(selected),1410,3),BG,np.uint8)
+    purple=(156,58,113)
+    txt(a,36,49,"Landing altitude   /   Two rooms, right layout, seed 242",.96,INK,2)
+    txt(a,36,91,"Gazebo truth",.55,SEA,2)
+    txt(a,218,91,"Navigation",.55,ORANGE,2)
+    txt(a,385,91,"PX4 via MAVROS",.55,purple,2)
+    txt(a,615,91,"Zero time: final descent through 0.4 m (sampled truth)",.51,GREY)
+    for i,(r,tr,d) in enumerate(selected):
+        ctrl=track(read(d/"samples.jsonl"),"px4")
+        t,g,_,e=ctrl[:4]
+        high=np.flatnonzero(g[:,2]>.4)
+        if not len(high):
+            raise ValueError("no airborne reference for descent plot")
+        origin=t[high[-1]]
+        x,y,w,h=202,124+i*246,1160,190
+        a[y:y+h,x:x+w]=PAPER
+        txt(a,36,y+43,r["group"],.9,INK,2)
+        txt(a,36,y+87,"Peak |dz|",.46,GREY)
+        txt(a,36,y+117,"%.2f m"%abs(r["px4_peak_dz_m"]),.58,purple,2)
+        for sec in range(-12,13,4):
+            u=x+int(round(w*(sec+12)/24))
+            cv2.line(a,(u,y),(u,y+h),GREY if sec==0 else LINE,1)
+            txt(a,u-12,y+h+23,"%+d"%sec,.43,GREY)
+        for z in (2,0,-2,-4):
+            v=y+int(round(h*(2.5-z)/7.5))
+            cv2.line(a,(x,v),(x+w,v),LINE,1)
+            txt(a,x-29,v+5,z,.45,GREY)
+        for stamps,z,col,thick in [(t,g[:,2],SEA,6),(tr[0],tr[3][:,2],ORANGE,3),(t,e[:,2],purple,2)]:
+            pts=np.column_stack(((stamps-origin+12)*w/24,(2.5-z)*h/7.5))
+            line(a[y:y+h,x:x+w],pts,col,thick)
+    txt(a,36,len(a)-22,"Altitude (m) vs time (s)   /   Start alignment only. Peak = largest absolute PX4 height error over the full run.",.48,GREY)
+    save(out,a)
+
+
 def grid(rows,out):
     a=np.full((169+338*(len(rows)//4),1640,3),BG,np.uint8)
     txt(a,34,46,"Strategy A    /    Paired flight trials",1.05,INK,2)

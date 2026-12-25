@@ -138,7 +138,7 @@ def main(argv=None):
     args=p.parse_args(argv)
     out=args.output
     out.mkdir(parents=True,exist_ok=True)
-    from tools.localization.figures import route,grid,panorama
+    from tools.localization.figures import route,grid,panorama,descent
     if args.qualification:
         d=args.root/args.qualification/"two_room_backpacks/A/clear-left/seed-241"
         metrics,track=qualification(d,out)
@@ -158,6 +158,7 @@ def main(argv=None):
     write(out/"trials.csv",[r[0] for r in rows])
     if rows:
         grid(rows,out/"trials.png")
+        descent(rows,out/"landing.png")
     return 0
 
 
