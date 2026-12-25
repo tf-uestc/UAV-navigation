@@ -14,9 +14,15 @@ from adapters.gazebo.sensors import Trial, LiveSearch, decode
 
 
 def main(dest):
-    landing = os.environ.get("UAV_LOC_TEST") == "landing"
+    check = os.environ.get("UAV_LOC_TEST")
+    landing = check in ("landing","landing-pad")
     if landing and os.environ.get("UAV_LOCALIZATION") != "fast_livo":
         raise RuntimeError("landing check requires simulated FAST-LIVO2")
+    if landing and (os.environ.get("PHASE2_SCENE") not in ("warehouse","two_room_backpacks")
+                    or os.environ.get("PHASE2_LAYOUT")!="left"
+                    or os.environ.get("PHASE2_CONDITION")!="clear"
+                    or os.environ.get("PHASE2_ROOM_SEED")!="241"):
+        raise RuntimeError("landing checks require the clear left layout, seed 241")
     dest.mkdir()
     rospy.init_node("localization_qualification")
     if not (rospy.get_param("/use_sim_time",False) and
@@ -62,9 +68,10 @@ def main(dest):
         move(x,y,True)
         mark("advance" if landing else "T3-out-back")
         if landing:
-            # Replay the original L3 left-warehouse waypoint or the qualified
-            # two-room doorway. Both end on the floor, beyond the raised pad.
-            if os.environ.get("PHASE2_SCENE")=="warehouse":
+            # Compare the raised pad with two sites beyond it.
+            if check=="landing-pad":
+                move(x+1.1,y)
+            elif os.environ.get("PHASE2_SCENE")=="warehouse":
                 live.turn(math.radians(52.3))
                 move(1.778,2.161)
                 live.turn(0)
