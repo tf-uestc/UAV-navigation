@@ -109,7 +109,7 @@ timeout 45 gz model --spawn-file="$iris_file" \
     mkdir "$OUT/px4-root"
     cd "$OUT/px4-root"
     if [[ "$UAV_LOCALIZATION" == fast_livo ]]; then
-      # Apply to this new SITL instance only. Keep its normal GPS/baro aiding.
+      # Apply to this new SITL instance only. GPS initializes the ground anchor.
       sed '/^\. px4-rc.params$/a param set EKF2_EV_CTRL 3\nparam set EKF2_HGT_REF 3' "$sitl/etc/init.d-posix/rcS" > "$OUT/rcS"
       grep -qx 'param set EKF2_EV_CTRL 3' "$OUT/rcS"
       grep -qx 'param set EKF2_HGT_REF 3' "$OUT/rcS"

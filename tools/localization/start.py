@@ -11,6 +11,7 @@ import rospy
 import yaml
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from adapters.localization.bridge import Bridge, require_sim
+from tools.localization.sitl_ekf import handover
 
 
 def start_lio(ws, dest, rig, imu):
@@ -63,6 +64,9 @@ def main(dest, source):
                 print(state,flush=True)
                 if bridge.alignment is not None:
                     (dest/"map_from_local.json").write_text(json.dumps(bridge.alignment.map_from_local.tolist()))
+                    handover(dest, require_sim)
+                    if not bridge.tick()["valid"]:
+                        raise RuntimeError("lost odometry during handover")
                 (dest/"localization-ready").write_text(json.dumps(state))
                 ready=True
             time.sleep(.1)
