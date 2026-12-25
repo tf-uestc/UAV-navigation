@@ -1,6 +1,7 @@
 """T1..T7 localization qualification, only through the guarded SITL executor."""
 import json
 import math
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -13,6 +14,9 @@ from adapters.gazebo.sensors import Trial, LiveSearch, decode
 
 
 def main(dest):
+    landing = os.environ.get("UAV_LOC_TEST") == "landing"
+    if landing and os.environ.get("UAV_LOCALIZATION") != "fast_livo":
+        raise RuntimeError("landing check requires simulated FAST-LIVO2")
     dest.mkdir()
     rospy.init_node("localization_qualification")
     if not (rospy.get_param("/use_sim_time",False) and
@@ -23,6 +27,20 @@ def main(dest):
     t.initial()
     live=LiveSearch(t,dest)
     log=dict(events=[],passed=False)
+    if landing:
+        from sensor_msgs.msg import Imu
+        # Independent, unfiltered body-up reference from the simulated inverted
+        # lidar IMU. Neither the observer nor the score feeds the estimator.
+        from navigation_core.localization.transforms import mounting
+        rig=json.loads((dest.parent/"rig.json").read_text())
+        if rig["imu"] != "internal":
+            raise RuntimeError("landing check requires the internal simulated IMU")
+        up=mounting(rig["body_imu"])[2,:3]
+        accel=[]
+        def sample(m):
+            v=m.linear_acceleration
+            accel.append([m.header.stamp.to_sec(),float(up @ [v.x,v.y,v.z])])
+        sub=rospy.Subscriber("/uav/sim/mid360/imu", Imu, sample, queue_size=100)
     def mark(label):
         log["events"].append([label,rospy.get_time(),decode(t.odom.pose.pose)])
         print(log["events"][-1],flush=True)
@@ -42,8 +60,13 @@ def main(dest):
         origin,yaw=decode(t.odom.pose.pose)
         x,y=origin[:2]
         move(x,y,True)
-        mark("T3-out-back")
+        mark("advance" if landing else "T3-out-back")
         move(x+1.1,y)
+        if landing:
+            rospy.sleep(2.)
+            mark("T2-land")
+            log["passed"]=True
+            return 0
         # The depth map only certifies observed free space. Look behind
         # before attempting a return through the camera's former blind spot.
         live.turn(math.pi)
@@ -70,6 +93,11 @@ def main(dest):
         t.stop_and_land()
         log["grounded"]=not t.state.armed and t.landed.landed_state==1
         mark("end")
+        if landing:
+            sub.unregister()
+            (dest/"impact.json").write_text(json.dumps(accel))
+            if not log["grounded"]:
+                raise RuntimeError("landing not confirmed")
     return 0 if log["grounded"] and log["passed"] else 1
 
 
