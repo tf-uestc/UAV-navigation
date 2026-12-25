@@ -19,7 +19,7 @@ def start_lio(ws, dest, rig, imu):
     params=yaml.safe_load((home/"mid360_d435i.yaml").read_text())
     params["common"].update(img_en=0,lidar_en=1,imu_topic=imu,lid_topic="/uav/sim/mid360/lidar")
     params["extrin_calib"]=rig["extrin_calib"]
-    params["imu"].update(imu_en=True,imu_int_frame=40,acc_cov=.08,gyr_cov=.03)
+    params["imu"].update(imu_en=True,imu_int_frame=40,acc_cov=.002,gyr_cov=.0001)
     params["preprocess"].update(point_filter_num=1, scan_line=4,blind=.3)
     params["uav"].update(imu_rate_odom=True,gravity_align_en=False)
     params["evo"]["pose_output_en"]=False
