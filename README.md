@@ -2,7 +2,7 @@
 
 `feat/localization` 从 `feat/refactor` 的 `af47dce` 建立。在 Gazebo 中可切换原始链路、统一 MAVROS 里程计和 FAST-LIVO2 雷达惯性定位。AirSim 入口及 A 至 G 策略保持独立。实机仅开放只读输入检查。
 
-[定位配置和复现实验](docs/localization/usage.md) · [Jetson 实测、轨迹和失败分析](docs/localization/results.md) · [16 轮数据](docs/localization/trials.csv)
+[定位配置和复现实验](docs/localization/usage.md) · [合并前 8 轮回归](docs/localization/regression.md) · [历史 16 轮实测与失败分析](docs/localization/results.md) · [降落专项](docs/localization/touchdown.md)
 
 [安装和完整教程](docs/refactor/usage.md) · [架构图、迁移表与 A 至 G](docs/refactor/architecture.md) · [验证记录](docs/refactor/validation.md) · [完整文件树](docs/refactor/tree.txt) · [阶段总结](docs/阶段性总结/阶段总结.docx)
 
@@ -14,11 +14,12 @@
 python run.py --help
 python run.py --platform gazebo --policy A --scene warehouse --dry-run
 python run.py --platform gazebo --localization fast_livo --camera d435i --policy A --scene two_room_backpacks --dry-run
+python run.py --platform gazebo --localization fast_livo --scene two_room_backpacks --localization-test sequence --dry-run
 python run.py --platform airsim --benchmark uav_on --policy A --scene CabinLake --mode official4 --dry-run
 python run.py --platform airsim --benchmark uav_on --policy D --scene CabinLake --mode rot8 --cohort cabinlake20 --dry-run
 ```
 
-在已配置的 Linux 仿真环境中，按教程准备场景、凭据与独立输出目录后再去掉 `--dry-run`。默认仅一轮，`--cohort cabinlake20` 使用历史固定 20 条任务。实际导航实验会调用模型。
+在已配置的 Linux 仿真环境中，按教程准备场景、凭据与独立输出目录后再去掉 `--dry-run`。默认仅一轮，`--cohort cabinlake20` 使用历史固定 20 条任务。实际导航实验会调用模型。带 `--localization-test` 的固定轨迹专项关闭检测和模型调用。旧环境变量 `UAV_LOC_TEST` 已停用，使用前请清除。
 
 ## 本次交付
 

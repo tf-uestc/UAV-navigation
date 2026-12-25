@@ -45,7 +45,7 @@ bash tools/deployment/uav_runtime.sh check
 
 ```bash
 Q="$PHASE2_SITL_INSTALL/qualification-$(date +%Y%m%d-%H%M%S)"
-UAV_LOC_TEST=sequence python3 run.py --platform gazebo --localization fast_livo \
+python3 run.py --platform gazebo --localization fast_livo --localization-test sequence \
   --camera d435i --imu internal --scene two_room_backpacks --policy A --seed 241 --out "$Q"
 D="$Q/two_room_backpacks/A/clear-left/seed-241"
 cat "$D/run/flight.json"
@@ -54,6 +54,8 @@ bash tools/deployment/uav_runtime.sh status
 ```
 
 检查 `passed` 和 `grounded` 均为 true、`ground.txt` 有落地上锁记录、`physics-contacts.json` 通过、`run/views.json` 有八帧。降落未确认时保留执行器，查看 `launch.log`、`trial.log` 和运行状态。正常结束后可以用 `bash tools/deployment/uav_runtime.sh stop` 停止本次仿真。未使用模型的测试不需要读取 VLM 密钥。
+
+专项用例必须显式传入 `--localization-test`，也可先加 `--dry-run` 核对用例名称、检测器关闭和调用预算 0。支持 `sequence`（双房间七项连续动作）、`landing`（穿门后或仓库地面降落）、`landing-pad`（起降台降落）。固定使用 `fast_livo`、内置 IMU、策略 A、左布局、clear、种子 241 和单轮。若旧终端设置过 `UAV_LOC_TEST`，先执行 `unset UAV_LOC_TEST`。残留的非空值包括 `0` 和 `false` 都会在启动前报错，避免误跑轨迹或意外调用模型。
 
 ## 3. 完整导航
 
@@ -111,6 +113,22 @@ python3 tools/localization/evaluate.py "$(dirname "$Q")" "$R/quality" \
 ```powershell
 & ..\uav-on\.venv\Scripts\python.exe tools/localization/evaluate.py ../jetson-localization-results test-results/localization --qualification T06
 ```
+
+### 在同一个版本上回归 8 轮
+
+只需检查四条链路时，可让所有组共用当前工作树，按组各运行仓库和双房间左布局一次。这里 L0 表示新版的兼容入口。历史基线仍使用上文冻结版本。先确认本次安装、空闲状态与模型配置，使用新的输出目录。
+
+```bash
+R="$PHASE2_SITL_INSTALL/regression-$(date +%Y%m%d-%H%M%S)"
+mkdir -m 700 "$R"
+unset UAV_LOC_TEST UAV_LIO_CONTACT
+for g in L0 L1 L2 L3; do
+  bash tools/localization/matrix.sh "$g" "$R/$g" --left-only >"$R/$g.log" 2>&1 || break
+done
+python3 tools/localization/evaluate.py "$R" "$R/report" --left-only
+```
+
+每组日志应有 `complete`。脚本在每轮结束后检查落地上锁、任务文件、碰撞记录和模型调用记录。评分表中 `success` 沿用原任务判据。定位记录另查 `evidence_ok`、`coverage`、`fault`，雷达组还需核对 `xyz_all_air_samples`。L0 沿用原有记录方式，缺少高频定位评估时相应字段留空。时间连续性与[降落专项检查](touchdown.md)采用同一规则。
 
 ## 5. 位姿、外参与时钟
 

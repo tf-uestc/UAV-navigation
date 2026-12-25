@@ -48,6 +48,14 @@ DROP05 在上锁后关闭话题时出现一次回调竞态，已让 FAST-LIVO2 �
 * 这次专项将 PX4 高度峰值误差不超过 0.20 m、反弹上界不超过 0.10 m、比力低于 16 g、定位样本覆盖超过 98%、外部融合状态正常、无定位故障和障碍物接触、确认落地上锁作为仿真回归检查。阈值供本次排查使用，未作为真实飞机的安全标准。
 * `px4-impact.csv` 前 8 行为此前 L2、L3 的飞控日志，顺序与 [原始逐轮表](trials.csv) 对应，后面按 DROP 编号排列。以仿真真值接近地面后垂向速度首次低于 0.15 m/s 为参考点，记录前后各 35 ms 的机体系 Z 比力，以及前 60 ms 和后 40 ms 的向下速度。ULog 采样和上图的接近时刻不同。
 
+## 接地记录完整性复核
+
+用 `a81e0fc` 的评分代码重新检查 DROP01 至 DROP09。九轮记录的时间覆盖率最低为 99.8454%，定位最大采样间隔为 52 ms。原配置 DROP01 超出阈值，DROP02 通过，调整后的七轮全部通过。原始误差数值和逐轮结论保持不变。[明细表](touchdown.csv)末尾补充覆盖率、最大间隔、全程与降落窗口的完整性标记。
+
+* `matched_fraction` 仅表示收到的估计样本中能对齐到仿真真值的比例。新 `coverage` 以真值首尾时间差为分母，累加相邻匹配样本间隔不超过 150 ms 的时长。人工构造的 10 秒记录在接地前后漏掉 101 个样本，剩余 400 个均可匹配，实际只覆盖 79.6% 的时长，复核判为失败。
+* `evidence_ok` 检查真值、导航估计、PX4 反馈的最大间隔均不超过 150 ms，定位健康状态有效且间隔不超过 350 ms。包含窗口首尾的缺口。降落专项还要求 `descent_complete`，单独用降落请求至任务结束的时间复核，至少覆盖首次接地后 1.5 秒。独立 IMU 的接地窗口同样检查两端和中间的间隔。
+* 上述限制是本次 Gazebo 采样配置的离线判据。正常导航的任务成功、记录完整性与接地表现分列，便于判断失败原因。
+
 ## 复现
 
 按[部署说明](usage.md)准备 Jetson 仿真环境及环境变量，确保没有其他 ROS 会话和实机设备接入。以下命令只使用模拟数据。每次指定新目录，先确认本次已落地和上锁，再停止本次仿真。
@@ -56,7 +64,7 @@ DROP05 在上锁后关闭话题时出现一次回调竞态，已让 FAST-LIVO2 �
 cd ~/UAV-navigation-localization
 R="$PHASE2_SITL_INSTALL"
 RUN="pad-$(date +%Y%m%d-%H%M%S)"
-UAV_LOC_TEST=landing-pad UAV_LIO_CONTACT=compliant python3 run.py \
+UAV_LIO_CONTACT=compliant python3 run.py --localization-test landing-pad \
   --platform gazebo --localization fast_livo --imu internal --camera d435i \
   --scene warehouse --seed 241 --policy A --out "$R/$RUN"
 grep -q 'landed and disarmed' "$R/$RUN/warehouse/A/clear-left/seed-241/ground.txt" \
@@ -64,6 +72,6 @@ grep -q 'landed and disarmed' "$R/$RUN/warehouse/A/clear-left/seed-241/ground.tx
 python3 tools/localization/landing_report.py "$R" "$R/landing-report" "$RUN"
 ```
 
-* `UAV_LIO_CONTACT=stock` 使用原接触配置。将 `UAV_LOC_TEST` 改为 `landing` 可复跑仓库地面或 `--scene two_room_backpacks` 穿门后降落。相机可切换 `default` 或 `d435i`。
+* `UAV_LIO_CONTACT=stock` 使用原接触配置。将 `--localization-test landing-pad` 改为 `--localization-test landing` 可复跑仓库地面或 `--scene two_room_backpacks` 穿门后降落。相机可切换 `default` 或 `d435i`。执行前清除旧版环境变量 `UAV_LOC_TEST`。
 * 用 `python3 tools/localization/landing_report.py "$R" "$R/landing-report" DROP0{1..9}` 复算本次专项。包含同一落点和相机的两种接触配置时生成对照图。脚本保留原配置的异常结果，新配置不达标时退出码为 1。
 * 可选的 ULog 分析需 pyulog。将选定的仿真日志放在单独目录下，用 `python3 tools/localization/impact_ulog.py px4-impact.csv logs/*.ulg` 输出接地窗口数据。

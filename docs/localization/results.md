@@ -1,6 +1,8 @@
 # Jetson 上的雷达惯性定位与导航实验
 
-> 这份报告保留历史实验结果。之后的 [FAST-LIVO2 降落专项](touchdown.md) 列出了接地冲击、对照测试和新的仿真参数。专项数据不改变下文的原始成功率。
+> 这份报告保留历史实验结果。之后的 [FAST-LIVO2 降落专项](touchdown.md) 列出了接地冲击、对照测试和新的仿真参数。专项数据不改变下文的原始成功率。[同版本 8 轮回归](regression.md)单独记录修复后的表现。
+>
+> 使用 `a81e0fc` 离线复算原 16 轮和 T06，任务结果及原有误差指标一致。历史 CSV 的 `coverage` 对应新评分器的 `matched_fraction`，新版 `coverage` 是时间覆盖率。原 12 轮有高频真值的记录均通过连续性检查。
 
 2026 年 12 月 25 日 · Jetson Orin Nano Developer Kit（aarch64）· ROS 1 Noetic · Gazebo Classic · PX4 SITL · 策略 A
 
