@@ -80,6 +80,12 @@ class FlightExecutor:
         rospy.Subscriber('/mavros/state', State, self.capture, 'state', queue_size=1)
         rospy.Subscriber('/mavros/extended_state', ExtendedState, self.capture, 'landed', queue_size=1)
         rospy.Subscriber('/mavros/local_position/odom', Odometry, self.capture, 'odom', queue_size=1)
+        # The autopilot still owns control feedback. Navigation has an
+        # independent freshness gate, including during an active trajectory.
+        self.loc_source = os.environ.get("UAV_LOCALIZATION","legacy")
+        self.loc_at = None
+        if self.loc_source != "legacy":
+            rospy.Subscriber('/uav/localization/status',String,self.localization,queue_size=1)
         rospy.Subscriber('/uav/flight/command', String, self.command, queue_size=20)
         rospy.Subscriber('/uav/planning/readiness', String, self.readiness, queue_size=1)
         rospy.Subscriber('/uav/planning/result', String, self.plan_result, queue_size=20)
@@ -180,6 +186,21 @@ class FlightExecutor:
     def planner_ready(self, wall):
         return self.planner is not None and wall-self.planner_at < .7
 
+    def localization(self, msg):
+        valid = False
+        try:
+            report = json.loads(msg.data)
+            valid = (report['source'] == self.loc_source and report['valid'] is True
+                     and -.05 <= rospy.get_time()-report['stamp'] <= .35)
+        except (ValueError, TypeError, KeyError):
+            pass
+        with self.lock:
+            self.loc_at = time.monotonic() if valid else None
+
+    def localization_ready(self, wall):
+        return (getattr(self,'loc_source','legacy') == 'legacy' or
+                self.loc_at is not None and wall-self.loc_at < .55)
+
     def readiness(self, msg):
         try:
             data = json.loads(msg.data)
@@ -241,6 +262,8 @@ class FlightExecutor:
             wall = time.monotonic()
             fb = self.feedback(wall, rospy.Time.now().to_sec())
             if not fb or fb.pose_age > .5:
+                return
+            if command not in ('LAND','HOVER') and not self.localization_ready(wall):
                 return
             if command == 'LAND' and self.owned:
                 self.revoke(fb, 'land_requested', seq)
@@ -442,6 +465,10 @@ class FlightExecutor:
                 fb = self.feedback(wall, now, confirm_disarmed_landing=True)
                 healthy = fb is not None and fb.pose_age <= .5 and self.graph and wall-self.graph_at < 1.
                 previous_mode = self.bridge.mode
+                located = self.localization_ready(wall)
+                if self.owned and healthy and not located and previous_mode not in ('FAILED','LANDING','COMPLETE'):
+                    self.revoke(fb,'navigation_odometry_lost')
+                    self.request_landing(fb,wall)
                 if (self.owned and healthy and self.bridge.mode in ('HOLD','TRACK')
                         and not self.inside_fence(fb.position,margin=.25)):
                     self.revoke(fb,'measured_pose_outside_fence')
@@ -519,7 +546,7 @@ class FlightExecutor:
                     active = self.control.buffer.active
                     self.status.publish(String(data=json.dumps(dict(
                         flight_session_id=self.session, seq=self.sequence, mode=self.bridge.mode, status_at=wall,
-                        ready=healthy, owner=self.graph, reason=self.bridge.reason or self.stop_reason,
+                        ready=healthy and located, owner=self.graph, reason=self.bridge.reason or self.stop_reason,
                         yaw_reference=(self.bridge.goal if self.bridge.mode=='TRACK' else
                                        self.bridge.anchor).yaw if self.bridge.anchor else None,
                         context=self.control.buffer.context, trajectory_id=active.traj_id if active else None,

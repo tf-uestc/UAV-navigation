@@ -44,9 +44,9 @@ def generate(folder, iris, build, camera, imu, lidar):
             ET.SubElement(plugin,k).text=str(v)
     model.write(folder/"iris.sdf")
     imu_lidar = inverse(mounting(im)) @ mounting(laser)
-    optical_body = mounting(spec["xyz_rpy"])
-    optical_body[:3,:3] = optical_body[:3,:3] @ [[0,0,1],[-1,0,0],[0,-1,0]]
-    cam_lidar = inverse(optical_body) @ mounting(laser)
+    body_optical = mounting(spec["xyz_rpy"])
+    body_optical[:3,:3] = body_optical[:3,:3] @ [[0,0,1],[-1,0,0],[0,-1,0]]
+    cam_lidar = inverse(body_optical) @ mounting(laser)
     settings = dict(camera=camera, imu=imu, body_imu=im, body_lidar=laser, body_camera=spec["xyz_rpy"],
                     extrin_calib=dict(extrinsic_T=imu_lidar[:3,3].tolist(),
                                       extrinsic_R=imu_lidar[:3,:3].ravel().tolist(),

@@ -39,7 +39,7 @@ if [[ "${UAV_LOCALIZATION:-legacy}" != legacy ]]; then
   iris_file="$OUT/iris.sdf"
   export GAZEBO_MODEL_PATH="$OUT/models:$GAZEBO_MODEL_PATH"
   export UAV_MAVROS_TF=false
-  export UAV_CAM_XYZ="$(/usr/bin/python3 -c 'import json,sys; print(*json.load(open(sys.argv[1]))["body_camera"][:3])' "$OUT/rig.json")"
+  export UAV_CAM_POSE="$(/usr/bin/python3 -c 'import json,sys; a=json.load(open(sys.argv[1]))["body_camera"]; print(*a[:3],*a[3:][::-1])' "$OUT/rig.json")"
 fi
 export GAZEBO_PLUGIN_PATH="/opt/ros/noetic/lib:$libdir/gazebo-11/plugins:$GAZEBO_PLUGIN_PATH"
 export LD_LIBRARY_PATH="$libdir/gazebo-11/plugins:/opt/ros/noetic/lib:$LD_LIBRARY_PATH"

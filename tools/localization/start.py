@@ -38,7 +38,6 @@ def start_lio(ws, dest, rig, imu):
 
 
 def main(dest, source):
-    import threading
     # Background shells can mark SIGINT ignored. Let rospy handle it explicitly.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     rospy.init_node("uav_localization")
