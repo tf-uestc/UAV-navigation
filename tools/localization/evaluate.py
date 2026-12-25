@@ -48,6 +48,18 @@ def evaluate(group,scene,seed):
     if scene=="warehouse":
         row.update(success=bool(rc==0 and flight.get("passed") and done and clear),
                    target_m=flight.get("object_error"),reason=flight.get("failure",""))
+        review=d/"run/instance-check"
+        if (review/"identity.json").exists():
+            ident=load(review/"identity.json")
+            row["identity_verdict"]=ident["verdict"]
+            if ident.get("subject") and ident.get("reference"):
+                eye=np.array(load(review/"views.json")["frames"][0]["pose"][:2])
+                def endpoint(item):
+                    xy=np.array([item["x"],item["y"]])
+                    ray=eye-xy
+                    length=np.linalg.norm(ray)
+                    return xy+ray/max(.001,length)*min(.6,.35*length)
+                row["reference_span_m"]=np.linalg.norm(endpoint(ident["subject"])-endpoint(ident["reference"]))
     else:
         grade=load(d/"grade.json")
         result=grade["row"]
@@ -126,12 +138,14 @@ def main(argv=None):
     args=p.parse_args(argv)
     out=args.output
     out.mkdir(parents=True,exist_ok=True)
-    from tools.localization.figures import route,grid
+    from tools.localization.figures import route,grid,panorama
     if args.qualification:
         d=args.root/args.qualification/"two_room_backpacks/A/clear-left/seed-241"
         metrics,track=qualification(d,out)
         print(args.qualification,metrics)
         route(d,track,out/"qualification.png")
+        if metrics.get("all_views"):
+            panorama(d/"run",out/"views.jpg")
     rows=[]
     for name in args.groups:
         group=args.root/name

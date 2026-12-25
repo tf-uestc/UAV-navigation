@@ -114,6 +114,32 @@ def route(d,track,out):
     save(out,a)
 
 
+def panorama(run,out):
+    a=np.full((952,1544,3),BG,np.uint8)
+    txt(a,34,47,"Through the doorway   /   8 synchronized RGB-D observations",.91,INK,2)
+    txt(a,36,82,"Gazebo   /   D435i equivalent   /   optical depth (m)   /   black = no valid return",.53,GREY)
+    scale=np.tile(np.linspace(0,255,300,dtype=np.uint8),(16,1))
+    a[41:57,1196:1496]=cv2.applyColorMap(scale,cv2.COLORMAP_VIRIDIS)
+    for k in range(6):
+        txt(a,1192+59*k,79,str(2*k),.44,GREY)
+    frames=json.loads((run/"views.json").read_text())["frames"]
+    for i,frame in enumerate(frames):
+        x,y=36+372*(i%4),112+412*(i//4)
+        rgb=cv2.imdecode(np.frombuffer((run/(frame["id"]+".jpg")).read_bytes(),np.uint8),1)
+        z=np.load(run/(frame["id"]+".npz"))["depth"]
+        bad=~np.isfinite(z)|(z<=0)
+        z[bad]=0.
+        depth=cv2.applyColorMap(np.uint8(np.clip(z*25.5,0,255)),cv2.COLORMAP_VIRIDIS)
+        depth[bad]=0
+        txt(a,x,y+12,"%02d   /   %+5.1f deg"%(i+1,np.degrees(frame["pose"][3])),.56,INK,1)
+        txt(a,x+239,y+12,"t %.2f s"%frame["stamp"],.45,GREY)
+        a[y+27:y+291,x:x+352]=cv2.resize(rgb,(352,264),interpolation=cv2.INTER_AREA)
+        # A central horizontal strip is displayed at the same scale as the RGB.
+        a[y+294:y+388,x:x+352]=cv2.resize(depth[155:326],(352,94),interpolation=cv2.INTER_NEAREST)
+    txt(a,36,944,"Each depth strip shows rows 155-325 of the corresponding 640 x 480 image.",.44,GREY)
+    out.write_bytes(cv2.imencode(".jpg",a,[cv2.IMWRITE_JPEG_QUALITY,92])[1].tobytes())
+
+
 def grid(rows,out):
     a=np.full((169+338*(len(rows)//4),1640,3),BG,np.uint8)
     txt(a,34,46,"Strategy A    /    Paired flight trials",1.05,INK,2)
