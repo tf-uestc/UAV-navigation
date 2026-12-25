@@ -98,7 +98,8 @@ def route(d,track,out):
             txt(a,x-47,v+4,"%.2f"%tick,.43,GREY)
         xx=x+w*(t-t[0])/(t[-1]-t[0])
         for name,stamp,_ in events[:-1]:
-            u=round(np.interp(stamp,t,xx))
+            # Older Jetson NumPy can return a float from round(np.float64).
+            u=int(np.rint(np.interp(stamp,t,xx)))
             cv2.line(a,(u,y),(u,y+h),LINE,1)
             txt(a,u,y-9,name[:2] if "land" not in name else "L",.42,INK)
         for data,col,width in [(truth,SEA,4),(est,ORANGE,2)]:
@@ -160,7 +161,7 @@ def grid(rows,out):
         else:
             asset=d/"run/map.png"
             if not asset.exists():
-                asset=next((d/"run").rglob("view0.jpg"),None)
+                asset=next(iter(sorted((d/"run").rglob("view0.jpg"))),None)
             if asset:
                 src=cv2.imdecode(np.frombuffer(asset.read_bytes(),np.uint8),1)
                 z=min(353/src.shape[1],211/src.shape[0])
