@@ -1,4 +1,10 @@
 {
+  "sitl_contact": {
+    "profile": "compliant",
+    "kp": 15000.0,
+    "kd": 110.0,
+    "max_vel": 0.15
+  },
   "mid360": {
     "xyz_rpy": [0.12,0.0,0.05,3.141592653589793,0.0,0.0],
     "stride": 4,

@@ -14,6 +14,41 @@ def pose(values):
     return " ".join(str(x) for x in values)
 
 
+def contact_model(folder, iris, model, config):
+    """Resolve only this instance's Iris include. Never edit the installed model."""
+    profile=os.environ.get("UAV_LIO_CONTACT",config["profile"])
+    if profile=="stock":
+        return dict(profile=profile)
+    if profile!="compliant":
+        raise ValueError("invalid FAST-LIVO2 SITL contact profile")
+    include=model.find(".//include[uri='model://iris']/uri")
+    if include is None:
+        raise ValueError("expected the PX4 Iris include")
+    src=iris.parent.parent/"iris"
+    body=ET.parse(src/"iris.sdf")
+    ode=body.find("./model/link[@name='base_link']/collision[@name='base_link_inertia_collision']/surface/contact/ode")
+    if ode is None:
+        raise ValueError("missing Iris body contact surface")
+    # Spread the collision impulse across ODE ticks at 250 Hz. The stock
+    # rigid constraint can exceed the simulated PX4 accelerometer's 16 g.
+    applied=dict(profile=profile)
+    for key in ("kp","kd","max_vel"):
+        value=float(config[key])
+        if not 0 < value < float("inf"):
+            raise ValueError("invalid contact parameter "+key)
+        field=ode.find(key)
+        if field is None:
+            field=ET.SubElement(ode,key)
+        field.text=str(value)
+        applied[key]=value
+    dest=folder/"models"/"iris_lio_contact"
+    dest.mkdir(parents=True)
+    (dest/"model.config").write_bytes((src/"model.config").read_bytes())
+    body.write(dest/"iris.sdf")
+    include.text="model://iris_lio_contact"
+    return applied
+
+
 def generate(folder, iris, build, camera, imu, lidar):
     cfg = json.loads((ROOT / "configs/localization/rig.yaml").read_text())
     scan, module = build / "scan.csv", build / "plugin/libuav_mid360.so"
@@ -22,6 +57,7 @@ def generate(folder, iris, build, camera, imu, lidar):
         raise ValueError("missing sensor module or invalid beam table")
     spec = cfg["camera"][camera]
     model = ET.parse(iris)
+    contact=contact_model(folder,iris,model,cfg["sitl_contact"]) if lidar else None
     model.find(".//include[uri='model://depth_camera']/pose").text = pose(spec["xyz_rpy"])
     if camera == "d435i":
         source = ROOT / "simulation/px4_gazebo_classic/models/depth_camera"
@@ -52,6 +88,8 @@ def generate(folder, iris, build, camera, imu, lidar):
                                       extrinsic_R=imu_lidar[:3,:3].ravel().tolist(),
                                       Rcl=cam_lidar[:3,:3].ravel().tolist(),
                                       Pcl=cam_lidar[:3,3].tolist()))
+    if contact is not None:
+        settings["sitl_contact"]=contact
     (folder/"rig.json").write_text(json.dumps(settings, indent=2))
     return settings
 
