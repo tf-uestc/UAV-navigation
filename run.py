@@ -10,10 +10,11 @@ from navigation_core.policies import POLICIES, SETTINGS
 
 def parser():
     p = argparse.ArgumentParser(description="Navigation experiments. Use --dry-run for an offline preview.")
-    p.add_argument("--platform", choices=["gazebo", "airsim"], required=True)
+    p.add_argument("--platform", choices=["gazebo", "airsim", "real"], required=True)
+    p.add_argument("--check-only", action="store_true", help="read-only ROS topic audit on real platform")
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
-    p.add_argument("--scene", required=True)
+    p.add_argument("--scene")
     p.add_argument("--localization", choices=["legacy","mavros","fast_livo"])
     p.add_argument("--camera", choices=["default","d435i"])
     p.add_argument("--imu", choices=["internal","fcu"])
@@ -41,6 +42,17 @@ def parser():
 
 
 def make_plan(a):
+    if a.platform=="real":
+        if not a.check_only or a.localization!="fast_livo" or a.camera!="d435i" or any((
+            a.scene,a.mode,a.benchmark,a.condition,a.out,a.imu,a.mirror,a.port is not None,
+            a.limit is not None,a.model,a.cohort,a.max_actions is not None,a.call_limit is not None,
+            a.seed is not None,a.policy!="A"
+        )):
+            raise ValueError("only --platform real --check-only --localization fast_livo --camera d435i is supported")
+        from adapters.real.check import profile
+        return dict(read_only=True,profile=profile())
+    if a.check_only or not a.scene:
+        raise ValueError("simulators require --scene and do not accept --check-only")
     air = a.platform == "airsim"
     if air and any((a.localization,a.camera,a.imu)):
         raise ValueError("sensor profiles are for Gazebo only")
@@ -115,6 +127,9 @@ def main(argv=None):
         return 0
     if not sys.platform.startswith("linux"):
         p.error("live trials require Linux. Use --dry-run on Windows")
+    if a.platform=="real":
+        from adapters.real.check import audit
+        return audit()
     if a.platform == "gazebo":
         from adapters.gazebo.launch import batch
 

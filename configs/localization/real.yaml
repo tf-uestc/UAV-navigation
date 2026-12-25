@@ -1,0 +1,11 @@
+{
+  "ros_topics": {
+    "lio": "/aft_mapped_to_init",
+    "propagated": "/LIVO2/imu_propagate",
+    "rgb": "/camera/color/image_raw",
+    "depth": "/camera/aligned_depth_to_color/image_raw",
+    "info": "/camera/color/camera_info"
+  },
+  "body_from_imu_xyz_rpy": null,
+  "body_from_camera_xyz_rpy": null
+}
