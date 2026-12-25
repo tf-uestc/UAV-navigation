@@ -73,10 +73,7 @@ else
   echo "Unknown core mode" >&2; exit 2
 fi
 source "$build/runtime.env"
-set -a
-source "$UAV_SECRET_ENV"
-if [[ -n "${PHASE2_MODEL_OVERRIDE:-}" ]]; then export VLM_MODEL="$PHASE2_MODEL_OVERRIDE"; fi
-set +a
+unset UAV_ODOM_TOPIC UAV_CAM_FOCAL
 case "${PHASE2_LAYOUT:-right}" in
   right) layout_args=(--held-out --mirror);;
   left) layout_args=(--held-out);;
@@ -102,12 +99,45 @@ if [[ -n "${PHASE2_SCENE:-}" ]]; then
 fi
 if [[ "$boot" == warm ]]; then layout_args+=(--replace); fi
 /usr/bin/python3 "$proj/tools/phase2/install_scene.py" "${layout_args[@]}" >"$dest/world.log"
+localizer=""; recorder=""
+if [[ "${UAV_LOCALIZATION:-legacy}" != legacy ]]; then
+  test "$boot" = cold
+  export UAV_ODOM_TOPIC=/uav/localization/odom
+  /usr/bin/python3 "$proj/tools/localization/start.py" "$dest" "$UAV_LOCALIZATION" >"$dest/localization.log" 2>&1 &
+  localizer=$!
+  trap 'kill -INT "$localizer" 2>/dev/null || true' EXIT
+  for i in {1..180}; do
+    kill -0 "$localizer"
+    test ! -f "$dest/localization-ready" || break
+    sleep .25
+  done
+  test -f "$dest/localization-ready"
+  /usr/bin/python3 "$proj/tools/localization/record.py" "$dest" >"$dest/record.log" 2>&1 &
+  recorder=$!
+  trap 'kill -INT "$localizer" "$recorder" 2>/dev/null || true' EXIT
+  for i in {1..80}; do
+    kill -0 "$recorder"
+    test ! -s "$dest/focal" || break
+    sleep .25
+  done
+  test -s "$dest/focal"
+  export UAV_CAM_FOCAL="$(cat "$dest/focal")"
+  (cd "$proj" && sha256sum adapters/localization/*.py tools/localization/*.{py,sh} simulation/localization/*.cpp configs/localization/*.yaml) >>"$dest/source-sha256.txt"
+fi
+if [[ -z "${UAV_LOC_TEST:-}" ]]; then
+  set -a
+  source "$UAV_SECRET_ENV"
+  if [[ -n "${PHASE2_MODEL_OVERRIDE:-}" ]]; then export VLM_MODEL="$PHASE2_MODEL_OVERRIDE"; fi
+  set +a
+fi
 if [[ -n "${PHASE2_POLICY:-}" ]]; then
   export PHASE2_CALL_LEDGER="$dest/provider.jsonl"
   export PYTHONPATH="$proj/tools/phase2/trial_meter:${PYTHONPATH:-}"
   touch "$PHASE2_CALL_LEDGER"
 fi
-roslaunch uav_vln_bringup segment_verified.launch with_detector:=true standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
+detector=true
+if [[ -n "${UAV_LOC_TEST:-}" ]]; then detector=false; fi
+roslaunch uav_vln_bringup segment_verified.launch with_detector:="$detector" standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
 launch=$!
 contacts=""; images=""; truth=""; event=""
 cleanup() {
@@ -120,6 +150,9 @@ cleanup() {
     kill -TERM "$launch" 2>/dev/null || true
     wait "$launch" || true
     echo 'landed and disarmed' >"$dest/ground.txt"
+    for pid in "$recorder" "$localizer"; do
+      if test -n "$pid"; then kill -INT "$pid" 2>/dev/null || true; wait "$pid" || true; fi
+    done
   else
     echo 'Landing unconfirmed, leaving executor running' >&2
   fi
@@ -146,6 +179,7 @@ test -f "$dest/contacts-ready.json"
 trial_script="${PHASE2_WAREHOUSE_SRC:-$proj}/tools/phase2/flight_trial.py"
 if [[ "$fixture" == rooms ]]; then trial_script="$proj/tools/phase2/room_trial.py"; fi
 if [[ "${PHASE2_QUALIFY:-0}" == 1 ]]; then trial_script="$proj/tools/phase2/qualify_backpacks.py"; fi
+if [[ -n "${UAV_LOC_TEST:-}" ]]; then trial_script="$proj/tools/localization/trajectory.py"; fi
 timer=()
 if [[ -n "${PHASE2_WALL_LIMIT:-}" ]]; then
   timer=(timeout --signal=INT --kill-after=90 "${PHASE2_WALL_LIMIT}s")

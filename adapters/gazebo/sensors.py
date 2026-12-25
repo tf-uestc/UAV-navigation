@@ -58,6 +58,8 @@ class LiveSearch:
         if delta < math.radians(3):
             return
         time.sleep(1.1)
+        if not -.1 <= (rospy.Time.now()-t.odom.header.stamp).to_sec() <= .3:
+            raise RuntimeError("stale odometry before turn")
         seq = t.flight["seq"] + 1
         self.flight.publish(
             String(

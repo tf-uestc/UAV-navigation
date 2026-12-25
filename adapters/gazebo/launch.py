@@ -74,6 +74,7 @@ def batch(a):
         args, env = command(
             dest, a.scene, a.policy, a.condition, a.mirror, a.seed + i, a.max_actions, a.call_limit, a.model
         )
+        env.update(UAV_LOCALIZATION=a.localization, UAV_CAMERA=a.camera, UAV_IMU=a.imu)
         result = subprocess.call(args, env=env)
         if result:
             return result

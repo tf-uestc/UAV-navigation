@@ -14,6 +14,9 @@ def parser():
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
     p.add_argument("--scene", required=True)
+    p.add_argument("--localization", choices=["legacy","mavros","fast_livo"])
+    p.add_argument("--camera", choices=["default","d435i"])
+    p.add_argument("--imu", choices=["internal","fcu"])
     p.add_argument("--mode", choices=load("uav_on")["modes"], help="AirSim camera schedule")
     p.add_argument("--condition", help="Gazebo scene variant")
     p.add_argument("--mirror", action="store_true", help="mirror the Gazebo layout")
@@ -39,6 +42,14 @@ def parser():
 
 def make_plan(a):
     air = a.platform == "airsim"
+    if air and any((a.localization,a.camera,a.imu)):
+        raise ValueError("sensor profiles are for Gazebo only")
+    if not air:
+        a.localization = a.localization or "legacy"
+        a.camera = a.camera or "default"
+        if a.localization != "fast_livo" and (a.imu or a.camera != "default"):
+            raise ValueError("explicit camera and IMU variants require fast_livo")
+        a.imu = a.imu or "internal"
     cfg = load("uav_on" if air else "gazebo")
     if a.limit is None:
         a.limit = 20 if a.cohort else 1

@@ -1,0 +1,72 @@
+"""T1..T7 localization qualification, only through the guarded SITL executor."""
+import json
+import math
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import time
+
+import rospy
+from gazebo_msgs.srv import GetWorldProperties
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+from adapters.gazebo.sensors import Trial, LiveSearch, decode
+
+
+def main(dest):
+    dest.mkdir()
+    rospy.init_node("localization_qualification")
+    if not (rospy.get_param("/use_sim_time",False) and
+            rospy.get_param("/mavros/fcu_url","")=="udp://:14540@127.0.0.1:14580" and
+            "iris_depth_camera" in rospy.ServiceProxy("/gazebo/get_world_properties",GetWorldProperties)().model_names):
+        raise RuntimeError("local Gazebo SITL only")
+    t=Trial(SimpleNamespace(mock=False,live=True,target="test",yaw=None))
+    t.initial()
+    live=LiveSearch(t,dest)
+    log=dict(events=[],passed=False)
+    def mark(label):
+        log["events"].append([label,rospy.get_time(),decode(t.odom.pose.pose)])
+        print(log["events"][-1],flush=True)
+        (dest/"flight.json").write_text(json.dumps(log,indent=2))
+
+    def move(x,y,up=False):
+        mission=t.new("loc",takeoff=up,waypoint=(x,y,1.6))
+        done=t.wait_phase(mission,("DONE","FAILED"),95)
+        if done["phase"]!="DONE":
+            raise RuntimeError("waypoint: "+str(done.get("reason")))
+        time.sleep(1)
+
+    try:
+        mark("T1-still")
+        rospy.sleep(6.)
+        mark("T2-up")
+        origin,yaw=decode(t.odom.pose.pose)
+        x,y=origin[:2]
+        move(x,y,True)
+        mark("T3-out-back")
+        move(x+1.1,y)
+        move(x,y)
+        mark("T4-yaw")
+        for i in range(1,5):
+            live.turn(yaw+i*math.pi/2)
+        mark("T5-square")
+        for dx,dy in [(0,.75),(.8,.75),(.8,0),(0,0)]:
+            live.turn(math.atan2(y+dy-decode(t.odom.pose.pose)[0][1],x+dx-decode(t.odom.pose.pose)[0][0]))
+            move(x+dx,y+dy)
+        mark("T6-door")
+        live.turn(0)
+        move(x+3.1,y+.15)
+        mark("T7-eight")
+        live.survey()
+        mark("T2-land")
+        log["passed"]=True
+    except Exception as exc:
+        log["failure"]=repr(exc)
+    finally:
+        t.stop_and_land()
+        log["grounded"]=not t.state.armed and t.landed.landed_state==1
+        mark("end")
+    return 0 if log["grounded"] and log["passed"] else 1
+
+
+if __name__=="__main__":
+    raise SystemExit(main(Path(sys.argv[1])))
