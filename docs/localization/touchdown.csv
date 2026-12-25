@@ -1,0 +1,10 @@
+﻿trial,profile,scene,surface,camera,peak_body_g,px4_land_peak_m,lio_land_peak_m,px4_whole_peak_m,lio_ate_m,rebound_upper_m,final_z_m,impact_s,descent_to_end_s,ev_count,fusion_ok,contacts_ok,disarmed,passed,revision,coverage,max_gap_ms,evidence_ok,descent_complete
+DROP01,stock,warehouse,pad,d435i,18.552639,1.643938,0.241394,1.643938,0.067848,0.4857,0.074565,58.372,12.192,8,True,True,True,False,5ad9a9f565a740b79939240da7b2c1c5ba7f6bce,0.999584,40.0,True,True
+DROP02,stock,warehouse,floor,d435i,13.164228,0.054376,0.159855,0.06232,0.064499,0.024159,0.054865,74.52,5.464,11,True,True,True,True,0a9f0150875ab8f2653e6f66444417004042ea16,0.998528,44.0,True,True
+DROP03,compliant,warehouse,floor,d435i,12.242472,0.056613,0.154771,0.069231,0.064239,0.011577,0.053746,75.064,4.992,11,True,True,True,True,0a669203c6239edfc4155faedddbf5734b7bbf03,0.999049,44.0,True,True
+DROP04,compliant,warehouse,pad,d435i,12.723693,0.124835,0.117771,0.124835,0.040376,0.024388,0.073746,58.132,5.144,7,True,True,True,True,b29c125ad3e2c45e8749110691c2a0f0a0b81716,0.999049,44.0,True,True
+DROP05,compliant,two_room_backpacks,floor,default,13.87146,0.146602,0.1501,0.146602,0.058539,0.01708,0.053746,69.788,5.44,9,True,True,True,True,b29c125ad3e2c45e8749110691c2a0f0a0b81716,0.998454,52.0,True,True
+DROP06,compliant,two_room_backpacks,floor,d435i,14.574878,0.143845,0.16617,0.143845,0.058279,0.023952,0.053746,69.964,5.308,9,True,True,True,True,b29c125ad3e2c45e8749110691c2a0f0a0b81716,0.9991,44.0,True,True
+DROP07,compliant,warehouse,floor,default,12.309601,0.055577,0.156144,0.060781,0.065461,0.013948,0.053746,74.588,5.62,11,True,True,True,True,b29c125ad3e2c45e8749110691c2a0f0a0b81716,0.999766,48.0,True,True
+DROP08,compliant,warehouse,pad,default,12.47183,0.123901,0.102908,0.123901,0.040683,0.022802,0.073746,57.848,5.444,7,True,True,True,True,b29c125ad3e2c45e8749110691c2a0f0a0b81716,0.998668,48.0,True,True
+DROP09,compliant,two_room_backpacks,floor,d435i,12.823608,0.14219,0.147871,0.14219,0.059495,0.006943,0.053746,70.12,5.112,9,True,True,True,True,cef92aa61944b60939f37e3294b683b124fdfe06,0.999357,48.0,True,True

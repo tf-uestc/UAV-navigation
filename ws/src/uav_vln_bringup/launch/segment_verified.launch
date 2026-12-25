@@ -33,6 +33,7 @@
     <arg name="max_result_age" value="$(arg detection_timeout)"/>
   </include>
   <node pkg="uav_vln_bringup" type="segment_mission.py" name="segment_mission" output="screen" required="true">
+    <remap from="/mavros/local_position/odom" to="$(optenv UAV_ODOM_TOPIC /mavros/local_position/odom)"/>
     <param name="standoff" value="$(arg standoff)"/>
     <param name="height" value="$(arg height)"/>
     <param name="visual_takeoff_height" value="$(arg visual_takeoff_height)"/>

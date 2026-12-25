@@ -48,7 +48,9 @@ class Trial:
             rospy.Subscriber(topic,String,self.json_cb,label,queue_size=30)
         rospy.Subscriber('/mavros/state',State,self.fcu_cb,queue_size=10)
         rospy.Subscriber('/mavros/extended_state',ExtendedState,self.landed_cb,queue_size=2)
-        rospy.Subscriber('/mavros/local_position/odom',Odometry,self.odom_cb,queue_size=8)
+        import os
+        rospy.Subscriber(os.environ.get('UAV_ODOM_TOPIC','/mavros/local_position/odom'),
+                         Odometry,self.odom_cb,queue_size=8)
         rospy.Subscriber('/uav/goal_pose',PoseStamped,self.pose_cb,'goal_pose',queue_size=10)
         rospy.Subscriber('/mavros/setpoint_position/local',PoseStamped,self.pose_cb,'setpoint',queue_size=10)
         rospy.Subscriber('/mavros/setpoint_raw/target_local',PositionTarget,self.target_cb,queue_size=10)

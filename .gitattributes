@@ -8,5 +8,6 @@
 *.txt text eol=lf
 
 docs/deployment/records/** -text -diff
+docs/localization/*.csv text eol=lf
 
 external/ego-planner/*.patch -text -diff

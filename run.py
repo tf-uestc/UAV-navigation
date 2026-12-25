@@ -10,10 +10,16 @@ from navigation_core.policies import POLICIES, SETTINGS
 
 def parser():
     p = argparse.ArgumentParser(description="Navigation experiments. Use --dry-run for an offline preview.")
-    p.add_argument("--platform", choices=["gazebo", "airsim"], required=True)
+    p.add_argument("--platform", choices=["gazebo", "airsim", "real"], required=True)
+    p.add_argument("--check-only", action="store_true", help="read-only ROS topic audit on real platform")
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
-    p.add_argument("--scene", required=True)
+    p.add_argument("--scene")
+    p.add_argument("--localization", choices=["legacy","mavros","fast_livo"])
+    p.add_argument("--localization-test", choices=["sequence", "landing", "landing-pad"],
+                   help="Gazebo only, run a fixed LIO trajectory without VLM calls")
+    p.add_argument("--camera", choices=["default","d435i"])
+    p.add_argument("--imu", choices=["internal","fcu"])
     p.add_argument("--mode", choices=load("uav_on")["modes"], help="AirSim camera schedule")
     p.add_argument("--condition", help="Gazebo scene variant")
     p.add_argument("--mirror", action="store_true", help="mirror the Gazebo layout")
@@ -38,7 +44,30 @@ def parser():
 
 
 def make_plan(a):
+    if a.localization_test and a.platform != "gazebo":
+        raise ValueError("--localization-test requires Gazebo")
+    if a.platform == "gazebo" and os.environ.get("UAV_LOC_TEST"):
+        raise ValueError("unset UAV_LOC_TEST and use --localization-test for a dedicated test")
+    if a.platform=="real":
+        if not a.check_only or a.localization!="fast_livo" or a.camera!="d435i" or any((
+            a.scene,a.mode,a.benchmark,a.condition,a.out,a.imu,a.mirror,a.port is not None,
+            a.limit is not None,a.model,a.cohort,a.max_actions is not None,a.call_limit is not None,
+            a.seed is not None,a.policy!="A"
+        )):
+            raise ValueError("only --platform real --check-only --localization fast_livo --camera d435i is supported")
+        from adapters.real.check import profile
+        return dict(read_only=True,profile=profile())
+    if a.check_only or not a.scene:
+        raise ValueError("simulators require --scene and do not accept --check-only")
     air = a.platform == "airsim"
+    if air and any((a.localization,a.camera,a.imu)):
+        raise ValueError("sensor profiles are for Gazebo only")
+    if not air:
+        a.localization = a.localization or "legacy"
+        a.camera = a.camera or "default"
+        if a.localization != "fast_livo" and (a.imu or a.camera != "default"):
+            raise ValueError("explicit camera and IMU variants require fast_livo")
+        a.imu = a.imu or "internal"
     cfg = load("uav_on" if air else "gazebo")
     if a.limit is None:
         a.limit = 20 if a.cohort else 1
@@ -84,6 +113,15 @@ def make_plan(a):
     from adapters.gazebo.launch import options
 
     condition, count = options(a.scene, a.condition, a.max_actions)
+    if a.localization_test:
+        if (a.localization != "fast_livo" or a.imu != "internal" or a.policy != "A"
+                or a.limit != 1 or a.mirror or a.seed != 241 or condition != "clear"
+                or a.scene not in ("two_room_backpacks", "warehouse")
+                or (a.localization_test == "sequence" and a.scene != "two_room_backpacks")):
+            raise ValueError("use fast_livo, internal IMU, A, clear left, seed 241, one trial; "
+                             "sequence requires two_room_backpacks, landing also permits warehouse")
+        a.condition, a.call_limit, a.model = condition, 0, None
+        return dict(unit="fixed localization trajectory", detector=False, seconds=cfg["seconds"])
     a.max_actions, a.condition = count, condition
     return dict(
         unit="observation move" if a.scene == "warehouse" else "search steps",
@@ -104,6 +142,9 @@ def main(argv=None):
         return 0
     if not sys.platform.startswith("linux"):
         p.error("live trials require Linux. Use --dry-run on Windows")
+    if a.platform=="real":
+        from adapters.real.check import audit
+        return audit()
     if a.platform == "gazebo":
         from adapters.gazebo.launch import batch
 

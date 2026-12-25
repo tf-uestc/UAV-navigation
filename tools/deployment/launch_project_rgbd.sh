@@ -33,6 +33,14 @@ libdir="/usr/lib/$(gcc -print-multiarch)"
 export GAZEBO_MODEL_DATABASE_URI=''
 source "$PX4/Tools/simulation/gazebo-classic/setup_gazebo.bash" "$PX4" "$PX4/build/px4_sitl_default"
 export GAZEBO_MODEL_PATH="$PROJECT/simulation/px4_gazebo_classic/models:$GAZEBO_MODEL_PATH"
+iris_file="$PX4/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_depth_camera/iris_depth_camera.sdf"
+if [[ "${UAV_LOCALIZATION:-legacy}" != legacy ]]; then
+  /usr/bin/python3 "$PROJECT/tools/localization/render_rig.py" "$OUT" "$iris_file" "$UAV_RUNTIME_HOME"
+  iris_file="$OUT/iris.sdf"
+  export GAZEBO_MODEL_PATH="$OUT/models:$GAZEBO_MODEL_PATH"
+  export UAV_MAVROS_TF=false
+  export UAV_CAM_POSE="$(/usr/bin/python3 -c 'import json,sys; a=json.load(open(sys.argv[1]))["body_camera"]; print(*a[:3],*a[3:][::-1])' "$OUT/rig.json")"
+fi
 export GAZEBO_PLUGIN_PATH="/opt/ros/noetic/lib:$libdir/gazebo-11/plugins:$GAZEBO_PLUGIN_PATH"
 export LD_LIBRARY_PATH="$libdir/gazebo-11/plugins:/opt/ros/noetic/lib:$LD_LIBRARY_PATH"
 export PX4_SIM_MODEL=gazebo-classic_iris_depth_camera
@@ -92,11 +100,25 @@ import rospy
 rospy.init_node('wait_project_gazebo', anonymous=True, disable_signals=True)
 rospy.wait_for_service('/gazebo/get_world_properties', timeout=60)
 PY
-timeout 45 gz model --spawn-file="$PX4/Tools/simulation/gazebo-classic/sitl_gazebo-classic/models/iris_depth_camera/iris_depth_camera.sdf" \
+timeout 45 gz model --spawn-file="$iris_file" \
   --model-name=iris_depth_camera -x 1.01 -y 0.98 -z 0.83 -Y "${UAV_SPAWN_YAW:-0}"
 (
-  cd "$PX4/build/px4_sitl_default/rootfs"
-  exec "$PX4/build/px4_sitl_default/bin/px4" -d "$PX4/build/px4_sitl_default/etc"
+  sitl="$PX4/build/px4_sitl_default"
+  args=()
+  if [[ "${UAV_LOCALIZATION:-legacy}" != legacy ]]; then
+    mkdir "$OUT/px4-root"
+    cd "$OUT/px4-root"
+    if [[ "$UAV_LOCALIZATION" == fast_livo ]]; then
+      # Apply to this new SITL instance only. GPS initializes the ground anchor.
+      sed '/^\. px4-rc.params$/a param set EKF2_EV_CTRL 3\nparam set EKF2_HGT_REF 3' "$sitl/etc/init.d-posix/rcS" > "$OUT/rcS"
+      grep -qx 'param set EKF2_EV_CTRL 3' "$OUT/rcS"
+      grep -qx 'param set EKF2_HGT_REF 3' "$OUT/rcS"
+      args=(-s "$OUT/rcS")
+    fi
+  else
+    cd "$sitl/rootfs"
+  fi
+  exec "$sitl/bin/px4" -d "${args[@]}" "$sitl/etc"
 ) > "$OUT/px4.log" 2>&1 &
 PX4_PID=$!
 roslaunch uav_vln_bringup mavros_px4_sitl.launch \

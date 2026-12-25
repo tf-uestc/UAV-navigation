@@ -1,6 +1,8 @@
 # UAV-navigation · 跨平台实验
 
-这个分支从 `feat/uav-on` 的 [d57412f](https://github.com/tf-uestc/UAV-navigation/commit/d57412fd98a5d309d452419e02479f9e1bf1106e) 建立。通过 `run.py` 选择 Gazebo 或 AirSim、场景和 A 至 G 策略。核心算法、平台执行和评测分别维护。旧启动方式保留。
+`feat/localization` 从 `feat/refactor` 的 `af47dce` 建立。在 Gazebo 中可切换原始链路、统一 MAVROS 里程计和 FAST-LIVO2 雷达惯性定位。AirSim 入口及 A 至 G 策略保持独立。实机仅开放只读输入检查。
+
+[定位配置和复现实验](docs/localization/usage.md) · [合并前 8 轮回归](docs/localization/regression.md) · [历史 16 轮实测与失败分析](docs/localization/results.md) · [降落专项](docs/localization/touchdown.md)
 
 [安装和完整教程](docs/refactor/usage.md) · [架构图、迁移表与 A 至 G](docs/refactor/architecture.md) · [验证记录](docs/refactor/validation.md) · [完整文件树](docs/refactor/tree.txt) · [阶段总结](docs/阶段性总结/阶段总结.docx)
 
@@ -11,11 +13,13 @@
 ```bash
 python run.py --help
 python run.py --platform gazebo --policy A --scene warehouse --dry-run
+python run.py --platform gazebo --localization fast_livo --camera d435i --policy A --scene two_room_backpacks --dry-run
+python run.py --platform gazebo --localization fast_livo --scene two_room_backpacks --localization-test sequence --dry-run
 python run.py --platform airsim --benchmark uav_on --policy A --scene CabinLake --mode official4 --dry-run
 python run.py --platform airsim --benchmark uav_on --policy D --scene CabinLake --mode rot8 --cohort cabinlake20 --dry-run
 ```
 
-在已配置的 Linux 仿真环境中，按教程准备场景、凭据与独立输出目录后再去掉 `--dry-run`。默认仅一轮，`--cohort cabinlake20` 使用历史固定 20 条任务。实际运行会调用模型。`adapters/real` 仅定义接口。
+在已配置的 Linux 仿真环境中，按教程准备场景、凭据与独立输出目录后再去掉 `--dry-run`。默认仅一轮，`--cohort cabinlake20` 使用历史固定 20 条任务。实际导航实验会调用模型。带 `--localization-test` 的固定轨迹专项关闭检测和模型调用。旧环境变量 `UAV_LOC_TEST` 已停用，使用前请清除。
 
 ## 本次交付
 
@@ -27,7 +31,9 @@ python run.py --platform airsim --benchmark uav_on --policy D --scene CabinLake 
 | `configs/` | 场景、默认预算、相机模式、策略与固定任务清单 |
 | `tests/`、`tools/regression/` | 离线测试与历史回放 |
 
-Windows 上共 219 项测试通过。CabinLake 80 轮和两房间背包 42 轮均已离线复核。历史记录说明旧版本的实验表现，重构后尚待 Linux 实际仿真。以下为历次开发记录，当前操作请优先使用上面的教程。
+Jetson 上已经完成 Gazebo 七项动作验收及策略 A 的 16 轮冷启动对照。雷达惯性定位在 8 轮导航中的三维均方根误差平均为 5.63 厘米。针对当时出现的飞控高度反馈偏差，后续仅调整了 FAST-LIVO2 仿真的机体接触模型。[降落专项的 7 轮回归](docs/localization/touchdown.md)均通过降落检查，实机尚未验证。
+
+下文为历史开发记录。CabinLake 80 轮和双房间背包 42 轮为原有离线复核数据。当前分支的操作请优先参考[定位使用说明](docs/localization/usage.md)。
 
 ---
 
