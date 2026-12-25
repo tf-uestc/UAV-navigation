@@ -97,7 +97,19 @@ def quality(data):
                  coverage=stats["matched"]/len(series),
                  fault=next((r[3]["fault"] for r in data["health"] if r[3]["fault"]),None))
     if data.get("px4"):
-        stats["px4_ate_m"]=errors(*track(data,"px4")[:5])["ate_m"]
+        controller=track(data,"px4")
+        stats["px4_ate_m"]=errors(*controller[:5])["ate_m"]
+        times,actual,_,feedback=controller[:4]
+        z_error=feedback[:,2]-actual[:,2]
+        peak=int(np.argmax(np.abs(z_error)))
+        stats.update(px4_peak_dz_m=float(z_error[peak]),
+                     px4_peak_truth_z_m=float(actual[peak,2]),
+                     px4_peak_before_end_s=float(times[-1]-times[peak]))
+        airborne=actual[:,2]>.4
+        if airborne.any():
+            stats["px4_air_ate_m"]=rms(np.linalg.norm(feedback[airborne]-actual[airborne],axis=1))
+            end=np.flatnonzero(airborne)[-1]
+            stats["px4_post_air_max_abs_dz_m"]=float(np.abs(z_error[end:]).max())
     if data.get("scan"):
         scan=data["scan"]
         stats["scan_hz"]=(len(scan)-1)/(scan[-1][0]-scan[0][0]) if len(scan)>1 else None

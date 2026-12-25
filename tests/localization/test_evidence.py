@@ -54,6 +54,22 @@ class Audit(unittest.TestCase):
         self.assertAlmostEqual(m["rpe_1s_m"],1.,places=2)
         self.assertGreater(m["max_m"],3.)
 
+    def test_controller_descent_error_is_separate_from_navigation(self):
+        from copy import deepcopy
+        d=self.motion()
+        d["px4"]=deepcopy(d["estimate"])
+        for key in ("truth","estimate","px4"):
+            for row in d[key][-20:]:
+                row[3][2]-=.9
+        d["px4"][-10][3][2]-=1.5
+        m,_=quality(d)
+        self.assertAlmostEqual(m["ate_m"],0.)
+        self.assertAlmostEqual(m["px4_air_ate_m"],0.)
+        self.assertGreater(m["px4_ate_m"],.1)
+        self.assertAlmostEqual(m["px4_peak_truth_z_m"],.1)
+        self.assertAlmostEqual(m["px4_peak_dz_m"],-1.5)
+        self.assertAlmostEqual(m["px4_post_air_max_abs_dz_m"],1.5)
+
     def test_no_extrapolation_across_truth_dropout(self):
         d=self.motion()
         del d["truth"][50:100]

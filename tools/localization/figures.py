@@ -128,7 +128,8 @@ def panorama(run,out):
         x,y=36+372*(i%4),112+412*(i//4)
         rgb=cv2.imdecode(np.frombuffer((run/(frame["id"]+".jpg")).read_bytes(),np.uint8),1)
         z=np.load(run/(frame["id"]+".npz"))["depth"]
-        bad=~np.isfinite(z)|(z<=0)
+        z[~np.isfinite(z)]=0.
+        bad=z<=0
         z[bad]=0.
         depth=cv2.applyColorMap(np.uint8(np.clip(z*25.5,0,255)),cv2.COLORMAP_VIRIDIS)
         depth[bad]=0
