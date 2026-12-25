@@ -50,6 +50,7 @@ class Bridge:
         require_sim()
         self.source, self.rig = source, rig
         self.lock = threading.RLock()
+        self.closing = False
         self.guard = Guard()
         self.tf = tf2_ros.TransformBroadcaster()
         self.pub = rospy.Publisher(OUT, Odometry, queue_size=5)
@@ -60,11 +61,17 @@ class Bridge:
         self.last_seen = self.scan_stamp = self.last_pub = self.last_ev = 0
         self.subs = [rospy.Subscriber(RAW,Odometry,self.raw,queue_size=10)]
         if source == "fast_livo":
+            rospy.on_shutdown(self.stop_publishing)
             self.ev = rospy.Publisher("/mavros/vision_pose/pose",PoseStamped,queue_size=3)
             self.subs.extend([
                 rospy.Subscriber(imu_topic, Imu, self.inertial,queue_size=20),
                 rospy.Subscriber("/aft_mapped_to_init",Odometry,self.scan,queue_size=5),
                 rospy.Subscriber("/LIVO2/imu_propagate",Odometry,self.propagated,queue_size=10)])
+
+    def stop_publishing(self):
+        # Wait for the current propagation callback before ROS closes /tf.
+        with self.lock:
+            self.closing = True
 
     def raw(self, m):
         if (m.header.frame_id,m.child_frame_id)!=("map","base_link"):
@@ -121,6 +128,8 @@ class Bridge:
 
     def submit(self,m):
         with self.lock:
+            if self.closing:
+                return
             t = m.header.stamp.to_sec()
             try:
                 if not self.guard.accept(t,rospy.get_time(),pose(m),vector(m.twist.twist.linear),
@@ -148,5 +157,6 @@ class Bridge:
                 self.guard.fault=self.guard.fault or "stream_stalled"
             state=dict(source=self.source,valid=self.count>=20 and not self.guard.fault,
                        samples=self.count,scans=self.scans,stamp=self.last_pub,fault=self.guard.fault)
-            self.status.publish(String(data=json.dumps(state)))
+            if not self.closing:
+                self.status.publish(String(data=json.dumps(state)))
             return state
