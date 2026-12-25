@@ -44,8 +44,13 @@ def main(dest):
         move(x,y,True)
         mark("T3-out-back")
         move(x+1.1,y)
+        # The depth map only certifies observed free space. Look behind
+        # before attempting a return through the camera's former blind spot.
+        live.turn(math.pi)
+        rospy.sleep(1.)
         move(x,y)
         mark("T4-yaw")
+        yaw=decode(t.odom.pose.pose)[1]
         for i in range(1,5):
             live.turn(yaw+i*math.pi/2)
         mark("T5-square")
