@@ -2,7 +2,7 @@
 import csv
 import hashlib
 import json
-from .state import read, save
+from .state import publish, read, save
 
 
 def checksum(path):
@@ -58,7 +58,7 @@ def table(path, rows):
         writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for row in rows for k in row)))
         writer.writeheader()
         writer.writerows(rows)
-    temp.replace(path)
+    publish(temp, path)
 
 
 def checkpoint(q, final=False):

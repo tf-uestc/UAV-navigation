@@ -11,11 +11,23 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
+def publish(temp, path):
+    """Keep the previous snapshot intact while a Windows reader holds it open."""
+    for attempt in range(7):
+        try:
+            temp.replace(path)
+            return
+        except PermissionError as exc:
+            if attempt == 6 or getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(0.02 * 2**attempt)
+
+
 def save(path, value):
     path = Path(path)
     tmp = path.with_name(path.name + ".new")
     tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf8")
-    tmp.replace(path)
+    publish(tmp, path)
 
 
 def read(path):

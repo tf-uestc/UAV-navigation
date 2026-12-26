@@ -3,10 +3,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from benchmarks.common.results import seal, verified
 from benchmarks.common.scheduler import run, exclusive
-from benchmarks.common.state import Queue, lines, read
+from benchmarks.common.state import Queue, lines, read, publish
 from benchmarks.common.worker import classify
 
 
@@ -86,6 +87,26 @@ class Scheduling(unittest.TestCase):
         self.assertEqual(len(set(sum(runs,[]))),102)
         self.assertEqual(len(q.attempts()),102)
         self.assertTrue(all(j["state"]=="COMPLETED" and j["success"]==0 for j in q.jobs()))
+
+    @patch("benchmarks.common.state.time.sleep")
+    def test_windows_snapshot_lock(self, sleep):
+        temp = Mock()
+        locked = PermissionError("reader still active")
+        locked.winerror = 5
+        temp.replace.side_effect = [locked, locked, None]
+        publish(temp, self.path / "trials.csv")
+        self.assertEqual(temp.replace.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+        temp.reset_mock()
+        temp.replace.side_effect = locked
+        with self.assertRaises(PermissionError):
+            publish(temp, self.path / "progress.json")
+        self.assertEqual(temp.replace.call_count, 7)
+        temp.reset_mock()
+        temp.replace.side_effect = PermissionError("different error")
+        with self.assertRaises(PermissionError):
+            publish(temp, self.path / "trials.csv")
+        self.assertEqual(temp.replace.call_count, 1)
 
     def test_mock_102(self):
         cfg = config(102)
