@@ -19,7 +19,8 @@ from navigation_core.exploration.scoring import check_segments, gain, supported_
 from navigation_core.memory.target_belief import point
 from .dataset import arguments, digest, read, save, selected, table
 from .diagnostics import error
-from .episode import states, optional
+from .episode import states
+from .replay import fingerprint_of
 
 
 def experiments(variants, sensitivity=False):
@@ -112,6 +113,8 @@ def profile(ep, strict, settings):
     receipt = read(strict/"episodes"/(ep.slug+".json"))
     if receipt["status"]!="strict":
         raise ValueError("strict input verification required")
+    if receipt["fingerprint"] != fingerprint_of(ep, receipt["revision"]):
+        raise ValueError("recording or runtime changed, repeat strict verification")
     tape = []
     contexts = {parallax: Adaptive("B0", "discrete", preview, overrides={"parallax":parallax})
                 for parallax in {conf.get("overrides", {}).get("parallax", SPEC["discrete"]["parallax"])

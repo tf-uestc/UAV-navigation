@@ -42,15 +42,33 @@ def check_segments(grid, points, cfg, departing=False):
     """Densely resample each *executed* segment, including endpoints, without clipping outliers."""
     if len(points) < 2:
         return False, "no_translation", 0.
+    if not all(math.isfinite(v) for p in points for v in p[:2]):
+        return False, "outside", 0.
     cells = [grid.cell(p) for p in points]
     if not all(grid.inside(c) for c in cells):
         return False, "outside", 0.
     sampled = []
-    for (x, y), (u, v) in zip(cells, cells[1:]):
+    for i, ((x, y), (u, v)) in enumerate(zip(cells, cells[1:])):
         if (x, y) == (u, v):
             continue
         n = 4*max(abs(x-u), abs(y-v)) + 1
-        sampled.append(np.linspace((x, y), (u, v), n).round().astype(int))
+        if cfg["look_steps"]:
+            # Keep fractional endpoints. At a cell corner, conservatively
+            # require both neighboring cells as well as the centerline.
+            ab = grid.mid + (np.asarray([p[:2] for p in points[i:i+2]])-grid.origin)*[1/grid.res,-1/grid.res]
+            line = np.linspace(ab[0], ab[1], n+4).round().astype(int)
+            diagonal = np.nonzero(np.all(np.diff(line,axis=0)!=0,axis=1))[0]
+            for a,b in ((diagonal, diagonal+1),(diagonal+1, diagonal)):
+                col, row = line[a,0],line[b,1]
+                if (not np.all(grid.seen[row,col]) or np.any(grid.wall[row,col])
+                        or not np.all(np.isfinite(grid.clear[row,col]))):
+                    return False, "corner", 0.
+                if not np.all(grid.free[row,col]):
+                    if not departing or np.any(grid.clear[row,col] < cfg["min_departure"]):
+                        return False, "inflation", 0.
+            sampled.append(line)
+        else:
+            sampled.append(np.linspace((x, y), (u, v), n).round().astype(int))
     if not sampled:
         return False, "no_translation", 0.
     x, y = np.vstack(sampled).T

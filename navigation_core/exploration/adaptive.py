@@ -17,7 +17,7 @@ def allow_recovery(folder, exc):
     if str(exc) != "bounded cloud retries exhausted; see receipts":
         return False
     rows = [json.loads(f.read_bytes()) for f in sorted(folder.glob("cloud-*.json"))]
-    return bool(rows and all(r.get("http")==200 and "reply" in r and r.get("invalid") for r in rows))
+    return len(rows) == 2 and all(r.get("http")==200 and "reply" in r and r.get("invalid") for r in rows)
 
 
 def abstention():
@@ -151,9 +151,12 @@ class Adaptive:
         loop = repeats >= cfg["repeat_limit"] or (
             repeats and self.history and math.dist(origin[:2],self.history[-1][:2]) > cfg["visit_radius"])
         self.history.append(list(origin))
-        belief = self.belief.update(target, origin, index)
         rejected = bool(decision.get("rejected"))
-        pref = decision.get("site")
+        # An exhausted proposal must not smuggle a raw detection or a preference into memory.
+        if rejected:
+            target = None
+        belief = self.belief.update(target, origin, index)
+        pref = None if rejected else decision.get("site")
         selected = next((s for s in sites if s["id"]==pref), None)
         log = dict(variant=self.name, index=index, origin=list(origin), budget=remaining, calls_left=calls_left,
                    events=[], candidates=[], preferred=pref, belief=belief, loop=bool(loop))
@@ -180,6 +183,9 @@ class Adaptive:
         if ("halt_only" in features and selected and not rejected) or not (
                 rejected or features & {"rank","escape","look"}):
             return done(original())
+        if self.discrete and calls_left < 2 and (rejected or not selected):
+            log["events"].append("no_recheck_budget")
+            return done(dict(kind="halt", reason="call_limit"))
         rows = self.evaluate(grid, origin, sites, memory, pref, remaining, index, False)
         log["candidates"] = rows
         valid_rows = [r for r in rows if r["feasible"]]
@@ -199,7 +205,9 @@ class Adaptive:
                 log["events"].append("active_look")
                 return done(dict(kind="look", count=cfg["look_steps"], reason="loop" if loop else "no_route"))
         if features == {"look"}:
-            return done(original() if chosen else dict(kind="halt",reason="no_site"))
+            # This control changes only active observation. Ranking and the
+            # fallback safety gates are evaluated separately in B2/B3/B7.
+            return done(original())
         if not valid_rows:
             return done(dict(kind="halt",reason="no_site"))
         if chosen and "rank" not in features and not loop:

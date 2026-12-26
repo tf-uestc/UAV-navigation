@@ -85,13 +85,17 @@ def replay(ep, work):
                 matched_calls=tape.count, request_chain=digest(tape.hashed), frames=survey.records)
 
 
-def run(ep, out, resume, revision):
-    cv2.setNumThreads(1)
-    path = out / "episodes" / (ep.slug + ".json")
+def fingerprint_of(ep, revision):
     stamps = sorted((p.parent.name, p.name, s.st_size, s.st_mtime_ns)
                     for p in [ep.folder / "actions.json", *ep.folder.glob("step-*/*")]
                     for s in [p.stat()])
-    fingerprint = digest([stamps, ep.metrics, ep.task, revision, cv2.__version__, np.__version__])
+    return digest([stamps, ep.metrics, ep.task, revision, cv2.__version__, np.__version__])
+
+
+def run(ep, out, resume, revision):
+    cv2.setNumThreads(1)
+    path = out / "episodes" / (ep.slug + ".json")
+    fingerprint = fingerprint_of(ep, revision)
     if path.is_file():
         if not resume or read(path).get("fingerprint") != fingerprint:
             raise ValueError("output exists or inputs changed, choose a fresh --out")

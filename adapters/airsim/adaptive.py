@@ -106,6 +106,7 @@ def navigate_adaptive(flight, camera, policy, root, calls, variant):
         write_json(folder/"adaptive.json",result)
         policy.history.append(folder)
         action = result["action"]
-        policy.branches.extend(s for s in sites if s["id"] != action.get("site"))
+        selected = action.get("site") if action["kind"]=="visit" else decision.get("site")
+        policy.branches.extend(s for s in sites if s["id"] != selected)
         execute(flight, action)
     raise EndEpisode("step_limit")
