@@ -35,6 +35,11 @@ def install(path):
             log.flush()
         if count >= limit:
             raise RuntimeError("Experiment provider call limit")
+        budget = os.environ.get("UAV_SIM_BUDGET_FILE")
+        if budget:
+            from spending_guard import update
+            update(budget, tag, payload=payload)
+            kwargs["allow_redirects"] = False
         end = dict(event="finish",tag=tag)
         try:
             response = original(session, method, url, **kwargs)
@@ -46,10 +51,13 @@ def install(path):
             end["error"] = type(exc).__name__
             raise
         finally:
+            if budget:
+                end["cumulative_yuan"] = update(budget, tag, usage=end.get("usage"))
             with open(path,"a") as log:
                 fcntl.flock(log,fcntl.LOCK_EX)
                 log.write(json.dumps(dict(end,time=time.time()))+"\n")
     requests.Session.request = metered
+    requests.Session.uav_trial_meter = True
 
 
 if os.environ.get("PHASE2_CALL_LEDGER"):

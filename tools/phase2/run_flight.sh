@@ -149,12 +149,16 @@ if [[ -n "${PHASE2_POLICY:-}" ]]; then
   export PHASE2_CALL_LEDGER="$dest/provider.jsonl"
   export PYTHONPATH="$proj/tools/phase2/trial_meter:${PYTHONPATH:-}"
   touch "$PHASE2_CALL_LEDGER"
+  if [[ -n "${UAV_SIM_BUDGET_FILE:-}" ]]; then
+    test -f "$UAV_SIM_BUDGET_FILE"
+    /usr/bin/python3 -c 'import requests, spending_guard, os; assert requests.Session.uav_trial_meter and os.environ["VLM_MODEL"] == spending_guard.MODEL'
+  fi
 fi
 detector=true
 if [[ -n "$loc_test" ]]; then detector=false; fi
 roslaunch uav_vln_bringup segment_verified.launch with_detector:="$detector" standoff:=2.4 height:=1.6 require_known_space:=true require_sitl_heading:=true >"$dest/launch.log" 2>&1 &
 launch=$!
-contacts=""; images=""; truth=""; event=""
+contacts=""; images=""; truth=""; event=""; movie=""
 cleanup() {
   trap - EXIT
   if ! ground; then
@@ -171,9 +175,13 @@ cleanup() {
   else
     echo 'Landing unconfirmed, leaving executor running' >&2
   fi
-  for proc in "$contacts" "$images" "$truth" "$event"; do if test -n "$proc"; then kill -TERM "$proc" 2>/dev/null || true; wait "$proc" || true; fi; done
+  for proc in "$contacts" "$images" "$truth" "$event" "$movie"; do if test -n "$proc"; then kill -TERM "$proc" 2>/dev/null || true; wait "$proc" || true; fi; done
 }
 trap cleanup EXIT
+if [[ "${UAV_SIM_RECORD:-0}" == 1 ]]; then
+  /usr/bin/python3 "$proj/tools/experiments/adaptive/camera_record.py" "$dest" >"$dest/movie.log" 2>&1 &
+  movie=$!
+fi
 if [[ "${PHASE2_SCENE:-}" == two_room_backpacks ]]; then
   export PHASE2_OBSERVATION_BARRIER="$dest"
   /usr/bin/python3 "$proj/tools/phase2/scene_event_monitor.py" "$dest" "${PHASE2_CONDITION:-clear}" "${PHASE2_ROOM_SEED:-241}" "${PHASE2_LAYOUT:-right}" >"$dest/event.log" 2>&1 &
