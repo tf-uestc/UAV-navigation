@@ -72,6 +72,14 @@ class Search:
         self.branches = []
         self.reviewed = []
         self.started = time.monotonic()
+        self.adaptive = None
+        variant = os.environ.get("UAV_SIM_VARIANT", "B0")
+        if variant != "B0":
+            from navigation_core.exploration.adaptive import Adaptive
+            if self.log["arm"] != "A" or variant not in ("B1", "B2", "B3", "B7", "B8"):
+                raise ValueError("unsupported simulation navigation variant")
+            self.adaptive = Adaptive(variant, "continuous")
+            self.log["variant"] = variant
 
     def save(self):
         self.log["elapsed_s"] = round(time.monotonic() - self.started, 2)
@@ -229,9 +237,16 @@ class Search:
             write_json(folder / "choices.json", options)
             self.log["stage"] = "interpret"
             self.save()
-            decision, target, landmarks = observe(
-                folder, self.args.target, options, self.memory, self.args.mode, self.verifier
-            )
+            try:
+                decision, target, landmarks = observe(
+                    folder, self.args.target, options, self.memory, self.args.mode, self.verifier
+                )
+            except RuntimeError as exc:
+                from navigation_core.exploration.adaptive import allow_recovery, abstention
+                if (not self.adaptive or "repair" not in self.adaptive.features
+                        or not allow_recovery(folder, exc)):
+                    raise
+                decision, target, landmarks = abstention()
             write_json(folder / "decision.json", dict(decision=decision, target=target, landmarks=landmarks))
             merge(self.memory, landmarks, index)
             write_json(folder / "memory.json", self.memory)
@@ -239,10 +254,38 @@ class Search:
             row["reason"] = decision.get("reason")
             self.history.append(folder)
             if target:
+                if self.adaptive:
+                    write_json(folder / "adaptive.json",
+                               dict(variant=self.adaptive.name, events=[], candidates=[],
+                                    action=dict(kind="confirm", reason="continuous_terminal_controller")))
                 self.log["stage"] = "confirm"
                 self.save()
                 if self.confirm(target, row):
                     self.log.update(found=True, outcome="target_confirmed")
+                    return
+            if self.adaptive:
+                from navigation_core.interfaces import Observation
+                from navigation_core.exploration.scoring import supported_grid
+                observation = Observation.load(folder)
+                origin = list(self.visited[-1]) + observation.frames[0].pose.values()[2:]
+                if math.dist(origin[:2], self.pos()[:2]) > .25:
+                    row["adaptive"] = "resurvey_after_motion"
+                    continue
+                grid = supported_grid(folder, origin, (), False)
+                result = self.adaptive.plan(origin, grid, options, decision, None, self.memory,
+                                            self.args.steps-index, None, excluded=self.excluded)
+                chosen = result["action"]
+                row["adaptive"] = chosen
+                write_json(folder / "adaptive.json", result)
+                if chosen["kind"] == "visit":
+                    decision = dict(decision)
+                    decision["site"] = chosen["site"]
+                    if not any(o["id"]==chosen["site"] for o in options):
+                        xy = chosen["route"][-1]
+                        options.append(dict(id=chosen["site"], route=chosen["route"], x=xy[0], y=xy[1],
+                                            path_m=math.dist(origin[:2], xy), gain=0))
+                elif options or decision.get("rejected"):
+                    self.log["outcome"] = "no_reachable_unobserved_view"
                     return
             if not options:
                 judged = self.verifier.previous if self.verifier and self.verifier.previous else folder

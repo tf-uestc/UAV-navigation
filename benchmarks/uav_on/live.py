@@ -173,8 +173,9 @@ def trial(cfg,job,folder):
     started = time.monotonic()
     client = Instrumented(port,folder)
     calls = Calls(cfg["call_limit"],Transport(folder))
-    trace,reason = run_one(client,task["start_pose"],instruction(task),job["policy"],
-                           cfg["mode"],folder,calls,cfg["max_actions"])
+    variant = job["policy"] if cfg.get("variants") else None
+    trace,reason = run_one(client,task["start_pose"],instruction(task),"A" if variant else job["policy"],
+                           cfg["mode"],folder,calls,cfg["max_actions"],variant)
     bills = list(lines(folder/"billing.jsonl"))
     if reason == "schema_failure" and bills and bills[-1]["status"] != 200:
         raise RuntimeError("VLM transport")
@@ -201,10 +202,11 @@ def launch(a):
     tasks = selected(a)
     cfg = manifest(a,tasks)
     cfg.pop("policy")
-    jobs = ordered(tasks,a.policies,a.scene)
+    labels = cfg.get("variants") or a.policies
+    jobs = ordered(tasks,labels,a.scene)
     cfg.update(backend="airsim",jobs=jobs,port=a.port,data=str(a.data.resolve()),
                git=os.environ.get("UAV_ON_REVISION"),settings_sha=checksum(a.ue_settings),
-               engine_sha=checksum(a.ue_bin),policies=a.policies)
+               engine_sha=checksum(a.ue_bin),policies=labels)
     return run(cfg,a.out,a.workers,a.resume,6 if a.pilot else None,
                factory=lambda index:Engine(index,a),cores=a.cores)
 

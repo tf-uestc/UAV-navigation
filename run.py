@@ -15,6 +15,9 @@ def parser():
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
     p.add_argument("--policies", nargs="+", choices=POLICIES)
+    variants = tuple(load("adaptive")["variants"])
+    p.add_argument("--variant", choices=variants, help="one optional A navigation experiment")
+    p.add_argument("--variants", nargs="+", choices=variants, help="paired AirSim experiments (dynamic)")
     p.add_argument("--schedule", choices=("serial","dynamic"), default="serial")
     p.add_argument("--workers", type=int)
     p.add_argument("--cores", type=int, default=12, help="CPU quota for utilization")
@@ -54,6 +57,14 @@ def parser():
 
 
 def make_plan(a):
+    if a.variant or a.variants:
+        if (a.platform=="real" or a.policy!="A" or a.policies or a.localization_test
+                or a.mode not in (None, "official4") or a.pilot):
+            raise ValueError("variants require A with default observation protocol, without a pilot")
+        if a.variants and (a.variant or a.schedule!="dynamic" or len(set(a.variants))!=len(a.variants)):
+            raise ValueError("provide unique --variants in dynamic mode only")
+        if a.platform=="gazebo" and (a.scene=="warehouse" or a.variant in ("B4","B5","B6")):
+            raise ValueError("use a room scene and a shared exploration variant")
     if a.schedule == "dynamic":
         if a.platform != "airsim":
             raise ValueError("dynamic scheduling requires AirSim")
@@ -131,7 +142,7 @@ def make_plan(a):
 
         info = dict(unit="fixed actions", rpc="127.0.0.1", annotation="missing")
         if a.schedule == "dynamic":
-            info.update(total=a.limit*len(a.policies),ports=list(range(a.port,a.port+a.workers)))
+            info.update(total=a.limit*len(a.variants or a.policies),ports=list(range(a.port,a.port+a.workers)))
         if (a.data / "valset" / (a.scene + ".json")).is_file():
             info.update(annotation="verified", episodes=[str(t["episode_id"]) for t in selected(a)])
         elif a.cohort:

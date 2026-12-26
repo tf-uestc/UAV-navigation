@@ -16,7 +16,7 @@ SCALE = 5.0
 RES = SCALE * 0.1
 
 
-def rasterize(folders, center):
+def rasterize(folders, center, allow_saturated=True):
     """Ray carve at flight height. A downward image alone never clears a horizontal path."""
     free = np.zeros((201, 201), np.uint8)
     wall = np.zeros_like(free)
@@ -36,6 +36,8 @@ def rasterize(folders, center):
             usable = (z > 0.22) & np.isfinite(z) & (np.abs(pts[..., 2] - center[2]) < 1.0)
             # AirSim's saturated sky is not a depth-supported object or obstacle.
             hit = usable & (z < views["max_depth"])
+            if not allow_saturated:
+                usable = hit
             local = cell(pts[hit])
             inside = local[((local >= 0) & (local < 201)).all(axis=1)]
             wall[inside[:, 1], inside[:, 0]] = 1

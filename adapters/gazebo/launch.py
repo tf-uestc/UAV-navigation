@@ -83,6 +83,7 @@ def batch(a):
             dest, a.scene, a.policy, a.condition, a.mirror, a.seed + i, a.max_actions, a.call_limit, a.model
         )
         env.update(UAV_LOCALIZATION=a.localization, UAV_CAMERA=a.camera, UAV_IMU=a.imu)
+        env["UAV_SIM_VARIANT"] = getattr(a, "variant", None) or "B0"
         if a.localization_test:
             # Keep only the launcher and destination, never mix in mission flags.
             args = args[:3] + ["--localization-test", a.localization_test]

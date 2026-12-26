@@ -21,7 +21,7 @@ class SearchPolicy:
         self.instruction = instruction
         self.history, self.memory, self.visited, self.branches = [], [], [], []
 
-    def decide(self, folder):
+    def prepare(self, folder):
         origin = Observation.load(folder).origin.values()
         self.visited.append(origin[:2])
         sites, canvas = scaled_candidates(folder, self.history, self.visited)
@@ -51,6 +51,10 @@ class SearchPolicy:
                     break
         cv2.imwrite(str(folder / "map.png"), canvas)
         write_json(folder / "choices.json", sites)
+        return sites
+
+    def decide(self, folder):
+        sites = self.prepare(folder)
         decision, target, marks = observe(folder, self.instruction, sites, self.memory, "A", self.verifier)
         merge(self.memory, marks, len(self.history))
         self.history.append(folder)

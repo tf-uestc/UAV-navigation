@@ -7,6 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load(name):
-    if name not in ("policies", "gazebo", "uav_on"):
+    if name not in ("policies", "gazebo", "uav_on", "adaptive"):
         raise ValueError("unknown configuration")
     return json.loads((ROOT / "configs" / (name + ".yaml")).read_bytes())
