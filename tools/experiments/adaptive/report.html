@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:">
+<title>自主探索导航研究 · CabinLake 与 Jetson</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f7;color:#153246;font:15px/1.68 system-ui,"Microsoft YaHei",sans-serif}main,header>div{max-width:1220px;margin:auto;padding:23px 4%}header{background:#102f42;color:white}a{color:#066b68;text-decoration-thickness:1px;text-underline-offset:4px}header a{color:#a5e8d8}nav,.filters,.links{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between;border-bottom:1px solid #466174;padding-bottom:14px}nav strong,h3,.eyebrow{letter-spacing:.07em}h1{margin:27px 0 8px;font-size:clamp(24px,3vw,38px);line-height:1.32}h2{font-size:23px;line-height:1.42;margin:5px 0 12px}h3{font-size:15px}p{max-width:80ch;margin:8px 0 16px}.lead{color:#d0e1e9;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin:24px 0 12px;gap:18px}.kpis>div{border-top:2px solid #459c9a;padding-top:12px;color:#c2dbe5;font-size:14px}.kpis b{font-size:28px;margin:0 0 5px;color:white;font-weight:650;display:block;line-height:1.35}.kpis small{display:block;color:#b8cfd9}
+section{margin:12px 0 40px;scroll-margin:10px}.eyebrow{color:#07736d;font-weight:650;font-size:13px}.split{display:grid;grid-template-columns:1.16fr 1fr;gap:24px;align-items:start}.panel,.scroll,figure{border:1px solid #d6e1e6;background:white;border-radius:8px}.panel{padding:18px 22px}.panel h3{margin:0 0 12px}.row{display:grid;grid-template-columns:85px 1fr 44px;align-items:center;gap:10px;font-size:14px;margin:11px 0}.bar{height:13px;background:#e0e9ec;border-radius:2px;overflow:hidden}.fill{height:100%;background:#0d8077}.row b{text-align:right}.muted,small,figcaption{color:#526779;font-size:13px}.alert{color:#a14320}.pass{color:#00766c;font-weight:650}
+select,button{font:inherit;color:#143246;background:white;padding:7px 10px;border-radius:5px;border:1px solid #adbec9;max-width:100%}label{font-size:13px;color:#3b5668;display:grid;gap:4px}.filters{align-items:flex-end;margin:15px 0}.filters label{min-width:115px}button{cursor:pointer;background:#106e68;color:white;border-color:#106e68;font-size:14px}button:hover{background:#0a5453}.scroll{overflow:auto;max-height:455px}table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:9px 13px;text-align:right;border-bottom:1px solid #ebeff2}th:first-child,td:first-child,td.text{text-align:left}th{background:#e4edee;position:sticky;top:0;color:#294759;z-index:1;font-weight:600}tbody tr:hover{background:#edf8f5}tbody tr.chosen{background:#daf2ed}td button{padding:2px 10px;color:#03635f;background:#eef7f6;border:1px solid #b0d7d0}td button:hover{color:white}.empty{padding:24px;color:#526779}.stack{display:grid;gap:18px}
+figure{margin:0;overflow:hidden}figure img{display:block;width:100%;height:auto}figcaption{padding:10px 15px;border-top:1px solid #e3ebee}.clips{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:15px}.clips a{display:block;background:white;padding:14px;border:1px solid #d6e1e6;border-left:3px solid #10857b;border-radius:5px;text-decoration:none;font-weight:600}.clips .bad{border-left-color:#c65f30}.clips small{display:block;font-weight:400}footer{padding:20px 0;border-top:1px solid #cfdbdf}#detail{margin-top:15px}#detail h3{margin-bottom:5px}#detail table{font-size:13px}#detail td{padding:6px 12px}
+@media(max-width:780px){.kpis,.clips{grid-template-columns:1fr 1fr}.split{grid-template-columns:minmax(0,1fr)}.kpis b{font-size:23px}.filters{gap:8px}.filters label{flex:1}.panel{padding:14px}.links{gap:10px}h2{font-size:20px}.clips a{font-size:13px}select{min-width:0}#pick{width:100%}}
+</style>
+<header><div><nav><strong>UAV NAVIGATION　/　研究记录</strong><div class="links"><a href="#tasks">历史任务</a><a href="#off">离线消融</a><a href="#sim">闭环与视频</a><a href="#gallery">研究图集</a></div></nav>
+<h1>探索中断后，无人机还能往哪里走？</h1>
+<p class="lead">原始 A4 有 22 次因拒选或空站点结束。B9 在其中 10 次找到通过地图检查的平移，另外 12 次提出转向补看。分歧后的成功率仍需在线验证。</p>
+<div class="kpis">
+<div>历史 UAV-ON<b>11 / 51</b><small>A4 在 CabinLake 成功</small></div>
+<div>离线严格前缀<b>11 / 11</b><small>B9 与原成功轨迹完整一致</small></div>
+<div>Jetson 仿真<b>14 对 12</b><small>16 对中 B0 与 B8 各自成功数</small></div>
+<div>未来在线队列<b>153 回合</b><small>已干跑，尚未在线执行</small></div>
+</div></div></header>
+<main><section class="split"><div><span class="eyebrow">01　/　CabinLake</span><h2>40 次失败，先分清终止原因</h2>
+<p>51 个任务中，22 个曾进入成功范围，只有 11 个成功停止。小目标占 35 个，成功 4 个。目标尺寸、距离和方向共同变化，无法把差异归于单一因素。</p>
+<p>保守的停止复核挡下了全部 3 次误停，也延后了 4 次正确停止。第 32 号任务两次估计只差 0.23 m，却仍距目标约 104 m。</p>
+<div class="links"><a href="综合研究报告.md">中文报告</a><a href="实验汇总.xlsx">实验工作簿</a><a href="../literature/literature.md">文献调研</a></div></div>
+<div class="panel"><h3>原始 A4　·　每个失败只计一次</h3><div id="fail"></div><small>横条以全部 40 次失败为分母。下方可逐任务核对。</small></div></section>
+<section id="tasks"><h2>历史任务与同状态对照</h2>
+<div class="filters"><label>任务编号<select id="episode"></select></label><label>历史策略<select id="group"></select></label><label>终止原因<select id="cause"></select></label><label>数据划分<select id="split"></select></label><label>目标尺寸<select id="size"></select></label><button id="reset">重置</button></div>
+<p id="count" aria-live="polite"></p><div class="scroll" id="history"></div><div id="detail"></div></section>
+<section id="off"><span class="eyebrow">02　/　cb7a487</span><h2>单步消融与严格前缀</h2>
+<p>每行重新使用 359 个原始 A4 状态。可执行数包括复核、补拍和停止。平移一列只统计预算内通过量化路线检查的提议。拒选、空站两列只计平移。</p>
+<div class="scroll" id="variants"></div>
+<p class="muted">B9 只接管两类终止。B8 有 10 条原成功轨迹在结束前分歧。分歧后的成败未知。<a href="../metrics/anchor/prefix.csv">严格前缀统计</a>　<a href="../ablations/anchor/pose_stress.csv">位姿扰动</a></p></section>
+<section id="sim"><span class="eyebrow">03　/　Jetson · 3422c90</span><h2>同一场景下的实际闭环</h2>
+<p>水平八视角、连续飞行、独立判分。B8 相对 B0 的主试验成功率差为 −12.5 个百分点，配对重抽区间为 −37.5 至 +12.5 个百分点。B3 追加 8 轮单独报告，另有 3 轮预试。</p>
+<div class="filters"><label>实验组<select id="arm"></select></label><label>判分<select id="grade"></select></label></div><div class="scroll" id="jet"></div>
+<h3>精选相机视频</h3><div class="clips" id="clips"></div>
+<p class="muted">标注为仿真时间范围。各帧时间戳见视频同目录的 camera.csv。<a href="../videos/index.csv">43 份视频清单</a></p></section>
+<section id="gallery"><h2>研究图集</h2><div class="filters"><select aria-label="选择图号" id="pick"></select><button id="prev">上一张</button><button id="next">下一张</button></div>
+<figure><img id="plate" alt=""><figcaption id="caption"></figcaption></figure></section>
+<section><span class="eyebrow">04　/　未来在线验证</span><h2>先测最低干预是否能带来真实成功</h2><p>固定 B0、B9、B8，各 51 回合。三并发历史吞吐对应约 4.04–6.17 小时，机器约 4.60–7.04 元，模型另约 3.15–4.07 元。环境准备和异常重试另计。</p><div class="links"><a href="下一阶段.md">下一阶段研究建议与 Goal</a><a href="../configs/next/queue.csv">干跑队列</a><a href="../configs/next/forecast.csv">估算依据</a></div></section>
+<footer class="muted">本地离线报告　·　原记录加派生统计　·　开发 33 题与内部保留 18 题　·　<a href="../README.md">归档导航</a></footer></main>
+<script type="application/json" id="data">__REPORT_DATA__</script>
+<script>
+const $=s=>document.getElementById(s), D=JSON.parse($("data").textContent);
+const cause={no_site:"空站点",step_limit:"动作耗尽",schema_failure:"回复校验失败",call_limit:"调用耗尽",wrong_stop:"误停",success:"成功"};
+const split={development:"开发",reserved:"内部保留"},size={small:"小",mid:"中",big:"大"};
+const label=["原始 A4","拒选回退","候选排序","局部脱困","主动观察","证据融合","停止复核","组合探索","完整组合","终止前接管"];
+const fmt=(v,n=1)=>v==null?"—":Number(v).toFixed(n),pad=n=>String(n).padStart(2,"0");
+const safe=s=>String(s??"—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+function table(id,headers,records){
+  $(id).innerHTML=records.length?`<table><thead><tr>${headers.map(t=>`<th>${t}</th>`).join("")}</tr></thead><tbody>${records.map(r=>`<tr>${r.map(v=>`<td>${v??"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:'<div class="empty">没有符合条件的记录，请调整筛选。</div>';
+}
+function options(id,labels,fn){
+  $(id).add(new Option("全部",""));
+  for(const [k,v] of Object.entries(labels)) $(id).add(new Option(v,k));
+  $(id).onchange=fn;
+}
+for(const [k,v] of Object.entries(cause)){
+  if(k==="success") continue;
+  const n=D.history.filter(r=>r.group==="A4"&&r.cause===k).length;
+  $("fail").innerHTML+=`<div class="row"><span>${v}</span><div class="bar"><div class="fill" style="width:${n/40*100}%"></div></div><b>${n}</b></div>`;
+}
+const keys=["episode","group","cause","split","size"];
+options("episode",Object.fromEntries(Array.from({length:51},(_,i)=>[i,pad(i)])),filter);
+options("group",Object.fromEntries(["A4","D4","A4-90","D4-90"].map(a=>[a,a])),filter);
+options("cause",cause,filter);options("split",split,filter);options("size",size,filter);
+function filter(){
+  const a=D.history.filter(r=>keys.every(k=>!$(k).value||String(r[k])===$(k).value));
+  const n=a.reduce((x,r)=>x+r.sr,0);
+  $("count").textContent=`${a.length} 条记录　·　${n} 次成功　·　SR ${a.length?fmt(n*100/a.length,2)+"%":"—"}`;
+  table("history",["任务","策略","目标","尺寸","起距 m","终因","曾到达","动作","转向","调用","划分"],
+    a.map(r=>[`<button data-id="${r.episode}">${pad(r.episode)} ↗</button>`,r.group,safe(r.name),size[r.size],fmt(r.start_m),cause[r.cause],r.osr?"是":"否",r.steps,r.turns,r.calls,split[r.split]]));
+  $("history").scrollTop=0;
+  if(a.length) detail(a[0].episode);else $("detail").replaceChildren();
+}
+function detail(id){
+  const a=D.tasks.filter(r=>String(r.episode)===String(id));
+  $("detail").innerHTML=`<h3>任务 ${pad(id)}　·　固定原 A4 输入的十种离线方案</h3><p class="muted">点击历史表中的任务编号切换。首次改变按单步比较，前缀按实际执行顺序检查。未测项以横线标记。</p><div class="scroll" id="single"></div>`;
+  table("single",["方案","状态","可执行","获准平移","补拍","首次改变","前缀动作","完整一致","分歧类型"],a.map(r=>{
+    const p=D.prefix.find(t=>String(t.episode)===String(id)&&t.variant===r.variant);
+    return [r.variant,r.states,r.executable,r.move_ok,r.looks,r.first_change??"无",p?`${p.matched} / ${p.steps}`:"—",p?(p.exact?"是":"否"):"—",p?.issue?safe(p.issue):"—"];
+  }));
+}
+$("history").onclick=e=>{if(e.target.dataset.id!=null) detail(e.target.dataset.id)};
+$("reset").onclick=()=>{for(const k of keys)$(k).value="";filter()};
+filter();
+table("variants",["方案","模块","可执行","平移通过 / 提议","拒选 / 10","空站 / 12","补拍","保留正确停","保留误停"],D.variants.map((v,i)=>[v.variant,label[i],v.executable,`${v.move_ok} / ${v.moves}`,v.repair,v.escape,v.looks,v.stop_ok,v.stop_bad]));
+function flight(){
+  const a=D.jet.filter(r=>(!$("arm").value||r.variant===$("arm").value)&&(!$("grade").value||String(+r.success)===$("grade").value));
+  table("jet",["配对","实验组","条件","镜像","判分","终止记录","耗时 s","调用","目标误差 m"],a.map(r=>[pad(r.pair),r.variant==="B3"?"B3 追加":r.variant,r.condition,r.layout,r.success?'<span class="pass">成功</span>':'<span class="alert">失败</span>',safe(r.reason),fmt(r.elapsed_s),r.vlm_calls,fmt(r.target_error_m,3)]));
+}
+options("arm",{B0:"B0 主试验",B8:"B8 主试验",B3:"B3 追加"},flight);options("grade",{0:"失败",1:"成功"},flight);flight();
+for(const f of D.films){
+  const r=D.jet.find(t=>`pair${pad(t.pair)}-${t.variant}-t1`===f.trial);
+  $("clips").innerHTML+=`<a class="${r.success?"":"bad"}" href="../videos/${f.trial}/camera.mp4">▶　${pad(r.pair)} · ${r.variant}　${r.success?"成功":"失败"}<small>${fmt(f.sim0)} – ${fmt(f.sim1)} s　·　${f.n} 帧</small></a>`;
+}
+for(const f of D.figures)$("pick").add(new Option(pad(f.number)+"　"+f.title));
+function photo(n){
+  const i=(n+D.figures.length)%D.figures.length, f=D.figures[i];
+  $("pick").selectedIndex=i;$("plate").src="../"+f.png;$("plate").alt=f.title;
+  $("caption").innerHTML=`${f.version}　·　<a href="../${f.png}">高清 PNG</a>　<a href="../${f.svg}">矢量图</a>　<a href="../figures/index.csv">数据索引</a>`;
+}
+$("pick").onchange=()=>photo($("pick").selectedIndex);
+$("prev").onclick=()=>photo($("pick").selectedIndex-1);$("next").onclick=()=>photo($("pick").selectedIndex+1);photo(32);
+</script>
+</html>
