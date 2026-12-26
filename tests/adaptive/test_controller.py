@@ -83,6 +83,13 @@ class TestRoute(unittest.TestCase):
         self.g.clear[50,50]=1.8
         self.assertEqual(self.result(True),"inflation")
 
+    def test_side_inflation_cannot_use_departure_exception_from_free_space(self):
+        self.seg[1]=[3.5,3.5]
+        self.g.free[50,51]=False
+        self.g.clear[50,51]=3.0
+        self.assertEqual(self.result(True),"inflation")
+        self.assertEqual(self.result(),"inflation")
+
     def test_non_monotone(self):
         self.g.free[50,50:53]=False
         self.g.clear[50,50:54]=[2.6,2.2,3.,3.5]

@@ -64,7 +64,11 @@ def check_segments(grid, points, cfg, departing=False):
                         or not np.all(np.isfinite(grid.clear[row,col]))):
                     return False, "corner", 0.
                 if not np.all(grid.free[row,col]):
-                    if not departing or np.any(grid.clear[row,col] < cfg["min_departure"]):
+                    # Only leave the inflation band if the vehicle is actually in it.
+                    # A one-step local route starting in known free space cannot cut the band.
+                    sx, sy = cells[0]
+                    if (not departing or grid.free[sy,sx] or
+                            np.any(grid.clear[row,col] < max(grid.clear[sy,sx], cfg["min_departure"]))):
                         return False, "inflation", 0.
             sampled.append(line)
         else:
