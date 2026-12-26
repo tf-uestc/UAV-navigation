@@ -46,7 +46,8 @@ def run_one(client, start, goal, policy_name, mode, root, calls, max_actions=MAX
     except RuntimeError as exc:
         # Invalid model answers count as failures. Transport errors remain pending.
         if str(exc) in ("room verification unavailable", "bounded cloud retries exhausted; see receipts"):
-            receipts = [*camera.out.glob("cloud-*.json"), *camera.out.glob("verify-*.json")]
+            receipts = [*camera.out.glob("cloud-*.json"), *camera.out.glob("verify-*.json"),
+                        *camera.out.with_name(camera.out.name+"-review").glob("verify-*.json")]
             if receipts and all("reply" in json.loads(p.read_bytes()) for p in receipts):
                 return flight.trace, "schema_failure"
         raise

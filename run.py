@@ -14,6 +14,15 @@ def parser():
     p.add_argument("--check-only", action="store_true", help="read-only ROS topic audit on real platform")
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
+    p.add_argument("--policies", nargs="+", choices=POLICIES)
+    p.add_argument("--schedule", choices=("serial","dynamic"), default="serial")
+    p.add_argument("--workers", type=int)
+    p.add_argument("--cores", type=int, default=12, help="CPU quota for utilization")
+    p.add_argument("--resume", action="store_true")
+    p.add_argument("--pilot", action="store_true", help="run only the first three A/D pairs")
+    p.add_argument("--ue-bin", type=Path)
+    p.add_argument("--ue-settings", type=Path)
+    p.add_argument("--ue-user", default="uavsim")
     p.add_argument("--scene")
     p.add_argument("--localization", choices=["legacy","mavros","fast_livo"])
     p.add_argument("--localization-test", choices=["sequence", "landing", "landing-pad"],
@@ -44,6 +53,15 @@ def parser():
 
 
 def make_plan(a):
+    if a.schedule == "dynamic":
+        if a.platform != "airsim":
+            raise ValueError("dynamic scheduling requires AirSim")
+        a.policies = a.policies or [a.policy]
+        a.workers = 3 if a.workers is None else a.workers
+        if len(set(a.policies)) != len(a.policies) or a.workers < 1 or a.cores < 1:
+            raise ValueError("unique policies and positive workers/cores required")
+    elif a.policies or a.workers is not None or a.pilot or a.resume or a.ue_bin or a.ue_settings:
+        raise ValueError("batch options require --schedule dynamic")
     if a.localization_test and a.platform != "gazebo":
         raise ValueError("--localization-test requires Gazebo")
     if a.platform == "gazebo" and os.environ.get("UAV_LOC_TEST"):
@@ -99,9 +117,16 @@ def make_plan(a):
         available = json.loads((MANIFESTS / "valset.json").read_bytes())["scenes"][a.scene]["episodes"]
         if a.limit > available:
             raise ValueError("limit exceeds validation split")
+        if a.schedule == "dynamic":
+            if a.port+a.workers-1 > 65535:
+                raise ValueError("invalid port range")
+            if a.pilot and (a.scene != "CabinLake" or a.limit != 51 or a.policies != ["A","D"]):
+                raise ValueError("pilot requires CabinLake --tasks 51 --policies A D")
         from benchmarks.uav_on.dataset import selected
 
         info = dict(unit="fixed actions", rpc="127.0.0.1", annotation="missing")
+        if a.schedule == "dynamic":
+            info.update(total=a.limit*len(a.policies),ports=list(range(a.port,a.port+a.workers)))
         if (a.data / "valset" / (a.scene + ".json")).is_file():
             info.update(annotation="verified", episodes=[str(t["episode_id"]) for t in selected(a)])
         elif a.cohort:
@@ -151,6 +176,14 @@ def main(argv=None):
         return batch(a)
     if info["annotation"] == "missing":
         p.error("fetch the validation annotation first (see docs/refactor/usage.md)")
+    if a.schedule == "dynamic":
+        key = os.environ.get("UAV_ON_KEY_FILE")
+        if not (os.environ.get("VLM_API_KEY") or (key and Path(key).is_file() and Path(key).stat().st_size)):
+            p.error("set UAV_ON_KEY_FILE or VLM_API_KEY")
+        os.environ["VLM_MODEL"] = a.model
+        from benchmarks.uav_on.live import launch
+        status = launch(a)
+        return int(status["completed"] < status["phase_target"])
     if not os.environ.get("VLM_API_KEY"):
         p.error("set VLM_API_KEY in the process environment")
     os.environ["VLM_MODEL"] = a.model
