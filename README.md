@@ -1,6 +1,20 @@
 # UAV-navigation · 跨平台实验
 
-本分支 `feat/uav-on-pano90` 从 `feat/refactor` 的 `45ccca9` 建立。在 AirSim 上增加左转 90° 补拍和动态任务队列。两组策略在相同的 51 条 CabinLake 任务上配对。原串行入口和 Gazebo 自定位路径保留。
+`feat/adaptive-navigation` 基于 `feat/uav-on-pano90` 的 `eedcfc1`。新增 A4 探索中断恢复、离散路线检查、目标复核、严格离线回放与 Jetson 仿真验证。保留原策略 A–G、三种观测模式、自定位和调度入口。省略 `--variant` 和 `--variants` 即沿用原逻辑。
+
+**先看结论**　原 A4 在 CabinLake 成功 11/51。B9 在原 22 个拒选或空站终态中找到 10 条有地图支持的平移，严格复现全部 11 条原成功轨迹。Gazebo 主试验中原控制器成功 14/16，B8 成功 12/16。新策略的 UAV-ON 成功率仍待实测。
+
+[中文研究报告](docs/adaptive/report.md) · [算法与开关](docs/adaptive/design.md) · [离线复现与 Jetson 部署](docs/adaptive/reproduce.md) · [论文矩阵](docs/adaptive/literature.md) · [下次在线队列](docs/adaptive/next.md)
+
+在仓库根目录预览计划，命令不启动仿真或模型请求。
+
+```powershell
+python run.py --platform airsim --scene CabinLake --mode official4 --variants B0 B9 B8 --schedule dynamic --workers 3 --tasks 51 --dry-run
+```
+
+## 既有实验与定位
+
+`feat/uav-on-pano90` 从 `feat/refactor` 的 `45ccca9` 建立。在 AirSim 上增加左转 90° 补拍和动态任务队列。两组策略在相同的 51 条 CabinLake 任务上配对。原串行入口和 Gazebo 自定位路径保留。
 
 [实验结果与案例](docs/uav-on/pano90/README.md) · [运行命令](docs/uav-on/pano90/deployment.md) · [相机和坐标](docs/uav-on/pano90/observation.md) · [调度设计](docs/uav-on/pano90/scheduler.md) · [离线复核](docs/uav-on/pano90/analysis.md)
 

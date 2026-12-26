@@ -1,0 +1,13 @@
+variant,split,trials,same,ok_same,old_success,terminal_extension,action_diff,observation_diff,matched_calls,matched_commands
+B8,all,51,1,1,11,8,27,15,151,196
+B8,reserved,18,0,0,4,3,10,5,56,63
+B8,development,33,1,1,7,5,17,10,95,133
+B9,all,51,29,11,11,22,0,0,801,3297
+B9,reserved,18,9,4,4,9,0,0,285,1002
+B9,development,33,20,7,7,13,0,0,516,2295
+B7,all,51,1,1,11,8,27,15,151,197
+B7,reserved,18,0,0,4,3,10,5,56,64
+B7,development,33,1,1,7,5,17,10,95,133
+B6,all,51,44,7,11,0,7,0,801,3290
+B6,reserved,18,16,2,4,0,2,0,285,1000
+B6,development,33,28,5,7,0,5,0,516,2290

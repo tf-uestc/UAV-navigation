@@ -1,5 +1,18 @@
 # 从观测到动作
 
+## A4 可选探索与评测边界
+
+在 `feat/adaptive-navigation`，`run.py` 解析平台和实验编号。原策略 A–G 继续由原入口驱动。AirSim 的 B0 直接执行 A，其他 B 编号通过 [离散适配器](../../adapters/airsim/adaptive.py) 复用原始观测、候选、模型与调用预算。每个回合独立创建 [Adaptive](../../navigation_core/exploration/adaptive.py)。核心接收运动预演函数、当前地图与过去的观测，不依赖仿真客户端。
+
+1. 平台负责位姿、同步图像、原始站点与当前模型输出。拒选处理只接受有记录的两次解码或校验失败，不扩充目标记录。
+2. [scoring](../../navigation_core/exploration/scoring.py) 对量化动作或连续路径检查障碍、已知区与净距，再排序。[TargetBelief](../../navigation_core/memory/target_belief.py) 只更新当前可用的实测目标。平台负责执行动作、保存日志，原评价器独立读取目标真值。
+3. Gazebo 的 [rooms](../../adapters/gazebo/rooms.py) 只在连续探索环节调用共享模块，EGO、终点核验和独立判分仍归原平台。B9 和离散补拍不在该路径运行。
+4. [独立状态评测](../../benchmarks/replay/evaluator.py) 每次从原历史重建。另用 [严格前缀](../../benchmarks/replay/prefix.py) 运行实际离散适配器，首次分歧停止。聚合统计位于 `tools/experiments/adaptive`，无法向在线策略回写得分。
+
+[数据契约与公式](../adaptive/design.md) · [按平台复现](../adaptive/reproduce.md) · [测试和研究证据](../adaptive/report.md)
+
+## 基线架构
+
 在 `feat/uav-on-pano90` 中，[通用调度器](../uav-on/pano90/scheduler.md)位于批次和单轮之间。每次尝试创建独立导航进程，UE 可复用。单轮仍通过相同接口向策略提供带曝光位姿的观测。[后视补拍](../uav-on/pano90/observation.md)只改变 AirSim 采集协议。Gazebo 定位选择和实机预留接口保持独立。
 
 这次重构以 [feat/uav-on 的 d57412f](https://github.com/tf-uestc/UAV-navigation/commit/d57412fd98a5d309d452419e02479f9e1bf1106e) 为起点。面向用户的第一步是[运行教程](usage.md)。维护者还可以查看[全部受版本控制的文件](tree.txt)和[回归记录](validation.md)。

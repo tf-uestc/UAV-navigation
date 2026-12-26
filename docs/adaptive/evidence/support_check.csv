@@ -1,0 +1,10 @@
+condition,split,mask,tasks,states,visit,look,halt
+natural,reserved,anchor_only,9,9,0,9,0
+natural,reserved,current,9,9,2,7,0
+natural,reserved,history,9,9,5,4,0
+natural,development,anchor_only,13,13,0,13,0
+natural,development,current,13,13,4,9,0
+natural,development,history,13,13,5,8,0
+injected,development,anchor_only,24,143,0,139,4
+injected,development,current,24,143,83,57,3
+injected,development,history,24,143,103,38,2
