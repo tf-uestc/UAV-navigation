@@ -63,7 +63,7 @@ def make_plan(a):
             raise ValueError("variants require A with default observation protocol, without a pilot")
         if a.variants and (a.variant or a.schedule!="dynamic" or len(set(a.variants))!=len(a.variants)):
             raise ValueError("provide unique --variants in dynamic mode only")
-        if a.platform=="gazebo" and (a.scene=="warehouse" or a.variant in ("B4","B5","B6")):
+        if a.platform=="gazebo" and (a.scene=="warehouse" or a.variant in ("B4","B5","B6","B9")):
             raise ValueError("use a room scene and a shared exploration variant")
     if a.schedule == "dynamic":
         if a.platform != "airsim":

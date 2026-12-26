@@ -48,7 +48,8 @@ class TargetBelief:
         match["misses"] = 0
         # A new stamp at the same body position is not independent geometric evidence.
         h = dict(xyz=p, i=index, origin=list(origin[:3]), support=target["support"])
-        hits = [z for z in match["hits"] if math.dist(z["origin"], h["origin"]) >= self.parallax]
+        hits = [z for z in match["hits"] if index-z["i"] <= cfg["ttl"]
+                and math.dist(z["origin"], h["origin"]) >= self.parallax]
         hits = (hits+[h])[-cfg["max_hits"]:]
         center = robust_center(hits, index, cfg["decay"], self.gate)
         match.update(hits=hits, mean=center)

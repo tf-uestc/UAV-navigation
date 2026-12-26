@@ -8,7 +8,8 @@
     "B5": ["fuse"],
     "B6": ["guard"],
     "B7": ["repair", "rank", "escape", "look"],
-    "B8": ["repair", "rank", "escape", "look", "fuse", "guard"]
+    "B8": ["repair", "rank", "escape", "look", "fuse", "guard"],
+    "B9": ["repair", "escape", "look", "halt_only"]
   },
   "weights": {
     "gain": 0.27, "semantic": 0.27, "memory": 0.10,
@@ -19,7 +20,7 @@
     "look_steps": 6, "look_limit": 2, "max_recoveries": 3,
     "heading_count": 24, "visit_radius": 2.5, "cost_scale": 18.0,
     "belief_gate": 3.25, "stop_range": 12.0, "parallax": 1.5,
-    "gain_range": 17.5, "repeat_limit": 2
+    "gain_range": 17.5, "repeat_limit": 2, "prefix_steps": 2
   },
   "continuous": {
     "step": 1.0, "min_departure": 0.7, "margin": 0.7,

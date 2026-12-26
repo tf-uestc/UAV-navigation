@@ -70,12 +70,32 @@ class Adaptive:
             ok, why, margin = check_segments(grid, points, self.cfg, departing=outward)
             if ok and self.discrete and len(actions) >= remaining:
                 ok, why = False, "budget"
+            initial = why
+            # Do not jump to an unsupported endpoint. Keep at most the first two already
+            # observed forward strides on the initial heading, then request a new survey.
+            if (not ok and self.discrete and not recovery and self.cfg["prefix_steps"]
+                    and ("rank" in self.features or preference is None and "repair" in self.features)):
+                start = next((i for i,a in enumerate(actions) if a=="forward"), len(actions))
+                for n in range(min(self.cfg["prefix_steps"],len(actions)-start),0,-1):
+                    if actions[start:start+n] != ["forward"]*n or start+n >= remaining:
+                        continue
+                    pt = points[start+n][:2]
+                    short, poses = self.preview(origin, [pt])
+                    if (short!=actions[:start+n] or
+                            any(math.dist(pt,p[:2])<self.cfg["visit_radius"] for p in self.history)):
+                        continue
+                    allowed, _, m = check_segments(grid, poses, self.cfg)
+                    if allowed:
+                        route, end, actions, points = [pt], pt, short, poses
+                        ok, why, margin = True, "prefix", m
+                        break
             if ok and recovery and any(math.dist(end, p[:2])<self.cfg["visit_radius"] for p in self.history):
                 ok, why = False, "visited"
             parts = components(grid, end, origin, self.cfg, site, actions, points,
                                margin, self.history, memory, preference, self.belief, index,
                                remaining if self.discrete else self.cfg["cost_scale"]) if ok else {}
             rows.append(dict(site=site["id"], xy=[site["x"],site["y"]], route=route, endpoint=end,
+                             full_path=initial,
                              actions=actions, margin=margin, feasible=bool(ok), reason=why, parts=parts,
                              score=utility(parts,self.weights) if ok else None, recovery=recovery))
         return rows
@@ -102,8 +122,8 @@ class Adaptive:
         log["stop_test"] = dict(raw_distance=raw_d, pair=pair, parallax=separation, close=close)
         if close and pair:
             if ("guard" not in self.features or
-                    (belief and belief["views"] >= 2 and separation >= cfg["parallax"]
-                     and belief["spread"] <= cfg["belief_gate"]*.8 and
+                    (belief and belief["views"] >= 2
+                     and belief["innovation"] <= cfg["belief_gate"]*.75 and
                      math.dist(belief["fused"],anchor) <= cfg["stop_range"])):
                 return dict(kind="stop", reason="current_consistent_pair", target=p)
             log["events"].append("veto_stop")
@@ -147,7 +167,7 @@ class Adaptive:
             log["events"].append("model_abstention")
         target_action = self.target_plan(target, origin, belief, log)
         if target_action:
-            if (motion_check and "escape" in features and target_action["kind"] in
+            if (motion_check and "escape" in features and "halt_only" not in features and target_action["kind"] in
                     ("ascend","descend","approach") and not motion_check(target_action,grid)):
                 log["events"].append("blocked_approach")
             else:
@@ -157,7 +177,8 @@ class Adaptive:
                 return dict(kind="halt", reason="no_site")
             return dict(kind="visit", reason="original", site=selected["id"],
                         route=selected.get("route") or [[selected["x"],selected["y"]]])
-        if not (rejected or features & {"rank","escape","look"}):
+        if ("halt_only" in features and selected and not rejected) or not (
+                rejected or features & {"rank","escape","look"}):
             return done(original())
         rows = self.evaluate(grid, origin, sites, memory, pref, remaining, index, False)
         log["candidates"] = rows
@@ -184,6 +205,8 @@ class Adaptive:
         if chosen and "rank" not in features and not loop:
             return done(original())
         best = max(valid_rows, key=lambda r:r["score"])
+        if best["reason"] == "prefix":
+            log["events"].append("verified_prefix")
         if best["recovery"]:
             self.recoveries += 1
             log["events"].append("local_escape")

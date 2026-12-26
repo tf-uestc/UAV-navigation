@@ -29,7 +29,8 @@ def experiments(variants, sensitivity=False):
                                ("turn",[0,.20]), ("risk",[0,.20])):
             for val in values:
                 settings["%s-%g"%(weight,val)] = dict(variant="B8", weights={weight: val})
-        for key, values in (("min_departure",[2.5,3.5]),("parallax",[.5,3.0]),("look_limit",[0,1])):
+        for key, values in (("min_departure",[2.5,3.5]),("parallax",[.5,3.0]),("look_limit",[0,1]),
+                            ("prefix_steps",[0,1,3])):
             for val in values:
                 settings["%s-%g"%(key,val)] = dict(variant="B8", overrides={key:val})
         for limit in (75,100,125):
@@ -112,7 +113,9 @@ def profile(ep, strict, settings):
     if receipt["status"]!="strict":
         raise ValueError("strict input verification required")
     tape = []
-    state = Adaptive("B0", "discrete", preview)
+    contexts = {parallax: Adaptive("B0", "discrete", preview, overrides={"parallax":parallax})
+                for parallax in {conf.get("overrides", {}).get("parallax", SPEC["discrete"]["parallax"])
+                                 for conf in settings.values()}}
     history, memory = [], []
     rows, snapshots = [], []
     first_diff = set()
@@ -129,8 +132,10 @@ def profile(ep, strict, settings):
         grid = supported_grid(folder, origin, history, True)
         build = (time.perf_counter()-start)*1000
         # All branches below receive the same immutable measurements and current perception.
-        results = {k:_branches(state,conf,origin,grid,row,dec,target,memory,row["used"])
-                   for k,conf in settings.items()}
+        results = {}
+        for k,conf in settings.items():
+            state = contexts[conf.get("overrides",{}).get("parallax",SPEC["discrete"]["parallax"])]
+            results[k] = _branches(state,conf,origin,grid,row,dec,target,memory,row["used"])
         reference = results["B0"][1]
         details = {}
         for name, result in results.items():
@@ -160,9 +165,10 @@ def profile(ep, strict, settings):
                              budget=plan["budget"], history_success=int(ep.metrics["sr"]),
                              nsites=len(row["choices"]), **stats))
         snapshots.append(dict(step=key, origin=origin, plans=details))
-        state.history.append(origin)
-        state.belief.update(target,origin,len(history))
-        state.prior = (point(target),origin[:3]) if target else None
+        for state in contexts.values():
+            state.history.append(origin)
+            state.belief.update(target,origin,len(history))
+            state.prior = (point(target),origin[:3]) if target else None
         history.append(folder)
     if digest(tape) != receipt["request_chain"]:
         raise ValueError("input receipts changed since strict audit")
