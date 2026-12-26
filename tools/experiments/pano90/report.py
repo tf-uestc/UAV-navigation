@@ -106,6 +106,26 @@ def summarize(report,metrics,root,output,notes):
         report.image("08-history","历史 20 个相同编号的六组描述性比较")
         p("旧结果来自 docs/uav-on/cabinlake/episodes.csv，基于 f86ef48 与 SimpleFlight 起飞修复。首批 3 个任务加上按距离和标注面积选出的 17 个任务，难度有选择偏差。旧四组使用 qwen3.8-omni-flash 和 RTX 3080 Ti。新两组基于 "+audit["git"][:7]+"，使用同名模型和同型号 GPU，但有重构、时段、服务端模型变化和并发负载等差异。")
         p(notes["history"])
+    supp=output/"official4"
+    if (supp/"combined/comparison.csv").is_file():
+        report.section("四视角补跑与完整对照")
+        groups=records(supp/"combined/comparison.csv")
+        p("先前官方四视角的 A、D 各 20 条原始轨迹经复算后保留。这次在补拍组收尾后，按编号取补集，各增跑 31 条。每组得到 51 个唯一任务。合并口径包含不同批次，下表先列全量。")
+        comparison(report,[r for r in groups if r["split"]=="all51"])
+        report.image("14-four-vs-sweep","空心点为四视角，实心点为补拍。两个子集难度不同，只在组内比较")
+        p("新增的 31 个任务单列如下。同期、同一租用实例和模型可减少部分混杂，但两种观测按批次先后运行。")
+        comparison(report,[r for r in groups if r["split"]=="new31"])
+        p("再排除起点已经进入 20 米范围的任务，取两种协议的全部共同编号。")
+        comparison(report,[r for r in groups if r["split"]=="outside"])
+        windows={"all51":"全部","new31":"新增","outside":"阈值外"}
+        report.table(["样本","左组","右组","都成功","仅左","仅右","都失败","双侧 p"],
+                     [[windows[t["split"]],t["left"],t["right"],t["both"],t["left_only"],
+                       t["right_only"],t["neither"],num(t["exact_p"],".4f")]
+                      for t in records(supp/"combined/tests.csv") if t["split"] in windows])
+        p(notes["supplement"])
+        report.html.append('<div class="files"><a href="../official4/combined/episodes.csv">四视角逐轮记录</a>'
+                           '<a href="../official4/combined/comparison.csv">各任务子集</a>'
+                           '<a href="../official4/combined/tests.csv">配对检验</a></div>')
     report.section("从观测到停止")
     p("四相机先采集前、左、右、下。六次左转之后，左相机补拍扫描开始时的后方。机体不回正。地图与投影使用每帧各自的曝光姿态。下图比较名义覆盖，八视角相邻曝光间隔 45°。")
     report.image("01-cameras","三种采集协议的动作开销")
@@ -133,7 +153,8 @@ def summarize(report,metrics,root,output,notes):
             plate="detection-"+ep+"-"+arm
             if (output/"semantic_maps"/(plate+".png")).is_file():
                 report.image(plate,arm+" 组首次有框且有地图的观测，星号表示目标投影","semantic_maps")
-                break
+                if ep!="50":
+                    break
     p(notes["rear"])
     report.section("动作与模型成本")
     report.table(["按有效轮统计","A4-90","D4-90"],[[name]+[num(r[key],fmt) for r in overall] for key,name,fmt in [
@@ -161,6 +182,9 @@ def summarize(report,metrics,root,output,notes):
     report.image("11-progress","按实际结束顺序统计")
     p(f"离线估算采用相同的有效任务实际耗时和领取顺序。固定三路每批等待最慢任务，模拟耗时 {duration(schedule['projected_batch_s'])}。空闲即领的三路模拟耗时 {duration(schedule['projected_dynamic_s'])}，差额折算 {schedule['projected_saving_cny']:.2f} 元。模拟忽略资源争用变化、预检的双并发、异常和冷启动，未另跑一组静态实验。")
     p(f"按 {schedule['hourly_price']:.2f} 元/时，调度会话租卡约 {schedule['dispatch_cny']:.2f} 元，含阶段间隔约 {schedule['span_cny']:.2f} 元。含异常尝试的 API 估算约 {schedule['api_cny']:.3f} 元。调度会话租卡加 API 合计约 {schedule['dispatch_cny']+schedule['api_cny']:.2f} 元，平均每有效轮 {schedule['per_task_cny']:.3f} 元。")
+    if (supp/"metrics/scheduler.json").is_file():
+        x=read(supp/"metrics/scheduler.json")
+        p(f'另计四视角补跑 {duration(x["dispatch_s"])}，租卡约 {x["dispatch_cny"]:.2f} 元，API 估算 {x["api_cny"]:.3f} 元。吞吐 {x["per_hour"]:.2f} 轮/小时。环境异常 {x["infra"]} 次，恢复 {x["recovered"]} 个任务。以上未重复计入历史实验费用。')
     p(notes["billing"])
     report.section("结论与下一步")
     for s in notes["next"]:

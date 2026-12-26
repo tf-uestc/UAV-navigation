@@ -1,5 +1,9 @@
 # UAV-navigation · 跨平台实验
 
+本分支 `feat/uav-on-pano90` 从 `feat/refactor` 的 `45ccca9` 建立。在 AirSim 上增加左转 90° 补拍和动态任务队列。两组策略在相同的 51 条 CabinLake 任务上配对。原串行入口和 Gazebo 自定位路径保留。
+
+[实验结果与案例](docs/uav-on/pano90/README.md) · [运行命令](docs/uav-on/pano90/deployment.md) · [相机和坐标](docs/uav-on/pano90/observation.md) · [调度设计](docs/uav-on/pano90/scheduler.md) · [离线复核](docs/uav-on/pano90/analysis.md)
+
 `feat/localization` 从 `feat/refactor` 的 `af47dce` 建立。在 Gazebo 中可切换原始链路、统一 MAVROS 里程计和 FAST-LIVO2 雷达惯性定位。AirSim 入口及 A 至 G 策略保持独立。实机仅开放只读输入检查。
 
 [定位配置和复现实验](docs/localization/usage.md) · [合并前 8 轮回归](docs/localization/regression.md) · [历史 16 轮实测与失败分析](docs/localization/results.md) · [降落专项](docs/localization/touchdown.md)
@@ -17,6 +21,7 @@ python run.py --platform gazebo --localization fast_livo --camera d435i --policy
 python run.py --platform gazebo --localization fast_livo --scene two_room_backpacks --localization-test sequence --dry-run
 python run.py --platform airsim --benchmark uav_on --policy A --scene CabinLake --mode official4 --dry-run
 python run.py --platform airsim --benchmark uav_on --policy D --scene CabinLake --mode rot8 --cohort cabinlake20 --dry-run
+python run.py --platform airsim --benchmark uav_on --scene CabinLake --policies A D --mode panoramic90 --tasks 51 --workers 3 --schedule dynamic --dry-run
 ```
 
 在已配置的 Linux 仿真环境中，按教程准备场景、凭据与独立输出目录后再去掉 `--dry-run`。默认仅一轮，`--cohort cabinlake20` 使用历史固定 20 条任务。实际导航实验会调用模型。带 `--localization-test` 的固定轨迹专项关闭检测和模型调用。旧环境变量 `UAV_LOC_TEST` 已停用，使用前请清除。

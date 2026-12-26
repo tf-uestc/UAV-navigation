@@ -423,6 +423,32 @@ def recheck(root,rows,out):
     write(fig,out/"13-recheck")
 
 
+def protocols(path,out):
+    rows=records(path)
+    fig,axes=plt.subplots(1,3,figsize=(14.4,5.4))
+    header(fig,"相同任务下，四视角与补拍的成功率",
+           "各面板按相同编号比较。横线表示 95% Wilson 区间。全量四视角由历史 20 个与新增 31 个任务合并。")
+    for ax,split,title in zip(axes,["history20","new31","all51"],["历史编号 · 20 个","新增编号 · 31 个","全部任务 · 51 个"]):
+        data={r["group"]:r for r in rows if r["split"]==split}
+        for j,key in enumerate(("A4","A4-90","D4","D4-90")):
+            r=data[key]
+            c=A if j<2 else D
+            y=3-j
+            ax.plot([float(r["low"]),float(r["high"])],[y,y],color=c,lw=2)
+            ax.scatter(float(r["sr"]),y,color=c if j%2 else "white",edgecolor=c,s=85,lw=2,zorder=3)
+            ax.text(1.02,y,f'{r["success"]}/{r["n"]}',transform=ax.get_yaxis_transform(),va="center",fontsize=10)
+        ax.set_yticks([3,2,1,0],["A4","A4-90","D4","D4-90"])
+        ax.set_title(title)
+        ax.set_xlim(-.025,max(.6,max(float(r["high"]) for r in rows)+.03))
+        ax.set_ylim(-.5,3.5)
+        ax.set_xticks([0,.2,.4,.6])
+        ax.xaxis.set_major_formatter(PercentFormatter(1,decimals=0))
+        ax.grid(axis="x",color=LIGHT)
+        ax.tick_params(length=0,pad=7)
+    fig.subplots_adjust(right=.94,wspace=.52)
+    write(fig,out/"14-four-vs-sweep")
+
+
 def render(root,dest,output):
     rows=records(dest/"episodes.csv")
     pairs=records(dest/"paired-all.csv")
@@ -437,6 +463,9 @@ def render(root,dest,output):
     timeline(root,dest,out,rows)
     evolution(root,dest,out)
     recheck(root,rows,out)
+    comparison=output/"official4/combined/comparison.csv"
+    if comparison.exists():
+        protocols(comparison,out)
     for pair in pairs:
         cohort=sorted([r for r in rows if r["episode_id"]==pair["episode"]],key=lambda r:r["policy"])
         tracks(root,cohort,output/"trajectories")

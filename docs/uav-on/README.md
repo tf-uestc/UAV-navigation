@@ -1,5 +1,7 @@
 # UAV-ON 1.0 迁移与复现
 
+本分支的 [CabinLake 51 任务配对结果](pano90/README.md)和[离屏调度命令](pano90/deployment.md)另列。以下是初版协议与历史记录。
+
 当前 feat/refactor 的统一入口和固定 20 任务队列见[新版教程](../refactor/usage.md)。以下保留原版实验记录与兼容命令。
 
 本轮先冻结 A 的决策，再对同一组任务分别运行官方四相机和主动旋转八视角。起点是 SITL [7ce040e](https://github.com/tf-uestc/UAV-navigation/commit/7ce040e54a6027ed642842854ad182ed00963654)。已完成 [CabinLake 20 个任务的 80 轮在线评测](cabinlake/README.md)。完整验证集仍待测。请勿把测试通过数、旧 Gazebo 成绩或起点在阈值内的比例当作导航成功率。

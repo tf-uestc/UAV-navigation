@@ -18,11 +18,15 @@ const tests=JSON.parse(await fs.readFile(join(src,"paired.json"),"utf8")).all;
 const sched=JSON.parse(await fs.readFile(join(src,"scheduler.json"),"utf8"));
 const strata=(await csv("categories")).filter(r=>r.dimension!=="name");
 const historical=await csv("historical").catch(err=>{if(err.code==="ENOENT"&&data.length<102)return [];throw err});
+const comparisons=await csv("../official4/combined/comparison").catch(err=>{if(err.code==="ENOENT")return [];throw err});
+const four=comparisons.length?await csv("../official4/combined/episodes"):[];
+if(comparisons.length && (four.length!==102 || historical.length!==6))throw new Error("Incomplete official4 results");
 const book=Workbook.create({defaultFont:"Helvetica Neue"});
 const sheets=["导航成绩","任务配对","逐轮数据","分层结果","不确定性","并发调度"];
 if(historical.length)sheets.push("历史任务");
+if(comparisons.length)sheets.push("视角对照","四视角明细");
 const tabs=sheets.map(n=>book.worksheets.add(n));
-const [main,pair,raw,cats,stats,workers,history]=tabs;
+const [main,pair,raw,cats,stats,workers,history,compare,detail4]=tabs;
 const c=i=>String.fromCharCode(65+i),num=x=>x===""||x==null?null:Number(x);
 const ink="#193A4B",accent="#006A65",muted="#425B71",rule="#C1D7DB";
 const font={name:"Helvetica Neue",size:10,color:ink};
@@ -94,6 +98,17 @@ if(history)records(history,"相同 20 条任务的历史比较","数据来自 hi
  ["组别","任务数","成功数","SR","OSR","SPL","DTS m","耗时 s","航程 m","动作数","调用数","API 每轮 ¥"],
  [16,13,13,13,13,13,14,14,14,13,13,18],historical.map(r=>[r.group,+r.n,+r.success,+r.sr,+r.osr,+r.spl,+r.dts,+r.elapsed_s,+r.path_m,+r.steps,+r.vlm_calls,+r.estimated_cny]),
  [null,int,int,pct,pct,pct,dec,dec,dec,dec,dec,amount],"MatchedHistory");
+if(compare){
+  const block={all51:"全部",history20:"历史编号",new31:"新增编号",outside:"起点超 20 m",new_outside:"新增超 20 m"};
+  records(compare,"两种观测协议按相同编号对照","四视角全量合并历史 20 个和新增 31 个。新增编号列可单独比较同一台机器上的两种协议。",
+   ["编号范围","组别","任务数","成功数","SR","OSR","SPL","DTS m","耗时 s","航程 m","动作数","调用数"],
+   [20,15,13,13,13,13,13,14,14,14,13,13],comparisons.map(r=>[block[r.split],r.group,+r.n,+r.success,+r.sr,+r.osr,+r.spl,+r.dts,+r.elapsed_s,+r.path_m,+r.steps,+r.vlm_calls]),
+   [null,null,int,int,pct,pct,pct,dec,dec,dec,dec,dec],"Protocols");
+  records(detail4,"官方四视角逐轮成绩","每个编号两条记录。按批次筛选可查看历史 40 轮或本次补跑的 62 轮。表中时间只计该轮。",
+   ["编号","组别","批次","目标","成功","曾到达","SPL","DTS m","耗时 s","动作数","调用数","终止原因"],
+   [13,13,13,26,13,14,13,14,14,13,13,24],four.map(r=>[+r.episode_id,r.group,r.source==="history20"?"历史":"新增",r.name,+r.sr,+r.osr,+r.spl,+r.dts,+r.elapsed_s,+r.steps,+r.vlm_calls,r.cause]),
+   [int,null,null,null,int,int,pct,dec,dec,int,int,null],"Official4Trials");
+}
 init(stats,"配对效应与抽样不确定性",[28,18,18,18,18,18],24);
 note(stats,5,"统计结果来自 paired.json。按任务配对重采样 20,000 次，种子 42。正数表示 D 较高。");
 section(stats,6,"D 减 A 的均值差与 95% 区间","E");
@@ -169,7 +184,7 @@ function check(actual,expected,label){
 }
 for(let i=0;i<sheets.length;i++){
   if(saved.worksheets.getItemAt(i).name!==sheets[i]||lookup(sheets[i],"B3").values[0][0]!==sheets[i])throw new Error(sheets[i]);
-  const view=await saved.render({sheetName:sheets[i],range:["A1:J26","A1:N12","A1:N12","A1:M15","A1:G23","A1:H22","A1:M13"][i],scale:1,format:"png"});
+  const view=await saved.render({sheetName:sheets[i],range:["A1:J26","A1:N12","A1:N12","A1:M15","A1:G23","A1:H22","A1:M13","A1:M16","A1:M14"][i],scale:1,format:"png"});
   await fs.writeFile(join(previews,"sheet-"+i+".png"),new Uint8Array(await view.arrayBuffer()));
 }
 for(const [i,r] of summary.entries()){

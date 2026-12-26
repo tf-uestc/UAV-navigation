@@ -1,5 +1,7 @@
 # 从观测到动作
 
+在 `feat/uav-on-pano90` 中，[通用调度器](../uav-on/pano90/scheduler.md)位于批次和单轮之间。每次尝试创建独立导航进程，UE 可复用。单轮仍通过相同接口向策略提供带曝光位姿的观测。[后视补拍](../uav-on/pano90/observation.md)只改变 AirSim 采集协议。Gazebo 定位选择和实机预留接口保持独立。
+
 这次重构以 [feat/uav-on 的 d57412f](https://github.com/tf-uestc/UAV-navigation/commit/d57412fd98a5d309d452419e02479f9e1bf1106e) 为起点。面向用户的第一步是[运行教程](usage.md)。维护者还可以查看[全部受版本控制的文件](tree.txt)和[回归记录](validation.md)。
 
 ## 分层与调用
@@ -12,7 +14,7 @@ flowchart TD
     GL --> GS[Gazebo 传感器与任务执行]
     UB -->|起点、公开描述| AS[AirSim 相机与动作适配]
     GS -->|水平八帧 RGB-D| O[Observation / Frame / PoseENU]
-    AS -->|四相机或旋转八帧| O
+    AS -->|四相机、旋转八帧或左转补拍五帧| O
     O --> X[探索、候选点与语义记忆]
     X --> V[选点、识别与 A 至 G 复核]
     V --> R[接收、格式修复与校验]

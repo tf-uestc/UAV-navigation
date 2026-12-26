@@ -4,14 +4,14 @@ import hashlib
 import json
 from pathlib import Path
 
-from audit import (REPO, records, read, table, save, evaluate, export, require, checksum,
+from audit import (REPO, records, read, table, save, evaluate, export, require, checksum, relative_heading,
                    official, cohort_ids, read_tasks)
 from stats import averaged, paired, dispatch, HISTORY
 
 ARMS = ("A","D")
 DATA = REPO/"outside/UAV-ON-data"
 SCORER = REPO/"outside/UAV_ON/utils/classify_metric.py"
-KEYS = ("episode_id","name","policy","group","source","sr","osr","dts","spl","reason","cause",
+KEYS = ("episode_id","name","policy","group","source","angle","size","sr","osr","dts","spl","reason","cause",
         "start_inside","start_m","elapsed_s","steps","turns","path_m","vlm_calls","estimated_cny",
         "tokens_reported","collision","closest","first_view","folder")
 
@@ -48,6 +48,8 @@ def previous(history, data, out):
             require(all(score[k]==old[k] for k in score),ep+" recomputed result")
             annotations[arm+ep]=checksum(path)
             export(out/"official"/arm,"CabinLake",tasks[ep],score,logs)
+            row["angle"]=str(round(relative_heading(tasks[ep]),3))
+            row["size"]=tasks[ep]["size"].split("(")[0]
             results.append(record(row,arm,"history20"))
     require(protocol["A"]==protocol["D"],"historical inference mismatch")
     save(out/"provenance.json",dict(protocol=protocol,actions_sha256=annotations,task_sha256=digest,
@@ -75,9 +77,12 @@ def compare(out,all4,pano):
     variants={arm+"4":[r for r in all4 if r["policy"]==arm] for arm in ARMS}
     variants.update({arm+"4-90":[r for r in pano if r["policy"]==arm] for arm in ARMS})
     outside={r["episode_id"] for r in pano if r["start_inside"]=="False"}
+    reference={r["episode_id"]:(r["name"],r["size"],float(r["angle"]),float(r["start_m"])) for r in pano}
     for name,rows in variants.items():
         require(len(rows)==51 and {r["episode_id"] for r in rows}==old|rest, name+" incomplete")
         require({r["episode_id"] for r in rows if r["start_inside"]=="False"}==outside,name+" geometry")
+        require(all((r["name"],r["size"],float(r["angle"]),float(r["start_m"]))==reference[r["episode_id"]]
+                    for r in rows),name+" task mismatch")
     summary,comparisons,tests=[],[],{}
     for split,ids in (("all51",old|rest),("history20",old),("new31",rest),("outside",outside),
                       ("new_outside",rest&outside)):
