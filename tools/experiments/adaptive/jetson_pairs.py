@@ -1,7 +1,5 @@
 """Single-vehicle, counterbalanced Gazebo pairs. Run from the isolated install above project/."""
 import argparse
-import fcntl
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -96,6 +94,8 @@ def main():
         return
     if Path.cwd().resolve() != ROOT.parent or ROOT.name!="project":
         raise RuntimeError("wrong directory")
+    import fcntl
+
     with open("pairs.lock","a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
         sha = subprocess.check_output(["git","-C",str(ROOT),"rev-parse","HEAD"],text=True).strip()
