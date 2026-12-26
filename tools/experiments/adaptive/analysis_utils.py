@@ -15,6 +15,18 @@ N_BOOT=10000
 ROOT=Path("../adaptive-navigation-results")
 
 
+def legacy_support(folder, origin, history, discrete):
+    """Reproduce the frozen 8cd4da4 mask in historical plots only."""
+    from navigation_core.exploration.grid import rasterize
+    from navigation_core.exploration.routes import KnownRoutes
+    assert discrete
+    grid=KnownRoutes(folder,origin,expand=False)
+    finite,_=rasterize([*history,folder],origin,allow_saturated=False)
+    grid.seen &= finite.astype(bool)
+    grid.free &= grid.seen
+    return grid
+
+
 def emit(path, items):
     items=list(items)
     save(path.with_suffix(".json"),items)

@@ -18,6 +18,7 @@ from benchmarks.replay.observation import Tape, MatchClient, Incompatible
 from benchmarks.uav_on.runner import run_one, Calls
 from navigation_core.exploration.adaptive import SPEC, allow_recovery
 from navigation_core.exploration.grid import rasterize
+from navigation_core.exploration.scoring import supported_grid
 from navigation_core.interfaces import EndEpisode
 
 
@@ -99,6 +100,28 @@ class TestBinding(unittest.TestCase):
         free,wall=rasterize([self.p],pose,False)
         self.assertFalse(wall.any())
         self.assertLess(int(free.sum()),35)
+
+    def test_near_body_is_not_sensor_support(self):
+        pose=self.capture(100.)
+        old,_=rasterize([self.p],pose,False)
+        direct,_=rasterize([self.p],pose,False,mark_origin=False)
+        self.assertEqual(int(old.sum()),29)
+        self.assertFalse(direct.any())
+        # Even a saturated sky in an entirely open legacy map cannot certify a position.
+        ones=np.ones_like(old)
+        np.savez(self.p/"navigation-grid.npz",known=ones,seen=ones,wall=np.zeros_like(ones),
+                 resolution=.5,origin=pose[:2],clear=ones*20)
+        g=supported_grid(self.p,pose,[],True)
+        self.assertFalse(g.seen.any())
+        self.assertFalse(g.free.any())
+
+    def test_omitting_prior_preserves_measured_obstacle_cells(self):
+        pose=self.capture(10.)
+        prior,w=rasterize([self.p],pose,False)
+        sensor,z=rasterize([self.p],pose,False,mark_origin=False)
+        np.testing.assert_array_equal(w,z)
+        self.assertTrue(sensor.any())
+        self.assertTrue(np.all(sensor<=prior))
 
     def test_camera_missing(self):
         with self.assertRaises(FileNotFoundError):

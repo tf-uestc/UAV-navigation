@@ -16,7 +16,7 @@ SCALE = 5.0
 RES = SCALE * 0.1
 
 
-def rasterize(folders, center, allow_saturated=True):
+def rasterize(folders, center, allow_saturated=True, *, mark_origin=True):
     """Ray carve at flight height. A downward image alone never clears a horizontal path."""
     free = np.zeros((201, 201), np.uint8)
     wall = np.zeros_like(free)
@@ -52,7 +52,10 @@ def rasterize(folders, center, allow_saturated=True):
                 delta = point[:2] - fr["pose"][:2]
                 end = fr["pose"][:2] + delta * min(1.0, 40.0 / max(0.01, np.linalg.norm(delta)))
                 cv2.line(free, origin, tuple(map(int, cell(end))), 1, 2)
-    cv2.circle(free, (100, 100), 3, 1, -1)
+    # The original candidate generator assumes room around the body. That prior
+    # is not a sensor measurement and must not authorize a new movement.
+    if mark_origin:
+        cv2.circle(free, (100, 100), 3, 1, -1)
     return free, wall
 
 

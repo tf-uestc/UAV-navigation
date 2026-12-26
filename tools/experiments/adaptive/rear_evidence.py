@@ -12,7 +12,8 @@ from adapters.airsim.preview import preview
 from benchmarks.replay.dataset import catalog
 from navigation_core.exploration.adaptive import SPEC
 from navigation_core.exploration.grid import scaled_candidates, rasterize
-from navigation_core.exploration.scoring import check_segments, supported_grid
+from navigation_core.exploration.scoring import check_segments
+from analysis_utils import legacy_support as supported_grid
 
 
 def audit(folder,start):

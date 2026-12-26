@@ -11,7 +11,8 @@ from adapters.airsim.preview import preview
 from benchmarks.replay.dataset import catalog
 from benchmarks.replay.episode import states
 from navigation_core.exploration.adaptive import SPEC
-from navigation_core.exploration.scoring import check_segments, supported_grid, gain
+from navigation_core.exploration.scoring import check_segments, gain
+from analysis_utils import legacy_support as supported_grid
 
 CFG=SPEC["discrete"]
 

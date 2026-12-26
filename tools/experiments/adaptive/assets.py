@@ -9,7 +9,8 @@ from adapters.airsim.adaptive import commands
 from benchmarks.replay.dataset import catalog
 from benchmarks.replay.episode import states, enu
 from navigation_core.exploration.adaptive import SPEC, VARIANTS
-from navigation_core.exploration.scoring import supported_grid, gain
+from navigation_core.exploration.scoring import gain
+from analysis_utils import legacy_support as supported_grid
 from navigation_core.memory.target_belief import TargetBelief
 
 

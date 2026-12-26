@@ -2,7 +2,6 @@
 from concurrent.futures import ProcessPoolExecutor
 from copy import copy, deepcopy
 from pathlib import Path
-from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -19,9 +18,7 @@ from navigation_core.exploration.scoring import check_segments
 
 
 def sensor_mask(folders,origin):
-    # Remove the original three-cell prior in a local, single-threaded process only.
-    with patch.object(cv2,"circle",lambda *a,**k: None):
-        measured,_=rasterize(folders,origin,allow_saturated=False)
+    measured,_=rasterize(folders,origin,allow_saturated=False,mark_origin=False)
     finite=measured.copy()
     cv2.circle(finite,(100,100),3,1,-1)
     return measured.astype(bool),finite.astype(bool)
@@ -69,21 +66,21 @@ def trial(ep):
         before=r["used"]-len(r["proposals"])-len(r["checks"])
         if ep.split=="development" and sol["kind"]=="visit" and before<=30:
             for v in ("B0","B1","B9"):
-                for loss in (False,True) if v=="B9" else (False,):
+                for loss in (0,1,2) if v=="B9" else (0,2) if v=="B1" else (0,):
                     agent=Adaptive(v,"discrete",preview)
                     agent.history=list(real.history)
                     agent.belief=deepcopy(real.belief)
-                    grid=restricted(base,np.zeros_like(base.seen)) if loss else base
+                    grid=restricted(base,np.zeros_like(base.seen)) if loss==1 else new if loss==2 else base
                     dec,_,_=abstention()
                     plan=agent.plan(origin,grid,r["choices"],dec,None,memory,150-r["offset"],30-before)
                     act=plan["action"]
                     assert not plan["belief"] and act["kind"] in ("halt","visit","look")
                     if act["kind"]=="visit":
-                        assert not loss
+                        assert loss!=1
                         names,poses=commands(origin,act)
                         assert len(names)<150-r["offset"]
                         assert check_segments(grid,poses,SPEC["discrete"],departing=act["reason"]=="outward")[0]
-                    b.append(dict(**labels,variant=v,missing=int(loss),kind=act["kind"],reason=act["reason"],
+                    b.append(dict(**labels,variant=v,missing=int(loss==1),direct=int(loss==2),kind=act["kind"],reason=act["reason"],
                                   original=sol["move_ok"],candidates=len(r["choices"]),calls_before=before))
         folders.append(p)
         real.history.append(origin)
@@ -98,10 +95,11 @@ if __name__=="__main__":
     with ProcessPoolExecutor(max_workers=3) as pool:
         results=list(pool.map(trial,eps))
     samples=emit(ROOT/"ablations/sensor_check",[t for a,b in results for t in a])
-    failures=emit(ROOT/"ablations/injected",[t for a,b in results for t in b])
+    failures=emit(ROOT/"ablations/injected_check",[t for a,b in results for t in b])
     for v,group in by(samples,"variant").items():
         print(v,len(group),sum(t["admitted"] for t in group),
               [(t["episode"],t["step"]) for t in group if not t["admitted"]][:15])
     for v,group in by(failures,"variant").items():
-        for bad,items in by(group,"missing").items():
-            print(v,bad,len(items),len(by(items,"episode")),{k:len(rows) for k,rows in by(items,"kind").items()})
+        for bad,part in by(group,"missing").items():
+            for direct,items in by(part,"direct").items():
+                print(v,bad,direct,len(items),len(by(items,"episode")),{k:len(rows) for k,rows in by(items,"kind").items()})

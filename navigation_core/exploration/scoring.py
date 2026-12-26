@@ -12,7 +12,7 @@ def supported_grid(folder, origin, history, discrete):
     grid = KnownRoutes(folder, origin, expand=False)
     if discrete:
         # Rebuild only the movement mask. Never change sites, prompts or images exposed to perception.
-        finite, _ = rasterize([*history, folder], origin, allow_saturated=False)
+        finite, _ = rasterize([*history, folder], origin, allow_saturated=False, mark_origin=False)
         grid.seen &= finite.astype(bool)
         grid.free &= grid.seen
     return grid

@@ -12,7 +12,8 @@ from adapters.airsim.adaptive import commands
 from benchmarks.replay.dataset import catalog
 from benchmarks.replay.episode import states
 from navigation_core.exploration.adaptive import SPEC
-from navigation_core.exploration.scoring import supported_grid, check_segments
+from navigation_core.exploration.scoring import check_segments
+from analysis_utils import legacy_support as supported_grid
 
 CONDITIONS=[(0.,0),(.1,0),(.25,0),(.5,0),(0.,1),(0.,3),(0.,5),(.25,3),(.5,5)]
 
