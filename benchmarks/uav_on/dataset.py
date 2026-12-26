@@ -106,14 +106,29 @@ def selection(tasks, seed, count):
     return rows[:count]
 
 
+def cohort_ids(name):
+    """Pinned CabinLake samples, or their exact complement in the 51-task split."""
+    old = load("uav_on")["cabinlake20"]
+    all_ids = [str(i) for i in range(51)]
+    if len(old) != 20 or len(set(old)) != 20 or not set(old) <= set(all_ids):
+        raise ValueError("invalid historical CabinLake cohort")
+    if name == "cabinlake20":
+        return old
+    if name == "cabinlake31":
+        return [i for i in all_ids if i not in old]
+    raise ValueError("unexpected frozen cohort")
+
+
 def selected(args):
     rows = read_tasks(args.data, args.scene)
     if not args.cohort:
         return selection(rows, args.seed, args.limit)
-    if args.scene != "CabinLake" or args.cohort != "cabinlake20":
+    if args.scene != "CabinLake":
         raise ValueError("unexpected frozen cohort")
     by_id = {str(t["episode_id"]): t for t in rows}
-    return [by_id[key] for key in load("uav_on")["cabinlake20"][: args.limit]]
+    if len(rows) != 51 or set(by_id) != {str(i) for i in range(51)}:
+        raise ValueError("incomplete or duplicate CabinLake validation IDs")
+    return [by_id[key] for key in cohort_ids(args.cohort)[: args.limit]]
 
 
 def instruction(row):

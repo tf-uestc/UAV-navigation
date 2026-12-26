@@ -156,6 +156,7 @@ class Scheduling(unittest.TestCase):
         self.addCleanup(q.close)
         q.init(config(2))
         self.assertTrue(classify(RuntimeError("takeoff failed"))["retryable"])
+        self.assertTrue(classify(RuntimeError("stale official4 frame"))["retryable"])
         self.assertFalse(classify(ValueError("invalid algorithm"))["retryable"])
         a = q.claim(1,2,2)
         for i in range(3):

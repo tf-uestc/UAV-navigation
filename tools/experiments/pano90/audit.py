@@ -16,7 +16,7 @@ sys.path.insert(0,str(REPO))
 from benchmarks.common.state import read, save, lines
 from benchmarks.common.results import table, verified, checksum
 from benchmarks.uav_on.evaluator import evaluate, export, summarize
-from benchmarks.uav_on.dataset import distance_to_goal, instruction, read_tasks
+from benchmarks.uav_on.dataset import cohort_ids, distance_to_goal, instruction, read_tasks
 
 
 def require(condition, detail):
@@ -52,7 +52,7 @@ def relative_heading(task):
     return (math.degrees(math.atan2(ty-y,tx-x)-theta)+180)%360-180
 
 
-def checks(folder,job,task,policy,prompts,scans,model):
+def checks(folder,job,task,policy,prompts,scans,model,pano=True):
     tag=job["id"]
     result=verified(folder,job)
     require(task==read(folder/"task.json"),tag+" annotation")
@@ -81,7 +81,11 @@ def checks(folder,job,task,policy,prompts,scans,model):
     first=None
     confirmed=proposed=0
     previous=""
-    rear={r["stamp"]:r for r in lines(folder/"rear.jsonl")}
+    rear={r["stamp"]:r for r in lines(folder/"rear.jsonl")} if pano else {}
+    cameras=[0,1,2,3,1] if pano else [0,1,2,3]
+    sweep=6 if pano else 0
+    if not pano:
+        require(not (folder/"rear.jsonl").exists(),tag+" unexpected rear capture")
     last=-1
     count=nfeedback=0
     for view in sorted(folder.glob("step-*/views.json"),key=lambda p:p.parent.name):
@@ -90,19 +94,19 @@ def checks(folder,job,task,policy,prompts,scans,model):
         meta=read(step/"scan.json")
         frames=v["frames"]
         captures=meta["captures"]
-        require([c["camera"] for c in captures]==[0,1,2,3,1] and len(frames)==5,tag+" frame order")
+        require([c["camera"] for c in captures]==cameras and len(frames)==len(cameras),tag+" frame order")
         require(meta["end"]==v["origin"] and v["task"]["subject"]==instruction(task),tag+" origin")
         start=captures[0]["action_index"]
         end=captures[-1]["action_index"]
-        require(end-start==6 and all(a["action"]=="rotl" for a in trace[start+1:end+1]),tag+" turns")
+        require(end-start==sweep and all(a["action"]=="rotl" for a in trace[start+1:end+1]),tag+" turns")
         stamps=[fr["stamp"] for fr in frames]
-        require(min(stamps)>last and stamps[4]>max(stamps[:4]),tag+" duplicate")
-        last=stamps[4]
+        require(min(stamps)>last and (not pano or stamps[4]>max(stamps[:4])),tag+" duplicate")
+        last=max(stamps)
         for k,fr in enumerate(frames):
             require(fr["id"]=="view%d"%k and fr["depth_type"]=="range",tag+" frame identity")
             for ext in (".jpg",".npz",".png"):
                 require((step/(fr["id"]+ext)).stat().st_size>0,tag+" pixels")
-        err=(math.degrees(math.pi/2-rear[last]["yaw_ned"]-frames[4]["pose"][3])+180)%360-180
+        err=(math.degrees(math.pi/2-rear[last]["yaw_ned"]-frames[4]["pose"][3])+180)%360-180 if pano else None
         count+=1
         decision=read(step/"decision.json") if (step/"decision.json").exists() else {}
         proposal=decision.get("decision",{}).get("target")
@@ -130,7 +134,7 @@ def checks(folder,job,task,policy,prompts,scans,model):
         primary=proposal.get("view") if isinstance(proposal,dict) else None
         verification=(recog.get("target") or {}).get("view")
         if first is None:
-            first=primary if primary in range(5) else verification
+            first=primary if primary in range(len(cameras)) else verification
         proposed+=int(primary is not None)
         confirmed+=int(bool(decision.get("target")))
         scans.append(dict(id=tag,step=step.name,rear_error_deg=err,before=start,after=end,
@@ -148,7 +152,7 @@ def checks(folder,job,task,policy,prompts,scans,model):
                                   "40-60" if distances[0]<=60 else "60+",
                      closest=min(distances),entered=int(inside),first_view=first,
                      rear_first=int(first==4),sightings=proposed,confirmed=confirmed,
-                     feedback=nfeedback,scan_steps=count*6,other_turns=result["turns"]-count*6,
+                     feedback=nfeedback,scan_steps=count*sweep,other_turns=result["turns"]-count*sweep,
                      max_position_error=max(x["error"] for x in physical),
                      max_yaw_error=max(abs(x["yaw_error"]) for x in physical),
                      input_tokens=sum(x.get("prompt_tokens",0) for x in usage),
@@ -158,16 +162,20 @@ def checks(folder,job,task,policy,prompts,scans,model):
     return dict(result,**diagnostics),log
 
 
-def audit(root, data, script, dest, partial=False):
+def audit(root, data, script, dest, partial=False, supplement=False):
     dest.mkdir(parents=True,exist_ok=True)
     cfg=read(root/"manifest.json")
-    require(cfg["mode"]=="panoramic90" and cfg["scene"]=="CabinLake" and cfg["seed"]==42
+    mode = "official4" if supplement else "panoramic90"
+    expected = set(cohort_ids("cabinlake31")) if supplement else {str(i) for i in range(51)}
+    total = 2*len(expected)
+    require(cfg["mode"]==mode and cfg["scene"]=="CabinLake" and cfg["seed"]==42
             and cfg["max_actions"]==150 and cfg["call_limit"]==32 and cfg["policies"]==["A","D"],"protocol")
     tasks={str(t["episode_id"]):t for t in read_tasks(data,"CabinLake")}
     rows,scans,prompts=[],[],[]
     ids=set()
     plan={j["id"]:j for j in cfg["jobs"]}
-    require(len(plan)==102 and len(tasks)==51,"task list")
+    require(len(plan)==len(cfg["jobs"])==total and len(tasks)==51 and set(cfg["episodes"])==expected
+            and len(cfg["episodes"])==len(expected),"task list")
     ordered=[tasks[k] for k in cfg["episodes"]]
     require(hashlib.sha256(json.dumps(ordered,sort_keys=True).encode()).hexdigest()==cfg["tasks_sha256"],
             "input cohort changed")
@@ -175,10 +183,10 @@ def audit(root, data, script, dest, partial=False):
         with sqlite3.connect((root/"state.db").resolve().as_uri()+"?mode=ro",uri=True) as db:
             require(db.execute("pragma integrity_check").fetchone()==("ok",),"SQLite integrity")
             state=db.execute("select id, state, success, result from jobs").fetchall()
-            require(len(state)==102 and all(s=="COMPLETED" and v==json.loads(r)["sr"]
+            require(len(state)==total and all(s=="COMPLETED" and v==json.loads(r)["sr"]
                     for _,s,v,r in state),"unfinished queue")
             active=db.execute("select id from attempts where state='COMPLETED'").fetchall()
-            require(len(active)==102 and {i[0] for i in active}==set(plan),"duplicate attempt")
+            require(len(active)==total and {i[0] for i in active}==set(plan),"duplicate attempt")
             stored={key:json.loads(r) for key,_,_,r in state}
     for line in records(root/"trials.csv"):
         p,ep=line["policy"],line["episode_id"]
@@ -188,7 +196,7 @@ def audit(root, data, script, dest, partial=False):
         require(all(plan[key][k]==job[k] for k in ("id","episode","policy")) and
                 job["episode"]==ep and job["policy"]==p and (p,ep) not in ids,key)
         ids.add((p,ep))
-        row,logs=checks(folder,job,tasks[ep],p,prompts,scans,cfg["model"])
+        row,logs=checks(folder,job,tasks[ep],p,prompts,scans,cfg["model"],not supplement)
         if not partial:
             require(all(row[k]==v for k,v in stored[key].items()),key+" database result")
         require(int(line["sr"])==row["sr"] and row["episode_id"]==ep,key+" csv")
@@ -197,7 +205,7 @@ def audit(root, data, script, dest, partial=False):
         rows.append(row)
         export(dest/"official"/p,"CabinLake",tasks[ep],row,logs)
     if not partial:
-        require(ids=={(p,str(i)) for p in "AD" for i in range(51)},"incomplete")
+        require(ids=={(p,i) for p in "AD" for i in expected},"incomplete")
     table(dest/"episodes.csv",rows)
     table(dest/"scans.csv",scans)
     table(dest/"prompts.csv",prompts)
@@ -219,5 +227,6 @@ if __name__=="__main__":
     parser.add_argument("--data",type=Path,default=REPO/"outside/UAV-ON-data")
     parser.add_argument("--scorer",type=Path,default=REPO/"outside/UAV_ON/utils/classify_metric.py")
     parser.add_argument("--partial",action="store_true")
+    parser.add_argument("--supplement",action="store_true")
     args=parser.parse_args()
-    audit(args.root,args.data,args.scorer,args.dest,args.partial)
+    audit(args.root,args.data,args.scorer,args.dest,args.partial,args.supplement)

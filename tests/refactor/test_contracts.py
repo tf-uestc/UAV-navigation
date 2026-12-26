@@ -305,6 +305,27 @@ class Commands(unittest.TestCase):
         self.assertEqual(ids[:5], ["25", "23", "19", "45", "46"])
         self.assertEqual(ids, load("uav_on")["cabinlake20"])
 
+    def test_supplement_exactly_completes_each_historical_arm(self):
+        import csv
+        args = parser().parse_args(("--platform airsim --scene CabinLake --cohort cabinlake31 "
+                                    "--mode official4 --schedule dynamic --workers 3 --policies A D").split())
+        make_plan(args)
+        rows = [dict(episode_id=i) for i in reversed(range(51))]
+        with patch("benchmarks.uav_on.dataset.read_tasks", return_value=rows):
+            ids = [str(x["episode_id"]) for x in selected(args)]
+        self.assertEqual(len(set(ids)), 31)
+        self.assertEqual(ids, sorted(ids, key=int))
+        path = Path(__file__).resolve().parents[2] / "docs/uav-on/cabinlake/episodes.csv"
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            history = list(csv.DictReader(f))
+        for group in ("A4", "D4"):
+            old = [r["episode_id"] for r in history if r["group"] == group]
+            self.assertEqual(old, load("uav_on")["cabinlake20"])
+            self.assertCountEqual(old + ids, [str(i) for i in range(51)])
+        with patch("benchmarks.uav_on.dataset.read_tasks", return_value=rows[:-1]+rows[:1]):
+            with self.assertRaises(ValueError):
+                selected(args)
+
     def test_invalid_combinations(self):
         for flags in (
             "gazebo --scene warehouse --mode rot8",
@@ -312,6 +333,8 @@ class Commands(unittest.TestCase):
             "airsim --scene CabinLake --max-actions 151",
             "airsim --scene CabinLake --tasks 52",
             "airsim --scene Slum --cohort cabinlake20",
+            "airsim --scene CabinLake --cohort cabinlake31 --tasks 32",
+            "airsim --scene CabinLake --cohort cabinlake31 --seed 4",
             "airsim --scene CabinLake --port 0",
         ):
             with self.assertRaises(ValueError):

@@ -74,3 +74,7 @@ class AuditTests(unittest.TestCase):
             table(root/"trials.csv",[dict(policy="A",episode_id="1")]*102)
             with self.assertRaisesRegex(RuntimeError,"51 unique"):
                 verify(root)
+            # A 31-task sample with a historical ID cannot pass even when its size is right.
+            table(root/"trials.csv",[dict(policy=p,episode_id=str(i)) for p in "AD" for i in range(31)])
+            with self.assertRaisesRegex(RuntimeError,"31 unique"):
+                verify(root,supplement=True)

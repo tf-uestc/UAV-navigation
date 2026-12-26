@@ -66,7 +66,7 @@ def classify(exc):
     if message == "credential rejected":
         return dict(reason=message, retryable=False)
     markers = ("start mismatch", "arm failed", "takeoff failed", "spawn collision",
-               "stale panoramic90", "missing camera response", "incomplete images",
+               "stale panoramic90", "stale official4", "missing camera response", "incomplete images",
                "UAV-ON settings mismatch", "expected the local UAV-ON simulator",
                "Verification requires newly acquired", "VLM transport", "invalid sensor data",
                "room verification unavailable", "bounded cloud retries exhausted",

@@ -50,6 +50,20 @@ class Panorama(unittest.TestCase):
         self.cam.flight.act("forward")
         np.testing.assert_allclose(self.cam.flight.pose.ned, [0,-5,-10], atol=1e-6)
 
+    def test_official4_archives_without_sweep(self):
+        self.cam.mode = "official4"
+        self.cam.survey()
+        self.assertEqual(self.fake.views, [(0, 1, 2, 3)])
+        self.assertEqual(self.fake.actions, [])
+        scan = read(self.folder, "scan.json")
+        self.assertEqual(scan["start"], scan["end"])
+        self.assertEqual([c["camera"] for c in scan["captures"]], [0,1,2,3])
+        self.assertFalse((self.folder / "view4.png").exists())
+        for k in range(4):
+            self.assertTrue((self.folder / f"view{k}.png").is_file())
+            with np.load(self.folder / f"view{k}.npz") as d:
+                self.assertEqual(d["depth_perspective"].shape, (256,256))
+
     def test_yaw_wrap(self):
         self.cam.flight.pose = Pose((0,0,-10), math.radians(-168))
         self.cam.survey()

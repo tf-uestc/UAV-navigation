@@ -16,13 +16,17 @@ def hashfile(path):
     return h.hexdigest()
 
 
-def snapshot(base, have, final=False):
+def snapshot(base, have, final=False, supplement=False):
     root=base/"exp"
     db=sqlite3.connect("file:"+str(root/"state.db")+"?mode=ro",uri=True)
     rows=db.execute("select id,state,folder from jobs order by seq").fetchall()
     ready=[key for key,s,_ in rows if s in ("COMPLETED","BLOCKED","INFRA_ERROR")]
     done=[key for key,s,_ in rows if s=="COMPLETED"]
-    if final and (len(rows)!=102 or len(done)!=102):
+    target = 62 if supplement else 102
+    mode = "official4" if supplement else "panoramic90"
+    if json.loads((root/"manifest.json").read_bytes())["mode"] != mode:
+        raise ValueError("wrong observation protocol")
+    if final and (len(rows)!=target or len(done)!=target):
         raise ValueError("incomplete official experiment")
     selected=[key for key in ready if key not in have]
     if not final:
@@ -77,5 +81,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--have",nargs="*",default=[])
     p.add_argument("--final",action="store_true")
+    p.add_argument("--supplement",action="store_true")
     args=p.parse_args()
-    snapshot(Path.cwd(),set(args.have),args.final)
+    snapshot(Path.cwd(),set(args.have),args.final,args.supplement)

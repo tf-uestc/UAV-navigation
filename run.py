@@ -33,9 +33,10 @@ def parser():
     p.add_argument("--condition", help="Gazebo scene variant")
     p.add_argument("--mirror", action="store_true", help="mirror the Gazebo layout")
     p.add_argument(
-        "--limit", "--tasks", type=int, help="number of tasks (default 1 or all 20 in frozen cohort)"
+        "--limit", "--tasks", type=int, help="number of tasks (default 1 or entire chosen cohort)"
     )
-    p.add_argument("--cohort", choices=["cabinlake20"], help="frozen historical IDs, no random selection")
+    p.add_argument("--cohort", choices=["cabinlake20", "cabinlake31"],
+                   help="frozen historical IDs or their exact complement, no random selection")
     p.add_argument("--seed", type=int)
     p.add_argument("--model", help="VLM model, overrides VLM_MODEL")
     p.add_argument("--out", "--output", type=Path)
@@ -87,8 +88,12 @@ def make_plan(a):
             raise ValueError("explicit camera and IMU variants require fast_livo")
         a.imu = a.imu or "internal"
     cfg = load("uav_on" if air else "gazebo")
+    frozen = None
+    if a.cohort and air:
+        from benchmarks.uav_on.dataset import cohort_ids
+        frozen = cohort_ids(a.cohort)
     if a.limit is None:
-        a.limit = 20 if a.cohort else 1
+        a.limit = len(frozen) if frozen else 1
     if a.call_limit is None:
         a.call_limit = cfg["call_limit"]
     if a.seed is None:
@@ -112,8 +117,8 @@ def make_plan(a):
         a.max_actions = a.max_actions or cfg["max_actions"]
         if a.max_actions > cfg["max_actions"] or not 1 <= a.port <= 65535:
             raise ValueError("invalid UAV-ON action budget or RPC port")
-        if a.cohort and (a.scene != "CabinLake" or a.limit > len(cfg[a.cohort]) or a.seed != cfg["seed"]):
-            raise ValueError("cabinlake20 requires CabinLake, seed 42 and at most 20 tasks")
+        if frozen and (a.scene != "CabinLake" or a.limit > len(frozen) or a.seed != cfg["seed"]):
+            raise ValueError(f"{a.cohort} requires CabinLake, seed 42 and at most {len(frozen)} tasks")
         available = json.loads((MANIFESTS / "valset.json").read_bytes())["scenes"][a.scene]["episodes"]
         if a.limit > available:
             raise ValueError("limit exceeds validation split")
@@ -130,7 +135,7 @@ def make_plan(a):
         if (a.data / "valset" / (a.scene + ".json")).is_file():
             info.update(annotation="verified", episodes=[str(t["episode_id"]) for t in selected(a)])
         elif a.cohort:
-            info["episodes"] = cfg[a.cohort][: a.limit]
+            info["episodes"] = frozen[: a.limit]
         return info
 
     if any((a.mode, a.benchmark, a.cohort, a.port is not None)):
