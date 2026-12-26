@@ -2,7 +2,8 @@
   "scene": "CabinLake",
   "modes": [
     "official4",
-    "rot8"
+    "rot8",
+    "panoramic90"
   ],
   "seed": 42,
   "port": 41451,

@@ -175,6 +175,7 @@ class Survey:
         self.flight, self.mode, self.instruction = flight, mode, instruction
         self.out = None
         self.previous_step = -1
+        self.last_stamp = -1
 
     def survey(self):
         # A paused snapshot must not be counted twice as new visual evidence.
@@ -183,28 +184,50 @@ class Survey:
             self.flight.act("rotr")
         origin = self.flight.pose.enu()
         frames = []
-        groups = [(0, 1, 2, 3)] if self.mode == "official4" else [(0,)] * 8
-        for i, cameras in enumerate(groups):
-            if i:
-                # Same ordering as LiveSearch.survey (positive ENU yaw).
-                for _ in range(3):
-                    self.flight.act("rotl")
+        # Store the real camera index separately from the logical view number.
+        # Capture offsets are in body coordinates at exposure, not scan start.
+        groups = {
+            "official4": [(0, (0, 1, 2, 3))],
+            "rot8": [(0, (0,))] + [(3, (0,))] * 7,
+            "panoramic90": [(0, (0, 1, 2, 3)), (6, (1,))],
+        }[self.mode]
+        pano = self.mode == "panoramic90"
+        captures = []
+        for turns, cameras in groups:
+            for _ in range(turns):
+                self.flight.act("rotl")
             images = self.flight.client.images(cameras)
             if len(images) != len(cameras):
                 raise RuntimeError("missing camera response")
+            if pano:
+                stamps = [int(data[2]) for data in images]
+                if min(stamps) <= self.last_stamp:
+                    raise RuntimeError("stale panoramic90 frame")
+                self.last_stamp = max(stamps)
             for camera, (rgb, depth, stamp) in zip(cameras, images):
                 if rgb is None or rgb.shape != (512, 512, 3) or depth.shape != (256, 256):
                     raise RuntimeError("UAV-ON settings mismatch")
                 frame = self.flight.pose.frame(camera, len(frames), stamp)
+                if pano:
+                    if turns:
+                        frame["direction"] = frame["direction"].replace("left,", "rear at scan start,")
+                    captures.append(dict(view=frame["id"], camera=camera, body=self.flight.pose.enu(),
+                                         action_index=len(self.flight.trace) - 1, stamp=int(stamp)))
+                    if not cv2.imwrite(str(self.out / (frame["id"] + ".png")), rgb):
+                        raise OSError("cannot save raw RGB")
                 frames.append(frame)
                 # Match AirVLNSimulatorClientTool.getImageResponses before unprojection.
                 encoded = (np.clip(np.nan_to_num(depth, nan=0.0), 0, 100) / 100 * 255).astype(np.uint8)
                 decoded = encoded.astype(np.float32) * (100.0 / 255)
                 decoded[encoded == 255] = 100.0
-                np.savez_compressed(str(self.out / (frame["id"] + ".npz")), depth=decoded)
+                raw = {"depth_perspective": depth} if pano else {}
+                np.savez_compressed(str(self.out / (frame["id"] + ".npz")), depth=decoded, **raw)
                 if not cv2.imwrite(str(self.out / (frame["id"] + ".jpg")), rgb):
                     raise OSError("cannot save camera image")
         self.previous_step = len(self.flight.trace)
+        if pano:
+            write_json(self.out / "scan.json", dict(start=origin, end=self.flight.pose.enu(), captures=captures))
+            origin = self.flight.pose.enu()
         # Pixel centers, depth resolution, 90 degree horizontal FOV.
         observation = Observation(
             (128.0, 0.0, 127.5, 0.0, 128.0, 127.5, 0.0, 0.0, 1.0),
