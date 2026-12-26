@@ -1,6 +1,8 @@
 """Offline plan, cost scenarios and sealed-run audit for the next 51-task campaign."""
 import argparse
+import hashlib
 import html
+import json
 from pathlib import Path
 
 from analysis_utils import ROOT, by, emit, mean, paired, read, rows, save, wilson
@@ -8,9 +10,11 @@ from benchmarks.common.results import verified
 from benchmarks.uav_on.live import ordered
 from benchmarks.uav_on.evaluator import evaluate
 from benchmarks.uav_on.dataset import selected
+from navigation_core.exploration.adaptive import SPEC
 from run import make_plan, parser
 
 ARMS=["B0","B9","B8"]
+LOCK=Path(__file__).resolve().parents[3]/"docs/adaptive/next/campaign.json"
 
 
 def plan(data):
@@ -20,10 +24,22 @@ def plan(data):
     info=make_plan(a)
     if info["annotation"]!="verified":
         raise ValueError("supply the historical validation annotation")
-    jobs=ordered(selected(a),ARMS,a.scene)
+    tasks=selected(a)
+    jobs=ordered(tasks,ARMS,a.scene)
     assert len(jobs)==len({r["id"] for r in jobs})==info["total"]==153
     return dict(scene=a.scene,seed=a.seed,mode=a.mode,variants=ARMS,workers=a.workers,ports=info["ports"],
-                call_limit=a.call_limit,model=a.model,max_actions=a.max_actions,jobs=jobs)
+                call_limit=a.call_limit,model=a.model,max_actions=a.max_actions,jobs=jobs,
+                adaptive=SPEC,port=a.port,episodes=[str(t["episode_id"]) for t in tasks],
+                tasks_sha256=hashlib.sha256(json.dumps(tasks,sort_keys=True).encode()).hexdigest())
+
+
+def validate_protocol(manifest):
+    frozen=read(LOCK)
+    # The runtime may decrease concurrency. Match the ordered jobs, not completion order.
+    for k in ("scene","mode","seed","model","max_actions","call_limit","port","variants",
+              "adaptive","tasks_sha256","episodes","jobs"):
+        if manifest.get(k)!=frozen[k]:
+            raise ValueError("campaign differs from the frozen protocol: "+k)
 
 
 def estimate(folder):
@@ -58,6 +74,7 @@ def plot(out,stats):
 
 def audit(folder,out):
     manifest=read(folder/"manifest.json")
+    validate_protocol(manifest)
     index={j["id"]:j for j in manifest["jobs"]}
     labels=manifest["variants"]
     if (manifest["mode"]!="official4" or labels!=ARMS or len(index)!=153
@@ -110,13 +127,18 @@ def audit(folder,out):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action",choices=("plan","audit"))
+    p.add_argument("action",choices=("plan","audit","check"))
     p.add_argument("--data",type=Path,default=Path("outside/UAV-ON-data"))
     p.add_argument("--history",type=Path)
     p.add_argument("--campaign",type=Path)
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
-    if a.action=="plan":
+    if a.action=="check":
+        expected=plan(a.data)
+        if expected!=read(LOCK):
+            raise ValueError("unexpected data, policy, configuration or job order")
+        print("verified",len(expected["jobs"]),"offline jobs")
+    elif a.action=="plan":
         doc=plan(a.data)
         save(a.out/"protocol.json",doc)
         emit(a.out/"queue",doc["jobs"])

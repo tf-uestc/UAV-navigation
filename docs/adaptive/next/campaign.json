@@ -1,0 +1,933 @@
+{
+  "scene": "CabinLake",
+  "seed": 42,
+  "mode": "official4",
+  "variants": [
+    "B0",
+    "B9",
+    "B8"
+  ],
+  "workers": 3,
+  "ports": [
+    41451,
+    41452,
+    41453
+  ],
+  "call_limit": 32,
+  "model": "qwen3.8-omni-flash",
+  "max_actions": 150,
+  "jobs": [
+    {
+      "episode": "45",
+      "policy": "B0",
+      "id": "CabinLake-45-B0"
+    },
+    {
+      "episode": "45",
+      "policy": "B9",
+      "id": "CabinLake-45-B9"
+    },
+    {
+      "episode": "45",
+      "policy": "B8",
+      "id": "CabinLake-45-B8"
+    },
+    {
+      "episode": "29",
+      "policy": "B8",
+      "id": "CabinLake-29-B8"
+    },
+    {
+      "episode": "29",
+      "policy": "B9",
+      "id": "CabinLake-29-B9"
+    },
+    {
+      "episode": "29",
+      "policy": "B0",
+      "id": "CabinLake-29-B0"
+    },
+    {
+      "episode": "25",
+      "policy": "B0",
+      "id": "CabinLake-25-B0"
+    },
+    {
+      "episode": "25",
+      "policy": "B9",
+      "id": "CabinLake-25-B9"
+    },
+    {
+      "episode": "25",
+      "policy": "B8",
+      "id": "CabinLake-25-B8"
+    },
+    {
+      "episode": "23",
+      "policy": "B8",
+      "id": "CabinLake-23-B8"
+    },
+    {
+      "episode": "23",
+      "policy": "B9",
+      "id": "CabinLake-23-B9"
+    },
+    {
+      "episode": "23",
+      "policy": "B0",
+      "id": "CabinLake-23-B0"
+    },
+    {
+      "episode": "19",
+      "policy": "B0",
+      "id": "CabinLake-19-B0"
+    },
+    {
+      "episode": "19",
+      "policy": "B9",
+      "id": "CabinLake-19-B9"
+    },
+    {
+      "episode": "19",
+      "policy": "B8",
+      "id": "CabinLake-19-B8"
+    },
+    {
+      "episode": "11",
+      "policy": "B8",
+      "id": "CabinLake-11-B8"
+    },
+    {
+      "episode": "11",
+      "policy": "B9",
+      "id": "CabinLake-11-B9"
+    },
+    {
+      "episode": "11",
+      "policy": "B0",
+      "id": "CabinLake-11-B0"
+    },
+    {
+      "episode": "4",
+      "policy": "B0",
+      "id": "CabinLake-4-B0"
+    },
+    {
+      "episode": "4",
+      "policy": "B9",
+      "id": "CabinLake-4-B9"
+    },
+    {
+      "episode": "4",
+      "policy": "B8",
+      "id": "CabinLake-4-B8"
+    },
+    {
+      "episode": "26",
+      "policy": "B8",
+      "id": "CabinLake-26-B8"
+    },
+    {
+      "episode": "26",
+      "policy": "B9",
+      "id": "CabinLake-26-B9"
+    },
+    {
+      "episode": "26",
+      "policy": "B0",
+      "id": "CabinLake-26-B0"
+    },
+    {
+      "episode": "9",
+      "policy": "B0",
+      "id": "CabinLake-9-B0"
+    },
+    {
+      "episode": "9",
+      "policy": "B9",
+      "id": "CabinLake-9-B9"
+    },
+    {
+      "episode": "9",
+      "policy": "B8",
+      "id": "CabinLake-9-B8"
+    },
+    {
+      "episode": "16",
+      "policy": "B8",
+      "id": "CabinLake-16-B8"
+    },
+    {
+      "episode": "16",
+      "policy": "B9",
+      "id": "CabinLake-16-B9"
+    },
+    {
+      "episode": "16",
+      "policy": "B0",
+      "id": "CabinLake-16-B0"
+    },
+    {
+      "episode": "31",
+      "policy": "B0",
+      "id": "CabinLake-31-B0"
+    },
+    {
+      "episode": "31",
+      "policy": "B9",
+      "id": "CabinLake-31-B9"
+    },
+    {
+      "episode": "31",
+      "policy": "B8",
+      "id": "CabinLake-31-B8"
+    },
+    {
+      "episode": "21",
+      "policy": "B8",
+      "id": "CabinLake-21-B8"
+    },
+    {
+      "episode": "21",
+      "policy": "B9",
+      "id": "CabinLake-21-B9"
+    },
+    {
+      "episode": "21",
+      "policy": "B0",
+      "id": "CabinLake-21-B0"
+    },
+    {
+      "episode": "12",
+      "policy": "B0",
+      "id": "CabinLake-12-B0"
+    },
+    {
+      "episode": "12",
+      "policy": "B9",
+      "id": "CabinLake-12-B9"
+    },
+    {
+      "episode": "12",
+      "policy": "B8",
+      "id": "CabinLake-12-B8"
+    },
+    {
+      "episode": "3",
+      "policy": "B8",
+      "id": "CabinLake-3-B8"
+    },
+    {
+      "episode": "3",
+      "policy": "B9",
+      "id": "CabinLake-3-B9"
+    },
+    {
+      "episode": "3",
+      "policy": "B0",
+      "id": "CabinLake-3-B0"
+    },
+    {
+      "episode": "39",
+      "policy": "B0",
+      "id": "CabinLake-39-B0"
+    },
+    {
+      "episode": "39",
+      "policy": "B9",
+      "id": "CabinLake-39-B9"
+    },
+    {
+      "episode": "39",
+      "policy": "B8",
+      "id": "CabinLake-39-B8"
+    },
+    {
+      "episode": "38",
+      "policy": "B8",
+      "id": "CabinLake-38-B8"
+    },
+    {
+      "episode": "38",
+      "policy": "B9",
+      "id": "CabinLake-38-B9"
+    },
+    {
+      "episode": "38",
+      "policy": "B0",
+      "id": "CabinLake-38-B0"
+    },
+    {
+      "episode": "10",
+      "policy": "B0",
+      "id": "CabinLake-10-B0"
+    },
+    {
+      "episode": "10",
+      "policy": "B9",
+      "id": "CabinLake-10-B9"
+    },
+    {
+      "episode": "10",
+      "policy": "B8",
+      "id": "CabinLake-10-B8"
+    },
+    {
+      "episode": "24",
+      "policy": "B8",
+      "id": "CabinLake-24-B8"
+    },
+    {
+      "episode": "24",
+      "policy": "B9",
+      "id": "CabinLake-24-B9"
+    },
+    {
+      "episode": "24",
+      "policy": "B0",
+      "id": "CabinLake-24-B0"
+    },
+    {
+      "episode": "35",
+      "policy": "B0",
+      "id": "CabinLake-35-B0"
+    },
+    {
+      "episode": "35",
+      "policy": "B9",
+      "id": "CabinLake-35-B9"
+    },
+    {
+      "episode": "35",
+      "policy": "B8",
+      "id": "CabinLake-35-B8"
+    },
+    {
+      "episode": "0",
+      "policy": "B8",
+      "id": "CabinLake-0-B8"
+    },
+    {
+      "episode": "0",
+      "policy": "B9",
+      "id": "CabinLake-0-B9"
+    },
+    {
+      "episode": "0",
+      "policy": "B0",
+      "id": "CabinLake-0-B0"
+    },
+    {
+      "episode": "43",
+      "policy": "B0",
+      "id": "CabinLake-43-B0"
+    },
+    {
+      "episode": "43",
+      "policy": "B9",
+      "id": "CabinLake-43-B9"
+    },
+    {
+      "episode": "43",
+      "policy": "B8",
+      "id": "CabinLake-43-B8"
+    },
+    {
+      "episode": "18",
+      "policy": "B8",
+      "id": "CabinLake-18-B8"
+    },
+    {
+      "episode": "18",
+      "policy": "B9",
+      "id": "CabinLake-18-B9"
+    },
+    {
+      "episode": "18",
+      "policy": "B0",
+      "id": "CabinLake-18-B0"
+    },
+    {
+      "episode": "33",
+      "policy": "B0",
+      "id": "CabinLake-33-B0"
+    },
+    {
+      "episode": "33",
+      "policy": "B9",
+      "id": "CabinLake-33-B9"
+    },
+    {
+      "episode": "33",
+      "policy": "B8",
+      "id": "CabinLake-33-B8"
+    },
+    {
+      "episode": "49",
+      "policy": "B8",
+      "id": "CabinLake-49-B8"
+    },
+    {
+      "episode": "49",
+      "policy": "B9",
+      "id": "CabinLake-49-B9"
+    },
+    {
+      "episode": "49",
+      "policy": "B0",
+      "id": "CabinLake-49-B0"
+    },
+    {
+      "episode": "41",
+      "policy": "B0",
+      "id": "CabinLake-41-B0"
+    },
+    {
+      "episode": "41",
+      "policy": "B9",
+      "id": "CabinLake-41-B9"
+    },
+    {
+      "episode": "41",
+      "policy": "B8",
+      "id": "CabinLake-41-B8"
+    },
+    {
+      "episode": "30",
+      "policy": "B8",
+      "id": "CabinLake-30-B8"
+    },
+    {
+      "episode": "30",
+      "policy": "B9",
+      "id": "CabinLake-30-B9"
+    },
+    {
+      "episode": "30",
+      "policy": "B0",
+      "id": "CabinLake-30-B0"
+    },
+    {
+      "episode": "28",
+      "policy": "B0",
+      "id": "CabinLake-28-B0"
+    },
+    {
+      "episode": "28",
+      "policy": "B9",
+      "id": "CabinLake-28-B9"
+    },
+    {
+      "episode": "28",
+      "policy": "B8",
+      "id": "CabinLake-28-B8"
+    },
+    {
+      "episode": "20",
+      "policy": "B8",
+      "id": "CabinLake-20-B8"
+    },
+    {
+      "episode": "20",
+      "policy": "B9",
+      "id": "CabinLake-20-B9"
+    },
+    {
+      "episode": "20",
+      "policy": "B0",
+      "id": "CabinLake-20-B0"
+    },
+    {
+      "episode": "22",
+      "policy": "B0",
+      "id": "CabinLake-22-B0"
+    },
+    {
+      "episode": "22",
+      "policy": "B9",
+      "id": "CabinLake-22-B9"
+    },
+    {
+      "episode": "22",
+      "policy": "B8",
+      "id": "CabinLake-22-B8"
+    },
+    {
+      "episode": "42",
+      "policy": "B8",
+      "id": "CabinLake-42-B8"
+    },
+    {
+      "episode": "42",
+      "policy": "B9",
+      "id": "CabinLake-42-B9"
+    },
+    {
+      "episode": "42",
+      "policy": "B0",
+      "id": "CabinLake-42-B0"
+    },
+    {
+      "episode": "46",
+      "policy": "B0",
+      "id": "CabinLake-46-B0"
+    },
+    {
+      "episode": "46",
+      "policy": "B9",
+      "id": "CabinLake-46-B9"
+    },
+    {
+      "episode": "46",
+      "policy": "B8",
+      "id": "CabinLake-46-B8"
+    },
+    {
+      "episode": "36",
+      "policy": "B8",
+      "id": "CabinLake-36-B8"
+    },
+    {
+      "episode": "36",
+      "policy": "B9",
+      "id": "CabinLake-36-B9"
+    },
+    {
+      "episode": "36",
+      "policy": "B0",
+      "id": "CabinLake-36-B0"
+    },
+    {
+      "episode": "32",
+      "policy": "B0",
+      "id": "CabinLake-32-B0"
+    },
+    {
+      "episode": "32",
+      "policy": "B9",
+      "id": "CabinLake-32-B9"
+    },
+    {
+      "episode": "32",
+      "policy": "B8",
+      "id": "CabinLake-32-B8"
+    },
+    {
+      "episode": "44",
+      "policy": "B8",
+      "id": "CabinLake-44-B8"
+    },
+    {
+      "episode": "44",
+      "policy": "B9",
+      "id": "CabinLake-44-B9"
+    },
+    {
+      "episode": "44",
+      "policy": "B0",
+      "id": "CabinLake-44-B0"
+    },
+    {
+      "episode": "13",
+      "policy": "B0",
+      "id": "CabinLake-13-B0"
+    },
+    {
+      "episode": "13",
+      "policy": "B9",
+      "id": "CabinLake-13-B9"
+    },
+    {
+      "episode": "13",
+      "policy": "B8",
+      "id": "CabinLake-13-B8"
+    },
+    {
+      "episode": "50",
+      "policy": "B8",
+      "id": "CabinLake-50-B8"
+    },
+    {
+      "episode": "50",
+      "policy": "B9",
+      "id": "CabinLake-50-B9"
+    },
+    {
+      "episode": "50",
+      "policy": "B0",
+      "id": "CabinLake-50-B0"
+    },
+    {
+      "episode": "48",
+      "policy": "B0",
+      "id": "CabinLake-48-B0"
+    },
+    {
+      "episode": "48",
+      "policy": "B9",
+      "id": "CabinLake-48-B9"
+    },
+    {
+      "episode": "48",
+      "policy": "B8",
+      "id": "CabinLake-48-B8"
+    },
+    {
+      "episode": "2",
+      "policy": "B8",
+      "id": "CabinLake-2-B8"
+    },
+    {
+      "episode": "2",
+      "policy": "B9",
+      "id": "CabinLake-2-B9"
+    },
+    {
+      "episode": "2",
+      "policy": "B0",
+      "id": "CabinLake-2-B0"
+    },
+    {
+      "episode": "27",
+      "policy": "B0",
+      "id": "CabinLake-27-B0"
+    },
+    {
+      "episode": "27",
+      "policy": "B9",
+      "id": "CabinLake-27-B9"
+    },
+    {
+      "episode": "27",
+      "policy": "B8",
+      "id": "CabinLake-27-B8"
+    },
+    {
+      "episode": "37",
+      "policy": "B8",
+      "id": "CabinLake-37-B8"
+    },
+    {
+      "episode": "37",
+      "policy": "B9",
+      "id": "CabinLake-37-B9"
+    },
+    {
+      "episode": "37",
+      "policy": "B0",
+      "id": "CabinLake-37-B0"
+    },
+    {
+      "episode": "5",
+      "policy": "B0",
+      "id": "CabinLake-5-B0"
+    },
+    {
+      "episode": "5",
+      "policy": "B9",
+      "id": "CabinLake-5-B9"
+    },
+    {
+      "episode": "5",
+      "policy": "B8",
+      "id": "CabinLake-5-B8"
+    },
+    {
+      "episode": "34",
+      "policy": "B8",
+      "id": "CabinLake-34-B8"
+    },
+    {
+      "episode": "34",
+      "policy": "B9",
+      "id": "CabinLake-34-B9"
+    },
+    {
+      "episode": "34",
+      "policy": "B0",
+      "id": "CabinLake-34-B0"
+    },
+    {
+      "episode": "6",
+      "policy": "B0",
+      "id": "CabinLake-6-B0"
+    },
+    {
+      "episode": "6",
+      "policy": "B9",
+      "id": "CabinLake-6-B9"
+    },
+    {
+      "episode": "6",
+      "policy": "B8",
+      "id": "CabinLake-6-B8"
+    },
+    {
+      "episode": "8",
+      "policy": "B8",
+      "id": "CabinLake-8-B8"
+    },
+    {
+      "episode": "8",
+      "policy": "B9",
+      "id": "CabinLake-8-B9"
+    },
+    {
+      "episode": "8",
+      "policy": "B0",
+      "id": "CabinLake-8-B0"
+    },
+    {
+      "episode": "14",
+      "policy": "B0",
+      "id": "CabinLake-14-B0"
+    },
+    {
+      "episode": "14",
+      "policy": "B9",
+      "id": "CabinLake-14-B9"
+    },
+    {
+      "episode": "14",
+      "policy": "B8",
+      "id": "CabinLake-14-B8"
+    },
+    {
+      "episode": "15",
+      "policy": "B8",
+      "id": "CabinLake-15-B8"
+    },
+    {
+      "episode": "15",
+      "policy": "B9",
+      "id": "CabinLake-15-B9"
+    },
+    {
+      "episode": "15",
+      "policy": "B0",
+      "id": "CabinLake-15-B0"
+    },
+    {
+      "episode": "17",
+      "policy": "B0",
+      "id": "CabinLake-17-B0"
+    },
+    {
+      "episode": "17",
+      "policy": "B9",
+      "id": "CabinLake-17-B9"
+    },
+    {
+      "episode": "17",
+      "policy": "B8",
+      "id": "CabinLake-17-B8"
+    },
+    {
+      "episode": "47",
+      "policy": "B8",
+      "id": "CabinLake-47-B8"
+    },
+    {
+      "episode": "47",
+      "policy": "B9",
+      "id": "CabinLake-47-B9"
+    },
+    {
+      "episode": "47",
+      "policy": "B0",
+      "id": "CabinLake-47-B0"
+    },
+    {
+      "episode": "1",
+      "policy": "B0",
+      "id": "CabinLake-1-B0"
+    },
+    {
+      "episode": "1",
+      "policy": "B9",
+      "id": "CabinLake-1-B9"
+    },
+    {
+      "episode": "1",
+      "policy": "B8",
+      "id": "CabinLake-1-B8"
+    },
+    {
+      "episode": "7",
+      "policy": "B8",
+      "id": "CabinLake-7-B8"
+    },
+    {
+      "episode": "7",
+      "policy": "B9",
+      "id": "CabinLake-7-B9"
+    },
+    {
+      "episode": "7",
+      "policy": "B0",
+      "id": "CabinLake-7-B0"
+    },
+    {
+      "episode": "40",
+      "policy": "B0",
+      "id": "CabinLake-40-B0"
+    },
+    {
+      "episode": "40",
+      "policy": "B9",
+      "id": "CabinLake-40-B9"
+    },
+    {
+      "episode": "40",
+      "policy": "B8",
+      "id": "CabinLake-40-B8"
+    }
+  ],
+  "adaptive": {
+    "variants": {
+      "B0": [],
+      "B1": [
+        "repair"
+      ],
+      "B2": [
+        "rank"
+      ],
+      "B3": [
+        "escape"
+      ],
+      "B4": [
+        "look"
+      ],
+      "B5": [
+        "fuse"
+      ],
+      "B6": [
+        "guard"
+      ],
+      "B7": [
+        "repair",
+        "rank",
+        "escape",
+        "look"
+      ],
+      "B8": [
+        "repair",
+        "rank",
+        "escape",
+        "look",
+        "fuse",
+        "guard"
+      ],
+      "B9": [
+        "repair",
+        "escape",
+        "look",
+        "halt_only"
+      ]
+    },
+    "weights": {
+      "gain": 0.27,
+      "semantic": 0.27,
+      "memory": 0.1,
+      "cost": 0.14,
+      "turn": 0.07,
+      "revisit": 0.16,
+      "risk": 0.1
+    },
+    "discrete": {
+      "step": 5.0,
+      "min_departure": 2.0,
+      "margin": 3.5,
+      "look_steps": 6,
+      "look_limit": 2,
+      "max_recoveries": 3,
+      "heading_count": 24,
+      "visit_radius": 2.5,
+      "cost_scale": 18.0,
+      "belief_gate": 3.25,
+      "stop_range": 12.0,
+      "parallax": 1.5,
+      "gain_range": 17.5,
+      "repeat_limit": 2,
+      "prefix_steps": 2
+    },
+    "continuous": {
+      "step": 1.0,
+      "min_departure": 0.7,
+      "margin": 0.7,
+      "look_steps": 0,
+      "look_limit": 0,
+      "max_recoveries": 2,
+      "heading_count": 16,
+      "visit_radius": 0.55,
+      "cost_scale": 6.0,
+      "belief_gate": 0.65,
+      "stop_range": 2.4,
+      "parallax": 0.3,
+      "gain_range": 3.5,
+      "repeat_limit": 2
+    },
+    "belief": {
+      "ttl": 4,
+      "decay": 0.72,
+      "min_support": 8,
+      "max_tracks": 6,
+      "max_hits": 6
+    }
+  },
+  "port": 41451,
+  "episodes": [
+    "25",
+    "23",
+    "19",
+    "11",
+    "4",
+    "45",
+    "26",
+    "9",
+    "29",
+    "16",
+    "31",
+    "21",
+    "12",
+    "3",
+    "39",
+    "38",
+    "10",
+    "24",
+    "35",
+    "0",
+    "43",
+    "18",
+    "33",
+    "49",
+    "41",
+    "30",
+    "28",
+    "20",
+    "22",
+    "42",
+    "46",
+    "36",
+    "32",
+    "44",
+    "13",
+    "50",
+    "48",
+    "2",
+    "27",
+    "37",
+    "5",
+    "34",
+    "6",
+    "8",
+    "14",
+    "15",
+    "17",
+    "47",
+    "1",
+    "7",
+    "40"
+  ],
+  "tasks_sha256": "aee35ed95d35caac0147b7a061dcbd76226fd1fe4e8474f9f76a140edb458ed4"
+}

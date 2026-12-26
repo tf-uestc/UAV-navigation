@@ -97,13 +97,21 @@ def evaluate(base,resources,requests,track,events):
                 video_frames=len(frames.read_text().splitlines())-1 if frames.exists() else None)
 
 
+def trial_names(path, pattern):
+    """Only verified trial directories, never sibling queue manifests or nested log names."""
+    names = set()
+    for receipt in path.glob("*.verified"):
+        for line in receipt.with_suffix(".sha256").read_text().splitlines():
+            name, sep, _ = line[66:].partition("/")
+            if sep and re.fullmatch(pattern, name):
+                names.add(name)
+    return sorted(names)
+
+
 def results(path,partial=False):
     dev,calls,track,events=[],[],[],[]
-    valid=[]
-    for receipt in path.glob("*.verified"):
-        src=receipt.with_suffix(".sha256")
-        valid.extend({s[66:].split("/")[0] for s in src.read_text().splitlines() if s[66:].startswith("pair")})
-    items=[evaluate(path/"raw"/name,dev,calls,track,events) for name in sorted(set(valid))]
+    valid = trial_names(path, r"pair\d{2}-B[08]-t\d+")
+    items=[evaluate(path/"raw"/name,dev,calls,track,events) for name in valid]
     complete=[i for i in items if i["status"]!="infrastructure"]
     pairs=[v for _,v in by(complete,"pair").items() if len(v)==2]
     if not partial:
