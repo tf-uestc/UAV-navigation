@@ -7,7 +7,7 @@ import numpy as np
 
 
 class KnownRoutes:
-    def __init__(self, folder, position):
+    def __init__(self, folder, position, expand=True):
         with np.load(str(folder / "navigation-grid.npz")) as saved:
             self.origin = saved["origin"]
             self.free = saved["known"].astype(bool)
@@ -20,7 +20,7 @@ class KnownRoutes:
         self.start = start
         self.parents = {}
         self.lengths = {}
-        if not self.inside(start) or not self.free[start[1], start[0]]:
+        if not expand or not self.inside(start) or not self.free[start[1], start[0]]:
             return
         costs = {start: 0.0}
         self.lengths[start] = 0.0
