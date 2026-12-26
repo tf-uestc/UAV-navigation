@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; script-src 'unsafe-inline'">
+<title>@@TITLE@@</title>
+<style>
+:root{--ink:#172d43;--muted:#455e76;--line:#d5e2e7;--a:#086b67;--d:#9a4323}
+*{box-sizing:border-box}body{margin:0;font:16px/1.75 "Microsoft YaHei",sans-serif;color:var(--ink);background:#f5f8f9}
+header{color:white;background:var(--ink);padding:38px 0 29px}header div,main,nav{width:min(1080px,94vw);margin:auto}
+h1{font-size:clamp(24px,4vw,40px);line-height:1.3;margin:14px 0}header span{letter-spacing:.16em;color:#87ddd2;font-weight:bold;font-size:13px}
+header small{color:#d9e6ef}a{color:var(--a);text-decoration:none}a:hover{text-decoration:underline}
+nav{display:flex;flex-wrap:wrap;gap:8px 19px;padding:18px 0;font-size:14px}
+main{margin-bottom:70px;background:white;padding:1px clamp(12px,3.8vw,52px) 50px;border:1px solid var(--line);border-radius:9px}
+h2{font-size:24px;padding-top:25px;margin:2em 0 12px;border-top:1px solid var(--line);scroll-margin-top:8px}
+h2:first-child{margin-top:0;border:0}p{overflow-wrap:anywhere}h2:first-child+p{font-size:18px;font-weight:600;color:var(--a)}
+.scroll{overflow:auto;margin:15px 0 24px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:9px 13px}td:first-child,th:first-child{text-align:left}
+th{background:#e8f2f4}tr:nth-child(even){background:#f5f9fa}
+figure{margin:26px 0}figcaption{text-align:center;font-size:14px;color:var(--muted)}
+img{width:100%;display:block}#explorer{border:1px solid var(--line);border-radius:8px;margin:26px 0;padding:16px;background:#f8fbfc}
+.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center}select,input,button{max-width:100%;padding:7px 10px;border:1px solid #9db1ba;border-radius:6px;background:white;font:inherit;font-size:14px;color:inherit}
+button,select{cursor:pointer}button:hover{background:var(--ink);color:white}
+#case{width:min(340px,100%)}#detail h3{font-size:21px;margin:18px 0 5px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{min-width:0;border-top:3px solid var(--a);padding:10px;background:white}article:last-child{border-color:var(--d)}
+article h4{margin:0;color:var(--a);font-size:18px}article:last-child h4{color:var(--d)}
+article p,summary,#detail p{font-size:14px;line-height:1.65;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:bold;padding:5px 0}
+details{border-bottom:1px solid var(--line)}.strip{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.strip a{font-size:12px;text-align:center}.strip img{aspect-ratio:1}.strip img:hover{outline:2px solid var(--a)}
+.files{font-size:14px;display:flex;gap:18px;flex-wrap:wrap;margin:24px 0}
+@media(max-width:740px){.compare{grid-template-columns:1fr}body{font-size:15px}#explorer{padding:8px}h2{font-size:21px}}
+@media print{header{background:white;color:var(--ink)}header small,header span{color:var(--a)}nav,.controls,.files{display:none}main{border:0;width:100%;padding:0}figure,table{break-inside:avoid}table{font-size:10px}th,td{padding:5px}.scroll{overflow:visible}h2{break-after:avoid}}
+</style>
+<header><div><span>UAV-ON　 /　 CABINLAKE　 /　 90°</span><h1>@@TITLE@@</h1>
+<small>@@N@@ 个配对任务　 ·　A4-90 与 D4-90　 ·　150 步上限　 ·　32 次模型调用上限　 ·　成功距离 20 m</small></div></header>
+<nav>@@NAV@@</nav>
+<main>@@BODY@@
+<div class="files"><a href="../metrics/episodes.csv">逐轮数据</a><a href="../metrics/steps.csv">决策证据</a><a href="../metrics/prompts.csv">问题传递</a><a href="../metrics/resources.csv">资源采样</a><a href="report.md">Markdown</a><a href="CabinLake.xlsx">Excel 工作簿</a><a href="#">返回页首 ↑</a></div>
+</main>
+<script type="application/json" id="rows">@@DATA@@</script>
+<script>
+const data=JSON.parse(document.querySelector('#rows').textContent);
+function tag(parent,t,value,cls){let q=document.createElement(t);if(cls)q.className=cls;if(value!==undefined)q.textContent=value;parent.append(q);return q}
+function links(parent,path,name){let a=tag(parent,'a',name);a.href=path;a.target='_blank';a.rel='noopener';return a}
+function picture(parent,src,label){const a=links(parent,src);let img=tag(a,'img');img.alt=label;img.loading='lazy';img.src=src;return a}
+function choice(parent,caption,options){const el=tag(parent,'select');el.setAttribute('aria-label',caption);el.add(new Option(caption,''));for(const opt of options)el.add(new Option(opt,opt));return el}
+const e=document.querySelector('#explorer'), ctr=tag(e,'div',undefined,'controls');
+const result=choice(ctr,'全部配对结果',[...new Set(data.map(r=>r.pair))]);
+const dir=choice(ctr,'所有方向',['front','side','rear']);
+const size=choice(ctr,'所有尺寸',[...new Set(data.map(r=>r.size))]);
+const search=tag(ctr,'input');search.placeholder='编号或英文目标名';search.setAttribute('aria-label',search.placeholder);
+const num=tag(ctr,'small');
+const bar=tag(e,'div',undefined,'controls');bar.style.marginTop='10px';
+const back=tag(bar,'button','← 上一项'),which=tag(bar,'select'),next=tag(bar,'button','下一项 →');which.id='case';which.setAttribute('aria-label','配对任务');
+const det=tag(e,'div');det.id='detail';
+function show(){
+ det.replaceChildren();const r=data.find(i=>i.episode===which.value);if(!r){tag(det,'p','没有符合条件的任务，请放宽筛选。');return}
+ tag(det,'h3','任务 '+r.episode+'　'+r.name+'　·　'+r.pair);
+ tag(det,'p','起距 '+(+r.start_m).toFixed(1)+' m　相对方位 '+(+r.angle).toFixed(1)+'°　'+r.size+'　'+r.direction);
+ tag(det,'p',r.instruction);
+ picture(det,'../trajectories/task-'+r.episode+'.png','两组轨迹');
+ const cmp=tag(det,'div',undefined,'compare');
+ for(const p of ['A','D']){
+   const a=r[p],node=tag(cmp,'article'),base='../server/'+a.folder+'/';
+   tag(node,'h4',p+'4-90　'+a.outcome);
+   tag(node,'p','终距 '+a.dts+' m　最近 '+(+a.closest).toFixed(2)+' m　OSR '+a.osr+'　'+a.steps+' 步，其中转向 '+a.turns+' 步');
+   tag(node,'p',Math.round(+a.elapsed_s)+' 秒　模型 '+a.vlm_calls+' 次　首报视角 '+(a.first_view||'无')+'　动态问题接收 '+a.feedback+' 次');
+   if(a.map)picture(node,'../semantic_maps/detection-'+r.episode+'-'+p+'.png','检测与地图');
+   const raw=tag(node,'div',undefined,'files');links(raw,base+'actions.json','动作序列');links(raw,base+'result.json','评分');links(raw,base+'task.json','任务');
+   for(let i=0;i<a.history.length;i++){
+     const h=a.history[i],sub=base+h.step+'/',d=tag(node,'details');d.open=i===0;
+     tag(d,'summary',h.step+' · 第 '+h.action_index+' 步 · '+(h.status||'无核验结论'));
+     const strip=tag(d,'div',undefined,'strip');
+     ['前','左','右','下','后'].forEach((s,j)=>tag(picture(strip,sub+'view'+j+'.png',s),'span',s));
+     if(h.site_count!=='')tag(d,'p','候选 '+h.site_count+' 个　选择 '+(h.site||'无')+'　采用三维目标 '+(h.used_target==='1'?'是':'否'));
+     for(const k of ['reason','note','invalid'])if(h[k])tag(d,'p',h[k]);
+     if(h.projection_m)tag(d,'p','估计点距最近标注点 '+(+h.projection_m).toFixed(2)+' m');
+     if(h.site_count!=='')links(d,sub+'map.png','查看候选点地图');
+   }
+ }
+}
+function filter(){
+ const q=search.value.trim().toLowerCase(),old=which.value;which.replaceChildren();
+ for(const r of data)if((!result.value||result.value===r.pair)&&(!dir.value||dir.value===r.direction)&&(!size.value||size.value===r.size)&&(!q||r.episode===q||r.name.toLowerCase().includes(q)))which.add(new Option(r.episode+' · '+r.name+' · '+r.pair,r.episode));
+ num.textContent=which.length+' / '+data.length+' 对';
+ if([...which.options].some(o=>o.value===old))which.value=old;show()
+}
+for(const c of [result,dir,size,search])c.oninput=filter;
+which.onchange=show;
+function move(n){if(which.length){which.selectedIndex=(which.selectedIndex+n+which.length)%which.length;show()}}
+back.onclick=()=>move(-1);next.onclick=()=>move(1);filter();if(data.some(r=>r.episode==='29')){which.value='29';show()}
+</script></html>
