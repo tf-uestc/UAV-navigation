@@ -45,6 +45,10 @@ def trial(ep):
         sensor,prior=sensor_mask(folders+[p],origin)
         new=restricted(raw,sensor)
         base=restricted(raw,prior)
+        anchor=sensor.copy()
+        x,y=raw.cell(origin)
+        anchor[y,x]=True
+        supported=restricted(raw,anchor)
         info=record["snapshots"][i]
         assert info["step"]==p.name
         labels=dict(episode=ep.key,step=i,split=ep.split)
@@ -66,11 +70,11 @@ def trial(ep):
         before=r["used"]-len(r["proposals"])-len(r["checks"])
         if ep.split=="development" and sol["kind"]=="visit" and before<=30:
             for v in ("B0","B1","B9"):
-                for loss in (0,1,2) if v=="B9" else (0,2) if v=="B1" else (0,):
+                for loss in (0,1,2,3) if v=="B9" else (0,2,3) if v=="B1" else (0,):
                     agent=Adaptive(v,"discrete",preview)
                     agent.history=list(real.history)
                     agent.belief=deepcopy(real.belief)
-                    grid=restricted(base,np.zeros_like(base.seen)) if loss==1 else new if loss==2 else base
+                    grid={0:base,1:restricted(base,np.zeros_like(base.seen)),2:new,3:supported}[loss]
                     dec,_,_=abstention()
                     plan=agent.plan(origin,grid,r["choices"],dec,None,memory,150-r["offset"],30-before)
                     act=plan["action"]
@@ -80,7 +84,7 @@ def trial(ep):
                         names,poses=commands(origin,act)
                         assert len(names)<150-r["offset"]
                         assert check_segments(grid,poses,SPEC["discrete"],departing=act["reason"]=="outward")[0]
-                    b.append(dict(**labels,variant=v,missing=int(loss==1),direct=int(loss==2),kind=act["kind"],reason=act["reason"],
+                    b.append(dict(**labels,variant=v,missing=int(loss==1),direct=int(loss==2),anchor=int(loss==3),kind=act["kind"],reason=act["reason"],
                                   original=sol["move_ok"],candidates=len(r["choices"]),calls_before=before))
         folders.append(p)
         real.history.append(origin)
@@ -95,11 +99,12 @@ if __name__=="__main__":
     with ProcessPoolExecutor(max_workers=3) as pool:
         results=list(pool.map(trial,eps))
     samples=emit(ROOT/"ablations/sensor_check",[t for a,b in results for t in a])
-    failures=emit(ROOT/"ablations/injected_check",[t for a,b in results for t in b])
+    failures=emit(ROOT/"ablations/injected_anchor",[t for a,b in results for t in b])
     for v,group in by(samples,"variant").items():
         print(v,len(group),sum(t["admitted"] for t in group),
               [(t["episode"],t["step"]) for t in group if not t["admitted"]][:15])
     for v,group in by(failures,"variant").items():
         for bad,part in by(group,"missing").items():
             for direct,items in by(part,"direct").items():
-                print(v,bad,direct,len(items),len(by(items,"episode")),{k:len(rows) for k,rows in by(items,"kind").items()})
+                for anchor,part2 in by(items,"anchor").items():
+                    print(v,bad,direct,anchor,len(part2),len(by(part2,"episode")),{k:len(rows) for k,rows in by(part2,"kind").items()})

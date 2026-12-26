@@ -107,9 +107,33 @@ class TestBinding(unittest.TestCase):
         direct,_=rasterize([self.p],pose,False,mark_origin=False)
         self.assertEqual(int(old.sum()),29)
         self.assertFalse(direct.any())
-        # Even a saturated sky in an entirely open legacy map cannot certify a position.
+        # Even with an open legacy map, only the pose itself is known on empty input.
         ones=np.ones_like(old)
         np.savez(self.p/"navigation-grid.npz",known=ones,seen=ones,wall=np.zeros_like(ones),
+                 resolution=.5,origin=pose[:2],clear=ones*20)
+        g=supported_grid(self.p,pose,[],True)
+        self.assertEqual(int(g.seen.sum()),1)
+        self.assertEqual(int(g.free.sum()),1)
+        self.assertTrue(g.free[100,100])
+        from navigation_core.exploration.scoring import check_segments
+        self.assertFalse(check_segments(g,[pose,[pose[0]+5,pose[1]]],SPEC["discrete"])[0])
+
+    def test_anchor_never_unblocks_an_inflated_or_wall_cell(self):
+        pose=self.capture(100.)
+        ones=np.ones((201,201),np.uint8)
+        free=ones.copy()
+        free[100,100]=0
+        for wall in (0,1):
+            np.savez(self.p/"navigation-grid.npz",known=free,seen=ones,wall=(ones-free)*wall,
+                     resolution=.5,origin=pose[:2],clear=free*20)
+            g=supported_grid(self.p,pose,[],True)
+            self.assertFalse(g.free.any())
+            self.assertEqual(bool(g.wall[100,100]),bool(wall))
+
+    def test_anchor_without_source_is_not_inserted(self):
+        pose=self.capture(100.)
+        ones=np.ones((201,201),np.uint8)
+        np.savez(self.p/"navigation-grid.npz",known=ones,seen=1-ones,wall=1-ones,
                  resolution=.5,origin=pose[:2],clear=ones*20)
         g=supported_grid(self.p,pose,[],True)
         self.assertFalse(g.seen.any())

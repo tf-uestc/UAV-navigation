@@ -13,6 +13,12 @@ def supported_grid(folder, origin, history, discrete):
     if discrete:
         # Rebuild only the movement mask. Never change sites, prompts or images exposed to perception.
         finite, _ = rasterize([*history, folder], origin, allow_saturated=False, mark_origin=False)
+        # The vehicle already occupies exactly its own pose. The three offset
+        # camera centres are 1 m away. Do not fill the gap, or clear any wall,
+        # margin, adjacent cell or previously unobserved area around the pose.
+        x, y = grid.cell(origin)
+        if grid.inside((x,y)):
+            finite[y,x] = 1
         grid.seen &= finite.astype(bool)
         grid.free &= grid.seen
     return grid

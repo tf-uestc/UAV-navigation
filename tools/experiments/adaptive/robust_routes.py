@@ -2,6 +2,7 @@
 from pathlib import Path
 import math
 import time
+import sys
 
 import cv2
 import numpy as np
@@ -66,8 +67,12 @@ def choose(candidates):
                 shorter=max(candidates,key=key))
 
 
-def inspect(ep,details):
-    d=read(ROOT/"experiments/corner-audit/episodes"/(ep.slug+".json"))
+def inspect(ep,details,anchor):
+    support=supported_grid
+    if anchor:
+        from navigation_core.exploration.scoring import supported_grid as support
+    name="anchor" if anchor else "corner-audit"
+    d=read(ROOT/"experiments"/name/"episodes"/(ep.slug+".json"))
     snap=d["snapshots"][-1]
     rec=next(r for r in d["decisions"] if r["step"]==snap["step"] and r["variant"]=="B9")
     if not (rec["move_ok"] and rec["changed"]):
@@ -75,7 +80,7 @@ def inspect(ep,details):
     plan=snap["plans"]["B9"]
     old=list(states(ep))
     assert old[-1]["folder"].name==snap["step"]
-    grid=supported_grid(old[-1]["folder"],plan["origin"],[s["folder"] for s in old[:-1]],True)
+    grid=support(old[-1]["folder"],plan["origin"],[s["folder"] for s in old[:-1]],True)
     tic=time.perf_counter()
     candidates=list(variants(plan,grid,[s["origin"] for s in old[:-1]]))
     decisions=choose(candidates)
@@ -91,7 +96,7 @@ def inspect(ep,details):
 
 def compare(detail):
     base=[x for x in detail if x["choice"]=="B9"]
-    assert len(base)==12
+    assert len(base)==len({r["episode"] for r in base})>0
     for mode in ("rerank","shorter"):
         part=[x for x in detail if x["choice"]==mode]
         assert [r["episode"] for r in part]==[r["episode"] for r in base]
@@ -105,11 +110,13 @@ def compare(detail):
 if __name__=="__main__":
     cv2.setNumThreads(1)
     details=[]
+    anchor="--anchor" in sys.argv
+    dest=ROOT/"ablations"/("anchor" if anchor else "")
     for ep in catalog(Path(".."),Path("outside/UAV-ON-data")):
         if ep.group=="A4":
-            inspect(ep,details)
-    emit(ROOT/"ablations/robust_detail",details)
-    stats=emit(ROOT/"ablations/robust_summary",compare(details))
+            inspect(ep,details,anchor)
+    emit(dest/"robust_detail",details)
+    stats=emit(dest/"robust_summary",compare(details))
     for s in stats:
         print(s["choice"],s["metric"],*[round(s[k],4) for k in ("ref","other","boot_low","boot_high")])
     print("ms",mean(r["ms"] for r in details))

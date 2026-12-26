@@ -1,5 +1,7 @@
 """Post-freeze audit of fixed motions under map-relative pose perturbations."""
 from collections import Counter
+from functools import partial
+import sys
 from concurrent.futures import ProcessPoolExecutor
 import math
 from pathlib import Path
@@ -29,9 +31,13 @@ def offsets(xy,radius,degrees):
             yield k,yaw,rotated+shift
 
 
-def run(ep):
+def run(ep, anchor=False):
     cv2.setNumThreads(1)
-    raw=read(ROOT/"experiments"/"corner-audit"/"episodes"/(ep.slug+".json"))
+    support=supported_grid
+    if anchor:
+        from navigation_core.exploration.scoring import supported_grid as support
+    name="anchor" if anchor else "corner-audit"
+    raw=read(ROOT/"experiments"/name/"episodes"/(ep.slug+".json"))
     items={(t["step"],t["variant"]):t for t in raw["decisions"]}
     old=[]
     out=[]
@@ -46,7 +52,7 @@ def run(ep):
             if not record["move_ok"] or "forward" not in record["actions"]:
                 continue
             if g is None:
-                g=supported_grid(row["folder"],pose,old,True)
+                g=support(row["folder"],pose,old,True)
             action=frame["plans"][v]["action"]
             acts,points=commands(pose,action)
             assert " ".join(acts)==record["actions"]
@@ -87,9 +93,11 @@ def summary(records):
 
 if __name__=="__main__":
     eps=[ep for ep in catalog(Path(".."),Path("outside/UAV-ON-data")) if ep.group=="A4"]
+    anchor="--anchor" in sys.argv
+    dest=ROOT/"ablations"/("anchor" if anchor else "")
     with ProcessPoolExecutor(max_workers=3) as pool:
-        records=[r for part in pool.map(run,eps) for r in part]
-    emit(ROOT/"ablations"/"pose_detail",records)
-    stats=emit(ROOT/"ablations"/"pose_stress",summary(records))
+        records=[r for part in pool.map(partial(run,anchor=anchor),eps) for r in part]
+    emit(dest/"pose_detail",records)
+    stats=emit(dest/"pose_stress",summary(records))
     for t in stats[-9:]:
         print(t["radius_m"],t["degrees"],t["all_pass"],t["states"],round(t["mean_ratio"],4))
