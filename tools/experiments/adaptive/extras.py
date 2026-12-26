@@ -1,5 +1,6 @@
 """Join preflight, extra arms, cost ledger and causal limits on search decisions."""
 import json
+import re
 from analysis_utils import ROOT, by, mean, emit, read, paired, wilson
 from paired_results import evaluate, costs, score
 
@@ -38,7 +39,8 @@ def additional():
     dev,calls,track,events=[],[],[],[]
     trials=[]
     verified={s[66:].split("/")[0] for receipt in DIR.glob("*.verified")
-              for s in receipt.with_suffix(".sha256").read_text().splitlines() if s[66:].startswith("extra")}
+              for s in receipt.with_suffix(".sha256").read_text().splitlines()
+              if re.match(r"extra\d{2}-B3-t\d+/", s[66:])}
     for name in sorted(verified):
         trials.append(evaluate(RAW/name,dev,calls,track,events))
     emit(OUT/"extra_attempts",trials)

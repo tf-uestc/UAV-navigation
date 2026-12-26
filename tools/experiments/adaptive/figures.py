@@ -50,12 +50,13 @@ def csvrows(name):
 def plate(n,tag,title,subtitle,foot="",h=7.12):
     fig=plt.figure(figsize=(12.8,h))
     fig.text(.057,1-.44/h,f"UAV   /   {n:02d}     {tag}",fontsize=11,weight="bold",color=TEAL)
-    fig.text(.944,1-.44/h,"EXPLORATION    +    NAVIGATION      /      2026.12",ha="right",fontsize=9,color=GRAY)
+    from fig_release import version
+    fig.text(.944,1-.44/h,version(n),ha="right",fontsize=9,color=GRAY)
     fig.text(.054,1-1.01/h,title,fontsize=22,weight="bold")
     fig.text(.056,1-1.39/h,subtitle,color=GRAY,fontsize=11.5)
     fig.add_artist(plt.Line2D([.055,.945],[.66/h,.66/h],lw=1,color=PALE,transform=fig.transFigure))
     fig.text(.056,.31/h,foot,fontsize=10,color=GRAY)
-    fig._desc=dict(index=n,tag=tag,title=title,subtitle=subtitle,note=foot)
+    fig._desc=dict(version=version(n),index=n,tag=tag,title=title,subtitle=subtitle,note=foot)
     return fig
 
 
@@ -71,7 +72,7 @@ def write(fig,slug):
 
 
 def mapdata(key):
-    p=ROOT/"maps"/key
+    p=ROOT/"maps/anchor"/key
     with np.load(str(p/"geometry.npz")) as z:
         return {k:z[k] for k in z.files},json.loads((p/"record.json").read_bytes())
 
@@ -179,7 +180,7 @@ if __name__=="__main__":
     import sys
     sys.modules["figures"]=sys.modules[__name__]
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("part",choices=["all","overview","maps","charts","jetson"])
+    p.add_argument("part",choices=["all","overview","maps","charts","jetson","release"])
     args=p.parse_args()
     if args.part in ("overview","all"):
         overview()
@@ -192,3 +193,6 @@ if __name__=="__main__":
     if args.part in ("jetson","all"):
         import fig_jetson
         fig_jetson.render()
+    if args.part in ("release","all"):
+        import fig_release
+        fig_release.render()

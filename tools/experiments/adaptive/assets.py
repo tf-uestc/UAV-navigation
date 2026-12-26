@@ -10,7 +10,7 @@ from benchmarks.replay.dataset import catalog
 from benchmarks.replay.episode import states, enu
 from navigation_core.exploration.adaptive import SPEC, VARIANTS
 from navigation_core.exploration.scoring import gain
-from analysis_utils import legacy_support as supported_grid
+from navigation_core.exploration.scoring import supported_grid
 from navigation_core.memory.target_belief import TargetBelief
 
 
@@ -36,15 +36,14 @@ def compute(ep,index,trajectory=False):
     row=seq[index]
     p=row["folder"]
     o=row["origin"]
-    out=ROOT/"maps"/("%s-%02d"%(ep.key,index))
+    out=ROOT/"maps/anchor"/("%s-%02d"%(ep.key,index))
     out.mkdir(parents=True,exist_ok=True)
     g=supported_grid(p,o,[s["folder"] for s in seq[:index]],True)
     with np.load(str(p/"navigation-grid.npz")) as original:
         known=original["known"].astype(bool)
         seen=original["seen"].astype(bool)
     frontier=known & (cv2.dilate((~seen).astype(np.uint8),np.ones((3,3),np.uint8))>0)
-    source="development" if ep.split=="development" else "validation"
-    f=ROOT/"experiments"/source/"episodes"/(ep.slug+".json")
+    f=ROOT/"experiments/anchor/episodes"/(ep.slug+".json")
     plans=read(f)["snapshots"][index]["plans"]
     actions={}
     for variant,record in plans.items():
@@ -83,7 +82,10 @@ def compute(ep,index,trajectory=False):
 
 if __name__=="__main__":
     cv2.setNumThreads(1)
-    delta()
+    # Keep the historical corner audit and old map exports separate.
+    import sys
+    if "--corner" in sys.argv:
+        delta()
     cases={11:[0],9:[0],23:[2,8],26:[4],18:[4],6:[6],32:[12],30:[3],8:[6],25:[5]}
     for e in catalog(Path(".."),Path("outside/UAV-ON-data")):
         if e.group=="A4":

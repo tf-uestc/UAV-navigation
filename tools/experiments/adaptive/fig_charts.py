@@ -57,7 +57,7 @@ def historical():
 
 
 def estimates():
-    obs=data("metrics/tracking.json")
+    obs=data("metrics/anchor/tracking.json")
     paired={(o["episode"],o["step"]):{} for o in obs}
     for o in obs:
         paired[o["episode"],o["step"]][o["variant"]]=o
@@ -65,7 +65,7 @@ def estimates():
     assert errors.shape==(132,2)
     fig=plate(20,"证据融合   /   06 · A4","一次跳变没有拖走此前的实例，近处误差仍会波动",
               "取出实际 A4 轨迹中有目标估计的 6 次观测。两条序列使用相同历史，逐状态计算。每个点表示一次估计。",
-              "索引 03的量测与原实例相距超过 3.25 m，单独关联。融合坐标只使用当时已有观测。真值仅用于右图评价。")
+              "索引 03 的量测与原实例相距超过 3.25 m，单独关联。融合坐标只使用当时已有观测。真值仅用于右图评价。")
     p=[v for (ep,k),v in sorted(paired.items()) if ep=="6"]
     for i,title in enumerate(["主实例的平面坐标    /   m","与真值的三维距离    /    m，对数轴"]):
         ax=fig.add_axes([.081+.464*i,.206,.37,.49])
@@ -113,7 +113,7 @@ def estimates():
 
 
 def stop():
-    rows=[s for s in data("metrics/stop_decisions.json") if s["variant"]=="B6"]
+    rows=[s for s in data("metrics/anchor/stop_decisions.json") if s["variant"]=="B6"]
     rows.sort(key=lambda r:(-r["history_success"],int(r["episode"])))
     fig=plate(22,"停止判断   /   A4 → B6","挡下 3 次误停，同时推迟 4 次正确停止",
               "只在 A4 实际发出停止指令的位置检查 B6。下一次复核的结果未知，不能计为挽救或新增失败。",
@@ -140,10 +140,10 @@ def stop():
 
 
 def ablation():
-    rows=[s for s in data("metrics/variants.json") if s["split"]=="all"]
+    rows=[s for s in data("metrics/anchor/variants.json") if s["split"]=="all"]
     fig=plate(23,"单步消融   /   51 任务 · 359 状态","把平移、补拍与其他可执行决策分开统计",
-              "冻结版本。B4 看似可以挽回许多状态，主要增加的是补拍。B9 只干预了 22 个原有终止状态。",
-              "每个状态独立从历史开始。灰色含原地复核和停止。拐角修复后 B3 平移加 2，B7 和 B8 各加 1，B9 数量不变。",h=8)
+              "B4 的可执行数主要来自补拍提议。B9 只干预了 22 个原有终止状态。",
+              "每个状态独立从历史开始。灰色含原地复核和停止。补拍每次消耗 6 步转向，后续观测未知。",h=8)
     ax=fig.add_axes([.216,.139,.625,.583])
     labels=["原始","拒选恢复","重排","脱困","主动补拍","目标融合","停止复核","探索组合","完整","仅恢复"]
     ax.set(yticks=range(10),yticklabels=[f"B{i}   {v}" for i,v in enumerate(labels)],ylim=(9.6,-.65),xlim=(0,360))
@@ -164,12 +164,12 @@ def ablation():
             start+=count
         ax.text(394,i,str(t["executable"]),ha="center",va="center",weight="bold")
     write(fig,"ablation")
-    rows={s["setting"]:s for s in data("ablations/sensitivity_deltas.json")}
+    rows={s["setting"]:s for s in data("ablations/anchor/sensitivity_deltas.json")}
     params=[("semantic-0","关闭模型偏好"),("gain-0","关闭信息增益"),("memory-0","关闭记忆"),
             ("risk-0","关闭风险惩罚"),("turn-0","关闭转向代价"),("prefix_steps-0","禁用短段"),
             ("prefix_steps-1","只执行一步短段"),("prefix_steps-3","至多三步短段"),
             ("look_limit-0","禁止补拍"),("min_departure-3.5","禁从膨胀区出发")]
-    fig=plate(24,"开发集敏感性   /   33 任务 · 232 状态","候选路线对短段长度、模型偏好与信息增益最敏感",
+    fig=plate(24,"开发集敏感性   /   33 任务 · 232 状态","禁用短段改变 59 个状态的动作，关闭记忆只改变 1 个",
               "只改动一个参数。比较 B8 默认配置与改动后产生不同动作或路线的状态数。",
               "最右列为通过检查的平移数量变化。改路线不代表改对。完整权重、视差、补拍和 75 / 100 / 125 步预算见独立表。",h=8)
     ax=fig.add_axes([.251,.145,.58,.578])
