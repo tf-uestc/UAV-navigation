@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>中断后的第一步 · A4 自主探索两轮研究</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f6;color:#162f42;font:15px/1.7 "Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+:root{--s:#0b756d;--b:#3060a8;--w:#b54e25;--g:#53697a;--d:#d7e1e5}
+a{color:var(--s);text-underline-offset:4px}p{max-width:78ch;margin:.5em 0 1em}header{background:#102d3d;color:white}
+.wrap{width:min(1170px,92%);margin:auto}header .wrap{padding:48px 0 36px}header p{color:#c8dada;font-size:17px;max-width:60em}
+h1,h2,h3{letter-spacing:.01em;line-height:1.37;margin:.4em 0}h1{font-size:clamp(30px,4vw,49px)}h2{font-size:clamp(22px,2.5vw,29px)}h3{font-size:17px}
+.tag{font-weight:bold;letter-spacing:2px;color:var(--s);font-size:13px}header .tag{color:#89e1d3}
+.toplinks{display:flex;gap:10px 24px;flex-wrap:wrap;margin-top:22px}header a{color:white}nav{position:sticky;top:0;z-index:3;background:white;border-bottom:1px solid var(--d)}
+nav .wrap{display:flex;gap:26px;white-space:nowrap;overflow-x:auto}nav a{padding:14px 0;color:#284356;text-decoration:none;font-weight:bold}
+nav a:hover,nav a:focus{color:var(--s);text-decoration:underline}main{padding-bottom:50px}section{margin:25px auto;scroll-margin-top:72px;background:white;padding:clamp(16px,3vw,34px);border:1px solid var(--d);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:22px 0}
+.stat{padding:13px 14px;background:#f0f6f6;border-top:3px solid var(--s)}.stat b{display:block;font-size:26px;line-height:1.5}.stat span,small,.note{color:var(--g);font-size:13px}.stat span{display:block}
+strong{color:var(--s)}.warn{color:var(--w)}.hint{background:#fff7e9;border-left:3px solid #cf8b2d;padding:12px 16px;margin:16px 0}
+figure{margin:20px 0 12px}img{display:block;width:100%;height:auto;border:1px solid #eef2f3}figcaption{font-size:13px;color:var(--g);margin-top:6px}
+label{font-size:14px;font-weight:bold}select,button,input{font:inherit;color:inherit}select,button{background:white;border:1px solid #b5c8cc;border-radius:6px;padding:6px 11px}select{margin-left:5px;max-width:100%}button{cursor:pointer}button:hover{background:#ebf7f5}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #ce8a26;outline-offset:3px}.controls,.pages{display:flex;align-items:center;gap:10px 15px;flex-wrap:wrap;margin:18px 0}
+.controls{background:#f4f7f8;padding:14px;border-radius:6px}.pages{justify-content:flex-end}.pages output{color:var(--g)}
+.scroll{overflow-x:auto;margin:12px 0 8px}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}th,td{text-align:right;padding:9px 10px;border-bottom:1px solid #e4ebee}
+th{background:#eaf1f4;color:#3d5464}td:first-child,th:first-child{text-align:left}tr.changed{background:#eaf8f5}tbody tr:hover{background:#f1f8f8}
+#view{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}#view article{border:1px solid var(--d);border-top:3px solid var(--c);padding:10px}
+#view h3{color:var(--c)}svg{width:100%;height:auto;display:block}#view b{font-size:20px;color:var(--c)}
+details{margin:15px 0}summary{cursor:pointer;color:var(--s);font-weight:bold}output{font-variant-numeric:tabular-nums}.pages button{min-width:72px}#decision{background:#f0f6f6;padding:16px 18px;display:block}
+input[type=range]{accent-color:var(--s);width:155px;vertical-align:middle;max-width:100%}.cols{columns:2;column-gap:3em;padding-left:20px}li{break-inside:avoid}
+@media(max-width:900px){.cards,#view{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.cols{columns:1}nav .wrap{gap:18px}.stat b{font-size:22px}.controls label{max-width:100%}}
+@media(max-width:480px){.wrap{width:94%}section{padding:14px}header .wrap{padding:29px 5px}header p{font-size:15px}.stat{padding:9px}.stat b{font-size:19px}.cards,#view{gap:8px}#view article{padding:7px}#view h3{font-size:15px}.controls{padding:10px}}
+@media print{body{background:white;font-size:11pt}.wrap{width:100%}nav,.controls,.pages{display:none}header{background:white;color:inherit}header p{color:inherit}section{break-before:page;border:none}figure,.stat,tr{break-inside:avoid}}
+</style></head>
+<body><header><div class="wrap">
+<div class="tag" id="tag">自主探索导航研究　 /　 CABINLAKE　 /　 两轮合并导览</div>
+<h1>A4 中断之后，哪条路值得走？</h1>
+<p>优先验证 B9 能否把中断后的第一步变成任务成功。B10 在模拟扰动下更稳，但往往缩短路线。B11 限制动作和收益代价，在真实中断点与 B9 选择相同。两轮都没有新增 UAV-ON 在线成绩。</p>
+<div class="toplinks"><a href="两轮研究简报.md">读两轮简报</a><a href="../outputs/01a2b2a8-537a-7841-94a1-bbf21365effb/两轮研究对照.xlsx">两轮对照工作簿</a><a href="../../reports/index.html">第一轮交互报告</a><a href="../../reports/实验汇总.xlsx">第一轮工作簿</a><a href="复现与验收.md">复现与验收</a></div>
+</div></header>
+<nav><div class="wrap"><a href="#base">实测基线</a><a href="#route">真实中断</a><a href="#rear">第五图</a><a href="#stops">停止证据</a><a href="#loop">几何闭环</a><a href="#speed">机载排序</a><a href="#plan">在线计划</a></div></nav>
+<main class="wrap">
+<section id="base"><div class="tag">01　/　先分清证据</div><h2>真实成功、历史回放与几何试验</h2>
+<div class="cards">
+<div class="stat"><span>历史 A4 实际成功</span><b>11 / 51</b><span>22 题曾进入目标范围</span></div>
+<div class="stat"><span>第一轮 Gazebo 配对</span><b>14 比 12</b><span>B0 与 B8 各 16 次，p = 0.625</span></div>
+<div class="stat"><span>第二轮 B10 严格前缀</span><b>51 / 51</b><span>29 条原样结束，22 条末端扩展</span></div>
+<div class="stat"><span>正式在线评测</span><b>待验证</b><span>三臂 153 项，保留原队列</span></div>
+</div>
+<p>第一轮找到了两类可干预的中断。十次模型未给出有效候选，十二次没有可选站点。B9 只在原策略将中止时接管。B10 与 B11 都保留了此前的 3,297 个动作和 801 次历史请求匹配，包括原先成功的 11 题。</p>
+<div class="hint">录制结束后的动作没有真实后续图像。获准移动、扰动通过、误停拦截都不能折算为新增成功。机载 Gazebo 试验使用另一个连续控制场景，原始数据与预算单独保留。</div>
+<div class="toplinks"><a href="../../reports/综合研究报告.md">第一轮研究报告</a><a href="../../reports/算法设计.md">算法推导</a><a href="../../videos/pair05-B8-t1/camera.mp4">机载成功案例视频</a><a href="../../figures/index.csv">第一轮 33 图索引</a></div></section>
+<section id="route"><div class="tag">02　/　真实 A4 中断</div><h2>十个点可以平移，三个点改变选路</h2>
+<p>B10 比较原有合法动作和能按原命令重放的短段。B11 再要求动作数不增加、预计未知空间比例不下降。在十次获准平移中，B9 的重档通过率为 66.25%，B10 为 72.81%，B11 为 66.25%。</p>
+<figure><a href="../figures/03-terminals.svg"><img width="2560" height="1440" src="../figures/03-terminals.png" alt="任务 7、23、26 的两种路线和重档扰动结果"></a><figcaption>点击图像打开矢量图。任务 26 的 B10 只走 5 米，终点更靠近起点。</figcaption></figure>
+<details><summary>查看全部 22 个中断点，包括没有平移解的位置</summary>
+<div class="scroll"><table id="ends"><thead><tr><th>任务与目标</th><th>原终止</th><th>剩余步数</th><th>接管方式</th><th>B9 重档</th><th>B10 重档</th><th>变化</th></tr></thead><tbody></tbody></table></div>
+<p class="note">起点净距不足 2 m 时，原地观察不能通过增加墙体来提高净距。仍有可能借此识别目标。其余缺少合规路线的点不能视为已安全。</p></details>
+<details><summary>其他策略的相机能独立支持这些路径吗？</summary>
+<img loading="lazy" src="../figures/06-witness.png" alt="参考路段与拟行路线的外部证据覆盖率">
+<p>其他策略仅能支持少数路径点。即使是历史中确实走过的 172 段，也有 91 段缺少外部凭据。无法据此确认拟行路径没有碰撞。</p></details></section>
+<section id="rear"><div class="tag">03　/　跨记录迁移</div><h2>多看一张图，能否换来一条新路线？</h2>
+<p>在 469 个历史机位统一模拟拒选。先用前四图选路，封存后才计入第五图。新图使可走区域按任务平均增加 162.4 m²。180 次建议补看中有 4 次从无平移变为可平移，涉及 3 个任务。另有 5 次失去平移机会，其中 3 次源于动作预算，2 次源于转后朝向。</p>
+<div class="grid"><figure><a href="../figures/01-transfer.svg"><img src="../figures/01-transfer.png" alt="抗扰通过率与未知比例之间的权衡"></a><figcaption>仅含四图已可移动的 288 个位置，44 题等权。</figcaption></figure>
+<figure><a href="../figures/04-pairs.svg"><img src="../figures/04-pairs.png" alt="新增方向与预算不足的两个案例"></a><figcaption>首帧可能打开新路。接近上限时，同样的转动会消耗复查预算。</figcaption></figure></div>
+<p>重档测试将路线平移 0.40 m、偏转 ±4°，每条命令共检查 32 个组合。B10 的任务平均通过率增加 9.55 个百分点，预计未知空间比例降低 3.32 个百分点。B11 仅改变 19 个位置，重档增加 1.07 个百分点，预计未知比例增加 0.34 个百分点。</p>
+<h3>按任务检查全部 469 个机位</h3>
+<div class="controls">
+<label>来源<select id="group"><option value="">全部</option><option>A4-90</option><option>D4-90</option></select></label>
+<label>划分<select id="split"><option value="">全部</option><option value="development">开发</option><option value="reserved">内部保留</option></select></label>
+<label>任务<select id="task"><option value="">全部</option></select></label>
+<label>变化<select id="filter"><option value="">全部</option><option value="open">新增平移</option><option value="lost">失去平移</option><option value="visit">四图可走</option><option value="look">建议补看</option><option value="initial">首次采集</option></select></label>
+<button id="reset">恢复全部</button></div>
+<output id="counts" aria-live="polite"></output>
+<div class="scroll"><table id="scans"><thead><tr><th>任务</th><th>来源</th><th>采集序号</th><th>余量</th><th>四图</th><th>五图含转向</th><th>B9 重档</th><th>B10</th><th>B11</th><th>面积变化 m²</th></tr></thead><tbody></tbody></table></div>
+<div class="pages"><button id="back">上一页</button><output id="pager"></output><button id="next">下一页</button></div>
+<p class="note">表格按机位计数，浅绿色表示平移机会改变。正文的均值按任务等权。余量为转向前的剩余动作，横线表示没有获准路线。</p>
+<div class="toplinks"><a href="../figures/02-fifth.svg">逐项转向代价图</a><a href="../metrics/scans.csv">机位明细</a><a href="../metrics/routes.csv">配对统计</a><a href="../metrics/guard.csv">双约束核验</a></div></section>
+<section id="stops"><div class="tag">04　/　目标判断</div><h2>更严格的停止条件也会拦掉正确答案</h2>
+<p>34 次真实停止来自 20 个任务。独立机位要求相距至少 1.5 m，三维目标相距不超过 3.25 m。同帧导航与复核可能相关，单独统计。下面每行各自应用一条规则。</p>
+<div class="scroll"><table id="verify"><thead><tr><th>判据</th><th>保留正确 / 28</th><th>误拦正确</th><th>拦截错误 / 6</th><th>仍会误停</th></tr></thead><tbody></tbody></table></div>
+<div class="hint">六次误停全部落在开发组，内部保留组只能核对正确停止的代价。现阶段保留原停止策略。未新增模型请求。</div>
+<div class="toplinks"><a href="../figures/05-stop.svg">逐项比较图</a><a href="../metrics/stops.csv">34 次停止明细</a></div></section><section id="loop"><div class="tag">05　/　独立几何闭环</div><h2>每走一步，下一次能观察到的空间就会改变</h2>
+<p>使用机载 CPU 在 48 张随机布局上试验，持续输入拒选，按实际执行结果更新三向平面深度。每张地图运行四种策略和两档误差，每回合最多 60 个命令、12 次观察。蓝绿色散点表示采集位置，路径终点可能尚未采集。</p>
+<div class="controls"><label>布局<select id="family"><option value="cabins">散布建筑</option><option value="aisles">货架通道</option><option value="courtyards">开口围墙</option></select></label>
+<label>种子<select id="seed"></select></label><label>执行条件<select id="noise"><option value="1">平移与方位偏差</option><option value="0">无执行偏差</option></select></label></div>
+<div id="view"></div>
+<p class="note">覆盖率分母为首次观察未见的有效地面格点。实线连接成功前进后的落点，黑色圆点为起点。接近障碍按外扩 2 m 的矩形计算，接触按 0.5 m 计算。几何试验没有真实语言判断或飞行动力学。</p>
+<h3>所选执行条件下的 48 张地图</h3>
+<div class="scroll"><table id="closed"><thead><tr><th>策略</th><th>平均新增覆盖</th><th>相对 B9</th><th>配对区间</th><th>平均命令</th><th>平均补看</th><th>近障回合</th><th>接触回合</th></tr></thead><tbody></tbody></table></div>
+<div class="toplinks"><a href="../figures/08-closed.svg">分场景对照图</a><a href="../metrics/closed.csv">全部几何回合</a><a href="../metrics/closed-stats.csv">统计与区间</a></div></section>
+<section id="speed"><div class="tag">06　/　计算代价</div><h2>不改变所选路线，少检查不可能胜出的候选</h2>
+<p>先按同分时的优先顺序排列。如果一个候选即使通过所有剩余扰动，也无法超过当前最佳方案，就提前结束它的测试。获选方案仍需完整检查。计时只包含候选重排，不能当成整帧时延。</p>
+<div class="scroll"><table id="time"><thead><tr><th>平台和样本</th><th>策略</th><th>状态数</th><th>节省检查</th><th>原中位 ms</th><th>新中位 ms</th><th>原 P95</th><th>新 P95</th></tr></thead><tbody></tbody></table></div>
+<div class="toplinks"><a href="../figures/09-timing.svg">计算代价对照图</a><a href="../metrics/timing.csv">完整计时表</a></div></section>
+<section id="plan"><div class="tag">07　/　下一次正式在线对照</div><h2>保持 B0、B9、B8 三臂队列</h2>
+<p>主比较是 B9 对 B0。若原有成功一道不丢，净增 6 题才达到双侧精确检验的 0.05 门槛。若同时丢掉一道，至少要新赢 8 题。按题报告改胜、改负和不变，不能只报总成功率差。</p>
+<h3>试算 51 道配对题的结果</h3>
+<div class="controls"><label>新增成功 <input id="wins" type="range" min="0" max="51" value="6"> <span id="w"></span></label>
+<label>丢失成功 <input id="losses" type="range" min="0" max="45" value="0"> <span id="l"></span></label></div>
+<output id="decision" aria-live="polite"></output>
+<p class="note">只演示未来可能的结果，不代表任何在线实测。若同题结果不同的概率为 20%，真实差为 5 个百分点，51 题的理论检出概率只有约 6.7%。</p>
+<div class="toplinks"><a href="../figures/07-power.svg">样本量与检验能力</a><a href="../../reports/下一阶段.md">第一轮在线协议与指令</a><a href="../../configs/next/queue.csv">冻结队列</a><a href="../figures/index.csv">第二轮图集索引</a></div></section>
+<p class="note">本页面所有数据均保存在本机。建议保留两轮目录结构，打开 HTML 即可筛选。所列费用、验证范围与运行版本详见复现记录。</p>
+</main>
+<script id="data" type="application/json"><!--DATA--></script>
+<script>
+"use strict";
+const D=JSON.parse(document.querySelector("#data").textContent), $=id=>document.getElementById(id),
+ pct=(x,n=1)=>x==null?"—":(100*x).toFixed(n)+"%",delta=(x,n=2)=>(x>0?"+":"")+(100*x).toFixed(n),
+ colors={B9:"#18364c",B10:"#3060a8",B11:"#087c73","no-look":"#b54e25"},
+ labels={B9:"B9","no-look":"B9 禁补看",B10:"B10",B11:"B11"},
+ kinds={visit:"平移",look:"补看",halt:"终止"},
+ names=Object.fromEntries(D.history.map(r=>[r[0],r[1]]));
+function rows(id,items){
+ const t=$(id).tBodies[0];t.replaceChildren();
+ for(const cells of items){
+   const tr=t.insertRow();
+   for(const x of cells)tr.insertCell().textContent=x;
+ }
+}
+if(D.draft)$("tag").textContent="试排版  /  几何部分仅为冒烟测试";
+rows("ends",D.terminal.map(([k,c,b,r,a,z,h])=>[k+" · "+names[k],c==="schema_failure"?"拒选":"无站点",b,
+ a==null?(r==="origin"?"补看 · 起点过窄":"补看 · 缺合规路线"):"可平移",pct(a),pct(z),h?"换路":"—"]));
+for(const [k,name] of [...D.history].sort((a,b)=>a[0]-b[0]))$("task").add(new Option(k+" · "+name,k));
+let page=0,cap=9;
+const filters=["group","split","task","filter"];
+function display(){
+ const [g,s,q,f]=filters.map(id=>$(id).value);
+ const changed=r=>(r[5]==="visit")!==(r[6]==="visit");
+ const arr=D.scans.filter(r=>(!g||r[1]===g)&&(!s||r[3]===s)&&(!q||r[0]===q)&&(!f||
+ (f==="open"?changed(r)&&r[6]==="visit":f==="lost"?changed(r)&&r[5]==="visit":f==="initial"?r[2]==="step-000":f===r[5])))
+ .sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||a[4]-b[4]);
+ const end=Math.ceil(arr.length/cap);
+ const part=arr.slice(page*cap,page*cap+cap);
+ const num=i=>arr.filter(r=>r[i]==="visit").length;
+ $("counts").textContent=`${new Set(arr.map(r=>r[0])).size} 题，共 ${arr.length} 个位置。四图可走 ${num(5)} 个，五图含转向可走 ${num(6)} 个。`;
+ rows("scans",part.map(r=>[r[0],r[1],Number(r[2].slice(5))+1,150-r[4],kinds[r[5]],kinds[r[6]],pct(r[7]),pct(r[8]),pct(r[9]),(r[11]-r[10]).toFixed(2)]));
+ part.forEach((r,i)=>{if(changed(r))$("scans").tBodies[0].rows[i].className="changed"});
+ $("pager").textContent=end?(page+1)+" / "+end:"没有匹配位置";
+ $("back").disabled=page===0;$("next").disabled=page+1>=end;
+}
+for(const id of filters)$(id).onchange=()=>{page=0;display()};
+$("reset").onclick=()=>{for(const id of filters)$(id).value="";page=0;display()};
+$("next").onclick=()=>{page++;display()};$("back").onclick=()=>{page--;display()};display();
+const rules={repeat:"过去四站有相近三维点",baseline:"再要求独立机位",angle:"再要求至少 15° 角差",veto:"无历史深度冲突",veto_angle:"无大角度深度冲突",surface:"有历史表面支持",surface_angle:"有大角度表面支持",mentions:"导航也报告目标",same_view:"同帧视角一致",overlap:"同图框 IoU 至少 0.25",near:"同帧三维点相近"};
+rows("verify",D.verify.map(r=>[rules[r.rule],r.kept,r.right-r.kept,r.blocked,r.wrong-r.blocked]));
+function loop(){
+ const key=+$("seed").value,noise=!!+$("noise").value;
+ const world=D.maps[key].map(([x,y,X,Y])=>`<rect x="${x}" y="${y}" width="${X-x}" height="${Y-y}" fill="#a1b4bd"/>`).join("");
+ const data=D.traces.filter(t=>t.key===key&&noise===t.noisy);
+ $("view").innerHTML=data.map(r=>`<article style="--c:${colors[r.arm]}"><h3>${labels[r.arm]}</h3>
+ <svg viewBox="-55 -55 110 110" role="img" aria-label="${labels[r.arm]} 几何探索路线"><g transform="scale(1,-1)">${world}
+ <polyline fill="none" points="${r.line.map(p=>p.join(",")).join(" ")}" stroke="${colors[r.arm]}" stroke-width="1.3" stroke-linejoin="round"/>
+ ${r.stops.map(([x,y,f])=>`<circle cx="${x}" cy="${y}" r="1.55" fill="#087c73" stroke="white" stroke-width=".5"><title>新增 ${f} 个格点</title></circle>`).join("")}
+ <circle r="1.75" fill="#102d3d"/></g></svg><b>${pct(r.fraction)}</b><br>
+ <small>观察 ${r.scans} 次 · 补看 ${r.looks} 次<br>${r.actions} 步 · ${r.contact?"接触":r.near?"近障":"未触发近障"}</small></article>`).join("");
+ if(D.draft)return;
+ rows("closed",data.map(({arm})=>{
+ const t=k=>D.stats.find(s=>s.arm===arm&&s.metric===k&&s.noisy===noise);
+ const a=t("fraction");
+ return [labels[arm],pct(a.mean,2),delta(a.estimate)+" pp","["+delta(a.low)+", "+delta(a.high)+"]",t("actions").mean.toFixed(1),t("looks").mean.toFixed(2),Math.round(48*t("near").mean),Math.round(48*t("contact").mean)]
+ }));
+}
+function family(){
+ $("seed").replaceChildren();
+ for(const t of D.traces.filter(t=>t.arm==="B9"&&t.noisy&&t.family===$("family").value))$("seed").add(new Option(t.key,t.key));
+ loop()
+}
+$("family").onchange=family;$("seed").onchange=loop;$("noise").onchange=loop;family();
+rows("time",D.time.map(t=>[t.platform+" · "+(t.scope==="four"?"四图":"中断"),t.arm,t.n,pct(1-t.checked/t.full),
+ ...[t.full_ms_p50,t.bounded_ms_p50,t.full_ms_p95,t.bounded_ms_p95].map(x=>x.toFixed(2))]));
+function calculate(){
+ const win=+$("wins").value;$("losses").max=51-win;const loss=+$("losses").value;
+ const p=D.power.find(r=>r[0]===win&&r[1]===loss)[2];
+ $("w").textContent=win;$("l").textContent=loss;
+ $("decision").textContent=`同结果 ${51-win-loss} 题，成功率差 ${delta((win-loss)/51)} 个百分点，双侧 p ${p<.0001?"< 0.0001":"= "+p.toFixed(4)}。${p<=.05?"达到 0.05 门槛":"未达到 0.05 门槛"}。`;
+}
+$("wins").oninput=calculate;$("losses").oninput=calculate;calculate();
+</script></body></html>
