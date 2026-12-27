@@ -1,15 +1,12 @@
-"""Paired retrospective visual test. Only 'run' can contact the configured provider."""
+"""H7 offline preflight. No transport, credentials, provider responses or scores."""
 import argparse
 import base64
 from hashlib import sha256
 import json
 import math
-import os
 from pathlib import Path
 import random
 import re
-import sys
-import time
 
 import cv2
 import numpy as np
@@ -119,64 +116,12 @@ def parse(text):
     return "invalid"
 
 
-def budget():
-    import requests
-    import spending_guard as guard
-    meter = Path(os.environ["PHASE2_CALL_LEDGER"])
-    ledger = Path(os.environ["UAV_SIM_BUDGET_FILE"])
-    if (not getattr(requests.Session, "uav_trial_meter", False) or not ledger.is_absolute()
-            or guard.MODEL != MODEL or guard.CAP != 30000000 or os.environ["VLM_MODEL"] != MODEL
-            or not os.environ["VLM_API_KEY"] or int(os.environ["PHASE2_CALL_LIMIT"]) != 112):
-        raise RuntimeError("meter unavailable")
-    events = [json.loads(x) for x in ledger.read_bytes().splitlines()]
-    paid = {e["tag"]: e["charge"] for e in events}
-    spent = sum(paid.values())
-    if (guard.RESERVE in paid.values() or spent != events[-1]["total"]
-            or spent > 9288266 or spent + guard.RESERVE > guard.CAP):
-        raise RuntimeError("unsettled or exceeded")
-    return meter, spent
-
-
-def run(plan, dest, sources, planned):
-    from navigation_core.perception import vlm
-    meter, initial = budget()
-    if (meter.stat().st_size or initial != 6288266 or dest.exists()
-            or vlm.API != "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"):
-        raise RuntimeError("must begin from sealed ledger and empty run")
-    with dest.open("x", encoding="ascii") as out:
-        for index, (item, row) in enumerate(schedule(plan["items"])):
-            if (dest.parent/"pause").exists() or (dest.parent.parent/"pause").exists():
-                raise RuntimeError("paused")
-            _, before = budget()
-            body = payload(sources[item["key"]], row)
-            if digest(body) != planned[index]:
-                raise RuntimeError("request drift")
-            start = time.monotonic()
-            reply = vlm.Reply.decode(vlm.send(body))
-            seconds = time.monotonic()-start
-            _, after = budget()
-            a, b = [json.loads(x) for x in meter.read_bytes().splitlines()[-2:]]
-            if (a["ordinal"] != index+1 or a["tag"] != b["tag"] or b["http"] != 200
-                    or b["usage"] != reply.usage or a["input_sha256"] != planned[index]):
-                raise RuntimeError("wrong receipt")
-            result = dict(row, ordinal=index+1, input_sha256=planned[index],
-                          answer=parse(reply.content), output_sha256=digest(reply.content),
-                          elapsed=seconds, prompt=reply.usage["prompt_tokens"],
-                          completion=reply.usage["completion_tokens"], units=after-before, total=after)
-            out.write(json.dumps(result)+"\n")
-            out.flush()
-            os.fsync(out.fileno())
-    print("finished", index+1, after-initial, sha256(dest.read_bytes()).hexdigest())
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("mode", choices=["prepare", "probe", "run"])
+    p.add_argument("mode", choices=["prepare", "probe"])
     p.add_argument("plan", type=Path)
     p.add_argument("--root", type=Path)
-    p.add_argument("--out", type=Path)
     p.add_argument("--seal")
-    p.add_argument("--requests")
     args = p.parse_args()
     cv2.setNumThreads(1)
     if args.mode == "prepare":
@@ -196,13 +141,6 @@ def main():
         raise ValueError("schedule")
     planned = [digest(payload(sources[item["key"]], row)) for item, row in jobs]
     print("prepared", len(jobs), len(set(planned)), digest(planned), flush=True)
-    if args.mode == "run":
-        if args.requests != digest(planned):
-            raise ValueError("request seal")
-        try:
-            run(plan, args.out, sources, planned)
-        except Exception as exc:
-            sys.exit("stopped: "+type(exc).__name__)
 
 
 if __name__ == "__main__":
