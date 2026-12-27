@@ -78,7 +78,11 @@ def execute(flight, action):
 
 
 def navigate_adaptive(flight, camera, policy, root, calls, variant):
-    agent = Adaptive(variant, "discrete", preview)
+    if variant == "B10":
+        from navigation_core.exploration.robust import RobustRecovery
+        agent = RobustRecovery(preview)
+    else:
+        agent = Adaptive(variant, "discrete", preview)
     for index in range(flight.limit):
         folder = root/("step-%03d" % index)
         folder.mkdir()

@@ -85,7 +85,7 @@ def main():
     arguments(parser)
     parser.set_defaults(groups=["A4"])
     parser.add_argument("--strict",type=Path,required=True)
-    parser.add_argument("--variants",nargs="+",choices=VARIANTS[1:],default=["B8","B9"])
+    parser.add_argument("--variants",nargs="+",choices=VARIANTS[1:]+("B10",),default=["B8","B9"])
     a=parser.parse_args()
     version=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
     fn=functools.partial(run,out=a.out,strict=a.strict,resume=a.resume,version=version)

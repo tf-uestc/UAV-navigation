@@ -1,0 +1,8 @@
+{
+  "name": "B10",
+  "base": "B9",
+  "radius_m": 0.25,
+  "yaw_deg": 3.0,
+  "directions": 8,
+  "allow_short": true
+}

@@ -212,7 +212,7 @@ class Adaptive:
             return done(dict(kind="halt",reason="no_site"))
         if chosen and "rank" not in features and not loop:
             return done(original())
-        best = max(valid_rows, key=lambda r:r["score"])
+        best = self.choose(valid_rows, grid, origin, log)
         if best["reason"] == "prefix":
             log["events"].append("verified_prefix")
         if best["recovery"]:
@@ -221,3 +221,7 @@ class Adaptive:
         if rejected:
             log["events"].append("repaired")
         return done(dict(kind="visit", reason=best["reason"], site=best["site"], route=best["route"]))
+
+    def choose(self, rows, grid, origin, log):
+        """Select only after the admission, original-preference and look gates."""
+        return max(rows, key=lambda r: r["score"])

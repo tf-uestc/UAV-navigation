@@ -79,6 +79,9 @@ def manifest(args, tasks):
     if variants:
         from navigation_core.exploration.adaptive import SPEC
         data.update(variants=variants, adaptive=SPEC)
+        if "B10" in variants:
+            from navigation_core.exploration.robust import ROBUST
+            data["robust_recovery"] = ROBUST
     return data
 
 
