@@ -1,5 +1,4 @@
 """Protocols, negative controls, geometry and grouping for retrospective diagnostics."""
-import json
 import math
 from pathlib import Path
 import tempfile
@@ -10,7 +9,7 @@ import numpy as np
 
 from navigation_core.geometry.projection import unproject
 from navigation_core.exploration.routes import KnownRoutes
-from tools.experiments.adaptive.round2 import opportunity, rear, stops, summarize, vision
+from tools.experiments.adaptive.round2 import opportunity, rear, stops, summarize, vision, witness
 
 
 class TestProjection(unittest.TestCase):
@@ -96,6 +95,29 @@ class TestRear(unittest.TestCase):
         self.assertEqual((r["n"],r["tasks"],r["estimate"]),(21,2,.5))
         self.assertEqual(r, summarize.cluster(data[::-1],lambda d:d["x"]))
         self.assertIsNone(summarize.cluster([],lambda d:1)["estimate"])
+
+
+class TestIndependentViews(unittest.TestCase):
+    def test_distance_filter(self):
+        plans = [dict(group="A4", history=[[0,0,0]]), dict(group="D4", history=[[1,0,0]])]
+        self.assertEqual(witness.permitted("D4", [1.5,0,0], plans).tolist(), [True,False])
+        self.assertFalse(witness.permitted("A4", [1.5,0,0], plans).any())
+
+    def test_first_segment_and_turn(self):
+        p = witness.path_points([[0,0,1],[5,0,1],[5,-5,1]])
+        self.assertEqual(p.shape, (20,3))
+        self.assertEqual(p[0].tolist(), [.5,0,1])
+        self.assertEqual(p[10].tolist(), [5,-.5,1])
+        self.assertEqual(p[-1].tolist(), [5,-5,1])
+
+    def test_invalid_and_occluded(self):
+        frame = dict(id="view0", pose=[0,0,0,0], depth_type="range", optical_to_world=np.eye(3))
+        with tempfile.TemporaryDirectory() as tmp:
+            np.savez(Path(tmp)/"view0.npz", depth=np.full((5,5),4.))
+            points = np.array([[0,0,-3],[0,0,4],[0,0,3],[0,0,5],[0,0,41],[20,0,3]])
+            ids, residual = witness.residuals(points, frame,[4,0,2,0,4,2],100,Path(tmp))
+            self.assertEqual(ids.tolist(),[1,2,3])
+            self.assertEqual(residual.tolist(),[0.,1.,-1.])
 
 
 class TestOfflineStimuli(unittest.TestCase):
