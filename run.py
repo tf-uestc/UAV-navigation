@@ -15,7 +15,7 @@ def parser():
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
     p.add_argument("--policies", nargs="+", choices=POLICIES)
-    variants = tuple(load("adaptive")["variants"]) + ("B10",)
+    variants = tuple(load("adaptive")["variants"]) + ("B10", "B11")
     p.add_argument("--variant", choices=variants, help="one optional A navigation experiment")
     p.add_argument("--variants", nargs="+", choices=variants, help="paired AirSim experiments (dynamic)")
     p.add_argument("--schedule", choices=("serial","dynamic"), default="serial")
@@ -63,7 +63,7 @@ def make_plan(a):
             raise ValueError("variants require A with default observation protocol, without a pilot")
         if a.variants and (a.variant or a.schedule!="dynamic" or len(set(a.variants))!=len(a.variants)):
             raise ValueError("provide unique --variants in dynamic mode only")
-        if a.platform=="gazebo" and (a.scene=="warehouse" or a.variant in ("B4","B5","B6","B9","B10")):
+        if a.platform=="gazebo" and (a.scene=="warehouse" or a.variant in ("B4","B5","B6","B9","B10","B11")):
             raise ValueError("use a room scene and a shared exploration variant")
     if a.schedule == "dynamic":
         if a.platform != "airsim":

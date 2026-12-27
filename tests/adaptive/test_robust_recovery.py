@@ -55,6 +55,27 @@ class TestRobust(unittest.TestCase):
             self.assertIn("verified_prefix",row["events"])
             self.assertEqual(row["robust"]["candidates"][0]["commands"],["forward","forward"])
 
+    def test_guard_preserves_gain(self):
+        with patch("navigation_core.exploration.robust.support_count", side_effect=[10,16]), patch(
+                "navigation_core.exploration.robust.gain", side_effect=[.4,.3]):
+            r = plan(RobustRecovery(preview,guarded=True),sites=SITES[:1])
+            self.assertEqual(r["variant"],"B11")
+            self.assertEqual(r["robust"]["selected"],0)
+            self.assertFalse(r["robust"]["candidates"][1]["eligible"])
+
+    def test_guard_preserves_actions(self):
+        with patch("navigation_core.exploration.robust.support_count", side_effect=[10,16]):
+            r = plan(RobustRecovery(preview,guarded=True,allow_short=False))
+            self.assertEqual(r["robust"]["selected"],0)
+            self.assertFalse(r["robust"]["candidates"][1]["eligible"])
+
+    def test_guard_accepts_improvement(self):
+        with patch("navigation_core.exploration.robust.support_count", side_effect=[10,16]), patch(
+                "navigation_core.exploration.robust.gain", side_effect=[.4,.4]):
+            r = plan(RobustRecovery(preview,guarded=True),sites=SITES[:1])
+            self.assertEqual(r["robust"]["selected"],1)
+            self.assertTrue(r["robust"]["candidates"][1]["eligible"])
+
     def test_no_short_revisit(self):
         agent = RobustRecovery(preview)
         agent.history.append([5.,0.,10.,0.])

@@ -1,13 +1,14 @@
-"""Optional B10. Rank admissible B9 recoveries under fixed map-relative pose errors."""
+"""Optional B10/B11. Rank admissible B9 recoveries under fixed map-relative pose errors."""
 import math
 
 import numpy as np
 
 from navigation_core.exploration.adaptive import Adaptive
-from navigation_core.exploration.scoring import check_segments
+from navigation_core.exploration.scoring import check_segments, gain
 from navigation_core.settings import load
 
 ROBUST = load("robust_recovery")
+GUARDED = dict(ROBUST, name="B11", require_nonincreasing_cost=True, require_nondecreasing_gain=True)
 
 
 def planar(poses):
@@ -33,9 +34,11 @@ def support_count(grid, xy, cfg, departing, *, radius, yaw_deg, directions, phas
 
 class RobustRecovery(Adaptive):
     """Same B9 trigger and limits. No target or label is consulted in the tiebreak."""
-    def __init__(self, preview, *, allow_short=None):
+    def __init__(self, preview, *, allow_short=None, guarded=False):
         super().__init__(ROBUST["base"], "discrete", preview)
-        self.name = ROBUST["name"]
+        self.settings = GUARDED if guarded else ROBUST
+        self.guarded = guarded
+        self.name = self.settings["name"]
         self.allow_short = ROBUST["allow_short"] if allow_short is None else allow_short
 
     def options(self, grid, origin, row, budget):
@@ -76,9 +79,18 @@ class RobustRecovery(Adaptive):
                 plans.append(((count, unchanged, row["score"], not shortened), candidate))
                 record.append(dict(site=row["site"], original=unchanged, shortened=shortened,
                                    passing=count, parent_score=row["score"], commands=candidate["actions"]))
-        index = max(range(len(plans)), key=lambda k: plans[k][0])
+                if self.guarded:
+                    record[-1]["gain"] = gain(grid, xy[-1], self.cfg["gain_range"])
+                    record[-1]["cost"] = len(candidate["actions"])
+        indices = range(len(plans))
+        if self.guarded:
+            baseline = next(r for r in record if r["original"])
+            for r in record:
+                r["eligible"] = r["cost"] <= baseline["cost"] and r["gain"] >= baseline["gain"]
+            indices = [k for k in indices if record[k]["eligible"]]
+        index = max(indices, key=lambda k: plans[k][0])
         selected = record[index]
-        log["robust"] = dict(settings=dict(ROBUST, allow_short=self.allow_short),
+        log["robust"] = dict(settings=dict(self.settings, allow_short=self.allow_short),
                              candidates=record, selected=index)
         if not selected["original"]:
             log["events"].append("robust_reselection")

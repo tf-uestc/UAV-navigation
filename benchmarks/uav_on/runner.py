@@ -82,6 +82,9 @@ def manifest(args, tasks):
         if "B10" in variants:
             from navigation_core.exploration.robust import ROBUST
             data["robust_recovery"] = ROBUST
+        if "B11" in variants:
+            from navigation_core.exploration.robust import GUARDED
+            data["guarded_recovery"] = GUARDED
     return data
 
 

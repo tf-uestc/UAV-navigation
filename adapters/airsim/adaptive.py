@@ -78,9 +78,9 @@ def execute(flight, action):
 
 
 def navigate_adaptive(flight, camera, policy, root, calls, variant):
-    if variant == "B10":
+    if variant in ("B10", "B11"):
         from navigation_core.exploration.robust import RobustRecovery
-        agent = RobustRecovery(preview)
+        agent = RobustRecovery(preview, guarded=variant=="B11")
     else:
         agent = Adaptive(variant, "discrete", preview)
     for index in range(flight.limit):
