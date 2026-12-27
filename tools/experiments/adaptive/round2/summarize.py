@@ -70,6 +70,9 @@ def scans():
             for stage, s in (("pre",u),("post",v)):
                 for k in ("free_m2","wall_m2","clearance","sites","seen_m2","build_ms"):
                     r[stage+"_"+k] = s[k]
+                if not s["wall_m2"]:
+                    # An empty distance transform uses a large finite sentinel.
+                    r[stage+"_clearance"] = None
                 d = s["decisions"]["B9"]
                 r[stage+"_type"] = d["action"]["kind"]
                 r[stage+"_move"] = int(d["action"]["kind"] == "visit")
@@ -98,6 +101,8 @@ def scans():
                 r[arm+"_failure"] = None if after["valid"] else after["reason"]
                 for key in ("heavy","light","distance","gain","cost","margin"):
                     r[arm+"_"+key] = audit[key]
+                if not u["wall_m2"]:
+                    r[arm+"_margin"] = None
             yield r
 
 
@@ -107,8 +112,9 @@ def route_results(groups):
         for metric in ("heavy","light","full","gain","distance","cost","retained","ms","margin"):
             for arm in ARMS:
                 a, b = arm+"_"+metric, "B9_"+metric
-                result = cluster(valid, lambda r: r[a]-r[b])
-                mean = cluster(valid, lambda r: r[a])["estimate"]
+                paired = [r for r in valid if r[a] is not None and r[b] is not None]
+                result = cluster(paired, lambda r: r[a]-r[b])
+                mean = cluster(paired, lambda r: r[a])["estimate"]
                 yield dict(stratum=stage, arm=arm, metric=metric, mean=mean, **result)
 
 
