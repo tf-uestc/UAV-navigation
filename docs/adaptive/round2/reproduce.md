@@ -16,6 +16,7 @@
 |B11、几何闭环所用控制器|`70378b7`|
 |H11 传感与闭环脚本|`b605449`|
 |H12 提前终止实现|`de8dd4f`|
+|H13 落点邻域复核|`e15bbe4`|
 
 硬件计时取自本次运行。归档前缀回执会记录当次 Git SHA。在相同代码、不同发布点复测时，应当逐字段比较命令和事件，不复制 Git 字段。历史目录定义、官方数据、环境及原始来源见[第一轮复现](../reproduce.md)。本轮分析使用 Python 3.8.10、NumPy、OpenCV 及原项目包。绘图另用带 Matplotlib 和中文字体的解释器。机载回放使用独立 CPU 导出，指定原地图的浮点距离计算，不替换系统库。
 
@@ -72,15 +73,20 @@ python3 -m "$M.arm_prefix" "$ARCHIVE/index.json" "$OUT/arm.json" --source "$SOUR
 python3 -m "$M.synthetic" "$OUT/pilot" --smoke --source "$SOURCE"
 python3 -m "$M.synthetic" "$OUT/main" --source "$SOURCE"
 python3 -m "$M.latency" "$OUT/latency-arm.json" --index "$ARCHIVE/index.json" --tasks 3 7 21 23 26 33 34 40 46 47
+python3 -m "$M.edge_trial" "$OUT/edge" --source "$SOURCE"
 ```
 
 `ARCHIVE` 指向已核对的既有回放目录，`OUT` 为可写的全新输出。若使用无 Git 目录的导出，`SOURCE` 由导出方给定。几何闭环通过 `--resume` 只接续已完整保存的相同方案种子。不要在计时期间另起竞争性的 CPU 任务。测试使用离线的 `requests` 拦截，不需要 API 环境文件，不运行 ROS、PX4、Gazebo 或在线客户端。
 
-只取回 `arm.json`、`latency-arm.json`、`pilot/paired.json.gz` 和 `main/paired.json.gz` 四个文件并核对 SHA256。后两个在 Windows 的 `round2/checks` 中分别命名为 `pilot-arm.json.gz` 和 `paired.json.gz`。头两个文件名不变。
+先取回 `arm.json`、`latency-arm.json`、`pilot/paired.json.gz`、`main/paired.json.gz` 四个文件并核对 SHA256。后两个在 Windows 的 `round2/checks` 中分别命名为 `pilot-arm.json.gz` 和 `paired.json.gz`。再取回 `edge/edge.json.gz` 和下述 `pilot-drift-arm.json`，同样核对 SHA256。这六个文件都放在 `checks` 目录，不回传深度图。
+
+另在 Windows 运行 `python -m "$M.pilot_drift" "$N/checks/pilot-arm.json.gz" "$N/checks/pilot-drift-pc.json" --pc "$N/pilot/paired.json.gz" --cases "$N/checks/pilot-cases.json"`。只传由合成种子序号和分歧动作组成的小型 cases 文件到机载独立目录。在机载回放环境运行 `python3 -m "$M.pilot_drift" "$OUT/pilot/paired.json.gz" "$OUT/pilot-drift-arm.json" --cases "$OUT/pilot-cases.json"`。两端都只核对试跑到首次分歧。若本地版本没有出现跨端分歧，则无需此补充步骤。
 
 ```powershell
 python -m "$M.closed_summary"
 python -m "$M.visibility_check"
+python -m "$M.edge_check" --workers 3
+python -m "$M.edge_results"
 python -m "$M.audit"
 python -m "$M.plates"
 python -m "$M.dashboard"
@@ -96,4 +102,5 @@ python tools/experiments/adaptive/online.py check --data outside/UAV-ON-data --o
 2. H5 栅格 469 份，逐项比较墙、已观测、可走、净距、原点与分辨率。H8 记录每一个反例。不能把通过必要条件的方向直接当作可执行路径。
 3. H10 比较 491 个状态的触发与选择，逐条检查原动作预算和原预计未知空间比例。H12 验证完整枚举与提前终止的站点、命令、路径、事件、得分及上界。
 4. H11 逐条核对种子、布局、首帧、每一步转向与位移、采集序列、接触标志和计数。试跑单独保留，正式结论只用 384 回合。
-5. 回归命令为 `python -m unittest discover -s tests/<suite> -v`，设置 `PYTHONPATH=tools/phase2`，依次选择 `uavon`、`refactor`、`offline`、`localization`、`adaptive`。本轮 Windows 分别通过 39、25、179、25、118 项。机载单测是子集，不重复相加。
+5. H13 对开发例重建宽线与单像素射线图，审查原 298 套命令，另用 48 个新种子对照 192 条回合。开发例的两次运行不能合并进新种子。
+6. 回归命令为 `python -m unittest discover -s tests/<suite> -v`，设置 `PYTHONPATH=tools/phase2`，依次选择 `uavon`、`refactor`、`offline`、`localization`、`adaptive`。本轮 Windows 分别运行 39、25、179、25、122 项。机载单测是子集，不重复相加。

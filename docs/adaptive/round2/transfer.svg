@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
+<title id="title">重档通过率与预计未知空间比例的相对变化</title>
+<desc id="desc">相对 B9 的差，单位为百分点。误差线为按任务配对重抽的百分位区间。</desc>
+<rect width="960" height="380" fill="#f8fafb" rx="12"/>
+<g font-family="system-ui, Microsoft YaHei, sans-serif">
+<text x="32.0" y="43" font-size="24" fill="#18364c" font-weight="700" text-anchor="start">同一四图输入下的配对差值</text>
+<text x="928.0" y="42" font-size="15" fill="#546879" font-weight="400" text-anchor="end">288 个位置，44 题等权</text>
+<path d="M32.0 65L928.0 65" stroke="#dce6e9" stroke-linecap="round" stroke-width="1"/>
+<text x="154.0" y="103" font-size="18" fill="#18364c" font-weight="700" text-anchor="start">重档通过率</text>
+<path d="M176.3 120L176.3 292" stroke="#8ca1ac" stroke-linecap="round" stroke-width="1"/>
+<text x="176.3" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">0</text>
+<path d="M265.7 120L265.7 292" stroke="#dde5e9" stroke-linecap="round" stroke-width="1"/>
+<text x="265.7" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">4</text>
+<path d="M355.0 120L355.0 292" stroke="#dde5e9" stroke-linecap="round" stroke-width="1"/>
+<text x="355.0" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">8</text>
+<path d="M444.3 120L444.3 292" stroke="#dde5e9" stroke-linecap="round" stroke-width="1"/>
+<text x="444.3" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">12</text>
+<text x="36.0" y="161" font-size="16" fill="#835075" font-weight="600" text-anchor="start">仅重排</text>
+<path d="M282.2 156L390.9 156" stroke="#835075" stroke-linecap="round" stroke-width="4"/>
+<circle cx="332.3" cy="156" r="6" fill="#835075" stroke="white" stroke-width="1.5"/>
+<text x="332.3" y="143" font-size="14" fill="#835075" font-weight="700" text-anchor="middle">+6.98</text>
+<text x="36.0" y="220" font-size="16" fill="#3060a8" font-weight="600" text-anchor="start">B10</text>
+<path d="M334.2 215L454.3 215" stroke="#3060a8" stroke-linecap="round" stroke-width="4"/>
+<circle cx="389.6" cy="215" r="6" fill="#3060a8" stroke="white" stroke-width="1.5"/>
+<text x="389.6" y="202" font-size="14" fill="#3060a8" font-weight="700" text-anchor="middle">+9.55</text>
+<text x="36.0" y="279" font-size="16" fill="#087c73" font-weight="600" text-anchor="start">B11</text>
+<path d="M186.8 274L215.6 274" stroke="#087c73" stroke-linecap="round" stroke-width="4"/>
+<circle cx="200.2" cy="274" r="6" fill="#087c73" stroke="white" stroke-width="1.5"/>
+<text x="200.2" y="261" font-size="14" fill="#087c73" font-weight="700" text-anchor="middle">+1.07</text>
+<text x="558.0" y="103" font-size="18" fill="#18364c" font-weight="700" text-anchor="start">预计未知空间比例</text>
+<path d="M610.3 120L610.3 292" stroke="#dde5e9" stroke-linecap="round" stroke-width="1"/>
+<text x="610.3" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">-4</text>
+<path d="M715.0 120L715.0 292" stroke="#dde5e9" stroke-linecap="round" stroke-width="1"/>
+<text x="715.0" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">-2</text>
+<path d="M819.7 120L819.7 292" stroke="#8ca1ac" stroke-linecap="round" stroke-width="1"/>
+<text x="819.7" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">0</text>
+<path d="M872.1 120L872.1 292" stroke="#dde5e9" stroke-linecap="round" stroke-width="1"/>
+<text x="872.1" y="316" font-size="13" fill="#546879" font-weight="400" text-anchor="middle">1</text>
+<path d="M596.6 156L706.0 156" stroke="#835075" stroke-linecap="round" stroke-width="4"/>
+<circle cx="655.4" cy="156" r="6" fill="#835075" stroke="white" stroke-width="1.5"/>
+<text x="655.4" y="143" font-size="14" fill="#835075" font-weight="700" text-anchor="middle">-3.14</text>
+<path d="M579.3 215L705.1 215" stroke="#3060a8" stroke-linecap="round" stroke-width="4"/>
+<circle cx="646.1" cy="215" r="6" fill="#3060a8" stroke="white" stroke-width="1.5"/>
+<text x="646.1" y="202" font-size="14" fill="#3060a8" font-weight="700" text-anchor="middle">-3.32</text>
+<path d="M826.6 274L850.3 274" stroke="#087c73" stroke-linecap="round" stroke-width="4"/>
+<circle cx="837.5" cy="274" r="6" fill="#087c73" stroke="white" stroke-width="1.5"/>
+<text x="837.5" y="261" font-size="14" fill="#087c73" font-weight="700" text-anchor="middle">+0.34</text>
+<text x="32.0" y="356" font-size="14" fill="#546879" font-weight="400" text-anchor="start">相对 B9 的变化，单位为百分点。线段表示 10,000 次按题配对重抽的 95% 区间。</text>
+</g></svg>

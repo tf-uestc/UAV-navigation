@@ -1,5 +1,9 @@
 # UAV-navigation · 跨平台实验
 
+**第二轮研究**　[两轮结果与完整消融](docs/adaptive/round2/results.md)　[复现说明](docs/adaptive/round2/reproduce.md)　[冻结的在线计划](docs/adaptive/next.md)
+
+新增 B10 抗扰重排和 B11 动作及收益约束，两者仅在离散接管时参与选路。四图条件下 44 个任务的 288 个可移动位置中，B10 重档通过率提高 9.55 个百分点，预计未知空间比例降低 3.32 个百分点。B11 重档提高 1.07 个百分点，在真实中断点保持 B9 的选择。在线主比较仍为 B9 对 B0。
+
 `feat/adaptive-navigation` 基于 `feat/uav-on-pano90` 的 `eedcfc1`。新增 A4 探索中断恢复、离散路线检查、目标复核、严格离线回放与 Jetson 仿真验证。保留原策略 A–G、三种观测模式、自定位和调度入口。省略 `--variant` 和 `--variants` 即沿用原逻辑。
 
 **先看结论**　原 A4 在 CabinLake 成功 11/51。B9 在原 22 个拒选或空站终态中找到 10 条有地图支持的平移，严格复现全部 11 条原成功轨迹。Gazebo 主试验中原控制器成功 14/16，B8 成功 12/16。新策略的 UAV-ON 成功率仍待实测。
