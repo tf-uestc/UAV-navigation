@@ -73,9 +73,7 @@ def timing():
 
 
 def paths():
-    from .dashboard import track
-    from .closed_summary import receipt
-    records = receipt(OUT/"checks/paired.json.gz")["rows"]
+    records = read("metrics/paths")
     layouts = read("metrics/layouts")
     fig = plate(10,"layouts","仿真案例","不同布局中，路线如何随新观察改变",
                 "每类取编号最小的布局及有偏差条件  ·  每幅图边长 108 m  ·  百分数为之后覆盖的原不可见格点比例",
@@ -93,7 +91,7 @@ def paths():
                 fig.text(x+.011,.755,NAMES[arm],color=COLORS[arm],weight="bold")
             for a,b,c,d in layouts[seed]:
                 ax.add_patch(patches.Rectangle((a,b),c-a,d-b,facecolor="#b8c9d1",lw=0))
-            trace=track(r)
+            trace=r
             ax.plot(*np.asarray(trace["line"]).T,color=COLORS[arm],lw=1.5)
             ax.scatter(*np.asarray(trace["stops"])[:,:2].T,s=12,c=COLORS[arm],zorder=3)
             ax.scatter([0],[0],s=19,c="#112535",zorder=4)
@@ -107,3 +105,5 @@ def render_late():
     closed()
     timing()
     paths()
+    from .incident_plate import incident
+    incident()

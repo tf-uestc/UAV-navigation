@@ -99,6 +99,8 @@ def main():
               for i in range(sim.START,sim.START+sim.N)}
     save(OUT/"metrics/layouts.json",worlds)
     save(OUT/"metrics/traces.json",[r["trace"] for r in rows])
+    from .dashboard import track
+    save(OUT/"metrics/paths.json",[track(r) for r in rows])
     print(report["n"],report["actions"],report["scans"],report["reasons"])
 
 

@@ -36,6 +36,7 @@ try {
   await choose("filter","lost");await check("#scans tbody tr",1);
   await page.click("#reset");await show("counts",/469/);await show("pager",/^1 /);
   await check("#time tbody tr",draft?4:6);
+  if(!draft)await check("#edgeTable tbody tr",4);
   for(const family of ["cabins","aisles","courtyards"]){
     await choose("family",family);await check("#seed option",draft?1:16);
     for (const mode of ["0","1"]){

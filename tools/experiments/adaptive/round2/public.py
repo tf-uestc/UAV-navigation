@@ -57,13 +57,17 @@ def main():
                 and r["stratum"] in ("all","development","reserved","A4-90","D4-90")]
     chart(selected)
     table(DEST/"transfer.csv",selected)
-    for name in ("verification","transitions","timing","closed-stats","power","sensitivity"):
+    for name in ("verification","transitions","timing","closed-stats","power","sensitivity","edge-stats"):
         rows=get(name)
         if name=="closed-stats":
             rows=[r for r in rows if r["metric"]=="fraction" or r["family"]=="all"]
         if name=="transitions":
             rows=[r for r in rows if "." not in r["stratum"]]
+        if name=="edge-stats":
+            rows=[r for r in rows if r["family"]=="all"]
         table(DEST/(name+".csv"),rows)
+    for path in DEST.glob("*.csv"):
+        path.write_bytes(path.read_bytes().replace(b"\r\n",b"\n"))
 
 
 if __name__=="__main__":

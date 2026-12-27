@@ -78,6 +78,7 @@ def main():
              scans=compact(scans,"key group step split offset pre_type post_type B9_heavy B10_heavy b11 pre_free_m2 post_free_m2 sensor_only paid"),
              time=load("timing"),verify=[r for r in load("verification") if r["stratum"]=="all"],
              traces=paths,maps=maps,stats=[] if args.draft else [r for r in load("closed-stats") if r["family"]=="all"],
+             edge=[] if args.draft else [r for r in load("edge-stats") if r["family"]=="all"],
              power=compact(load("discordant"),"wins losses exact_p"),draft=args.draft)
     template=Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
     encoded=json.dumps(obj,ensure_ascii=False,separators=(",",":"),allow_nan=False).replace("<",r"\u003c")

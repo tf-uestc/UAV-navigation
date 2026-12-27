@@ -1,12 +1,10 @@
 """Cross-check results from independent reruns and embedded replay receipts."""
 import argparse
-from collections import Counter
 from hashlib import sha256
-from pathlib import Path
 
 import numpy as np
 
-from benchmarks.replay.dataset import read, rows, save, table
+from benchmarks.replay.dataset import read, rows, save
 from .rear import ROOT, require
 from .summarize import METRICS, OUT, cluster, export
 
@@ -121,9 +119,21 @@ def main():
         closed = receipt(OUT/"checks/paired.json.gz")
         require(closed["provenance"]["source"]==check["prefix"][2]["git"],"ARM controller version")
         check["paired"] = len(closed["rows"])
+        check["edge"] = read(METRICS/"edge-check.json")
+        check["primary_views"] = sum(r["views"] for r in read(METRICS/"coverage-check.json"))
+        require(check["primary_views"]==sum(r["scans"] for r in closed["rows"]),"primary coverage")
+        check["edge_cases"] = read(METRICS/"edge-incidents.json")
+        a, b = [read(OUT/"checks"/("pilot-drift-"+s+".json")) for s in ("arm","pc")]
+        require(len(a)==len(b)==len(dp)-check["pilot"]["matches"],"pilot selections")
+        for x,y in zip(a,b):
+            require(x["k"]==y["k"] and x["i"]==y["i"],"unmatched pilot cases")
+            require(x["native"]["commands"]==x["arm"] and y["native"]["commands"]==x["pc"],"native replay")
+        check["pilot"].update(reference_agrees=sum(x["reference"]==y["reference"] for x,y in zip(a,b)),
+                              native_distance_agrees=sum(x["native"]["clear"]==y["native"]["clear"] for x,y in zip(a,b)))
         check["device_files"] = {p.name:dict(bytes=p.stat().st_size,sha256=sha256(p.read_bytes()).hexdigest())
                                  for p in (OUT/"checks").glob("*")
-                                 if p.name in ("arm.json","paired.json.gz","pilot-arm.json.gz","latency-arm.json")}
+                                 if p.name in ("arm.json","paired.json.gz","pilot-arm.json.gz","latency-arm.json",
+                                               "edge.json.gz","pilot-drift-arm.json")}
     export("timing",result)
     scans = read(METRICS/"scans.json")
     check["scan"] = dict(n=len(scans),matched=sum(r["grid_same"] for r in scans),

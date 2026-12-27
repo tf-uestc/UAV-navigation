@@ -86,6 +86,16 @@ input[type=range]{accent-color:var(--s);width:155px;vertical-align:middle;max-wi
 <h3>所选执行条件下的 48 张地图</h3>
 <div class="scroll"><table id="closed"><thead><tr><th>策略</th><th>平均新增覆盖</th><th>相对 B9</th><th>配对区间</th><th>平均命令</th><th>平均补看</th><th>近障回合</th><th>接触回合</th></tr></thead><tbody></tbody></table></div>
 <div class="toplinks"><a href="../figures/08-closed.svg">分场景对照图</a><a href="../metrics/closed.csv">全部几何回合</a><a href="../metrics/closed-stats.csv">统计与区间</a></div></section>
+<section id="edge"><div class="tag">补充验证　/　遮挡边缘</div>
+<h2>地图净距通过，为什么仍然接触货架？</h2>
+<p>在有执行偏差的 48 张地图中，B10 的覆盖率比 B9 低 3.24 个百分点，近障回合从 17 个降到 1 个。B10 平均少前进 5.15 次，不能假定同样移动距离下风险也下降。</p>
+<p>无偏差时，B9、禁补看和 B11 在同一个布局、同一条路径上接触货架。最后落点被遮挡，原来的射线线宽却让该栅格看起来有支持。新方案 B12 要求每个前进落点及周围八格均有有限观测且没有墙体。</p>
+<figure><a href="../figures/11-incident.svg"><img loading="lazy" src="../figures/11-incident.png" alt="接触反例的原始路线、落点邻域与单像素复查"></a>
+<figcaption>原例只用于定位问题。下表另用 48 个新种子、192 个几何回合，对两种执行条件分别统计。</figcaption></figure>
+<div class="scroll"><table id="edgeTable"><thead><tr><th>条件与方案</th><th>平均新增覆盖</th><th>相对 B9</th><th>平均前进</th><th>近障 / 48</th><th>接触 / 48</th><th>平均否决候选</th></tr></thead><tbody></tbody></table></div>
+<p>B12 避开了开发用例的接触，却会排除 298 条既有路径中的 94 条。新布局有执行偏差时，两者都在同一回合发生一次接触。B12 的覆盖差为 −0.69 个百分点，区间跨过零，暂不接入在线控制器。</p>
+<p class="note">H11 与补充试验各自按种子配对，不能直接比较不同批次的绝对值。24 条跨端试跑中 16 条完全相同。其余 8 处首次分歧改用共同的浮点距离实现复查后，命令与栅格均一致。这没有证明后续整条轨迹逐步相同。</p>
+<div class="toplinks"><a href="../metrics/edge-main.csv">补充试验逐回合表</a><a href="../metrics/edge-stats.csv">分场景对照</a><a href="../metrics/edge-frozen.csv">既有选路核验</a></div></section>
 <section id="speed"><div class="tag">06　/　计算代价</div><h2>不改变所选路线，少检查不可能胜出的候选</h2>
 <p>先按同分时的优先顺序排列。如果一个候选即使通过所有剩余扰动，也无法超过当前最佳方案，就提前结束它的测试。获选方案仍需完整检查。计时只包含候选重排，不能当成整帧时延。</p>
 <div class="scroll"><table id="time"><thead><tr><th>平台和样本</th><th>策略</th><th>状态数</th><th>节省检查</th><th>原中位 ms</th><th>新中位 ms</th><th>原 P95</th><th>新 P95</th></tr></thead><tbody></tbody></table></div>
@@ -165,6 +175,12 @@ function family(){
  loop()
 }
 $("family").onchange=family;$("seed").onchange=loop;$("noise").onchange=loop;family();
+if(!D.draft)rows("edgeTable",[false,true].flatMap(noisy=>["b9","b12"].map(a=>{
+ const t=k=>D.edge.find(r=>r.metric===k&&r.noisy===noisy);
+ return [(noisy?"有偏差":"无偏差")+" · "+a.toUpperCase(),pct(t("fraction")[a],2),
+ a==="b9"?"参照":delta(t("fraction").estimate)+" pp",t("forward")[a].toFixed(2),
+ Math.round(48*t("near")[a]),Math.round(48*t("contact")[a]),t("vetoes")[a].toFixed(2)]
+})));
 rows("time",D.time.map(t=>[t.platform+" · "+(t.scope==="four"?"四图":"中断"),t.arm,t.n,pct(1-t.checked/t.full),
  ...[t.full_ms_p50,t.bounded_ms_p50,t.full_ms_p95,t.bounded_ms_p95].map(x=>x.toFixed(2))]));
 function calculate(){

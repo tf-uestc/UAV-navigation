@@ -46,6 +46,7 @@ for (const t of data.timing)t.sample=t.scope==="four"?"四图":"中断";
 if(!draft){
  data.closed=await read("closed");
  data.types=(await read("closed-stats")).filter(r=>r.metric==="fraction");
+ data.edge=await read("edge-main");
 }
 const wb=Workbook.create(), ink="#173349",accent="#056B65",gray="#526579";
 const font={name:"Microsoft YaHei",size:10,color:ink};
@@ -80,6 +81,7 @@ const summary=sheet("两轮导览","A4 自主探索   /   两轮研究对照","�
 for(const c of "BCDEFGHI")R(summary,c+"1").format.columnWidth=c==="B"?24:15;
 const names={history:"历史A4",trials:"机载配对",ends:"真实中断",scans:"扫描明细",results:"迁移统计",stops:"历史停止",
 verify:"停止判据",closed:"几何闭环",types:"覆盖率",timing:"排序代价",power:"计划功效"};
+names.edge="落点复核";
 const numFields=["episode","pair","key"];
 function detail(id,title,source,desc,definition){
   const fields=definition.split(/ (?=[a-z_][a-z_0-9]*\|)/).map(token=>token.split("|"));
@@ -128,6 +130,8 @@ if(!draft){
  "key|地图种子|17 family|场景|16 arm|方案|12 noisy|有偏差|12 hidden|初始未见 new|之后发现 fraction|新增覆盖|14|p actions|命令数|12 forward|前进次数|12 looks|补看数|12 near|近障|10 contact|接触|10 scans|观察数|11 reason|终止|22");
  detail("types","第二轮  /  配对地图覆盖对照","metrics/closed-stats.json","相对 B9 的差与区间。每张地图等权。no-look 为禁补看，all 表示三类地形合并。",
  "family|布局|17 noisy|有偏差|12 arm|方案|12 n|地图数 mean|平均覆盖|15|p estimate|相对差|15|p low|区间下界|15|p high|区间上界|15|p higher|提高 equal|相同 lower|降低");
+ detail("edge","补充研究  /  新种子的落点复核","metrics/edge-main.json","候选否决数指落点周围观测不足的候选。48 个新种子，每种子 4 条。开发反例不计入。",
+ "key|地图种子|17 family|场景|16 arm|方案|12 noisy|有偏差|12 hidden|初始未见 new|之后发现 fraction|新增覆盖|14|p actions|命令数|12 forward|前进次数|12 looks|补看数|12 near|近障|10 contact|接触|10 vetoes|否决候选|14 reason|终止|22");
 }
 detail("timing","第二轮  /  等价提前终止","metrics/timing.json","两种实现的选择逐一比较。只测候选重排，时延单位为毫秒。前四图与真实末端中断分开列示。",
  "platform|平台|12 sample|样本|13 arm|方案|12 n|状态数|12 full|原检查数|14|i checked|新检查数|14|i full_ms_p50|原中位|14|d bounded_ms_p50|新中位|14|d full_ms_p95|原 P95|14|d bounded_ms_p95|新 P95|14|d");
