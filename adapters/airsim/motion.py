@@ -192,7 +192,7 @@ class Motion:
         try:
             if self.planner:
                 target = self.registration.local(point)
-                self.planner.follow(target, yaw, self.check, self.velocity)
+                self.planner.track(target, yaw, self.check, self.velocity, self.turn)
             else:
                 # Variable waypoint control uses the same estimated-position servo but no EGO.
                 deadline = time.monotonic()+18.

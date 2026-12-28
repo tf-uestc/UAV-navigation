@@ -132,6 +132,21 @@ class Planner:
             raise RuntimeError("missing known-space guard or inflation")
         return self.ready[1]
 
+    def track(self, goal, yaw, check, velocity, turn):
+        try:
+            self.follow(goal, yaw, check, velocity)
+        except NoPlan as exc:
+            if str(exc) != "unknown_trajectory":
+                raise
+            # A stationary camera can repeat the same sparse rays after a map shift.
+            # Cancelled trajectories are never replayed. Gather new bearings, then
+            # submit a fresh goal once. Occupancy, session and timing checks still apply.
+            self.log("replan", reason="unknown_trajectory", action="observe_new_bearings")
+            for delta in (-.28, .28, 0.):
+                check()
+                turn(yaw+delta)
+            self.follow(goal, yaw, check, velocity)
+
     def follow(self, goal, yaw, check, velocity):
         import rospy
         from std_msgs.msg import String

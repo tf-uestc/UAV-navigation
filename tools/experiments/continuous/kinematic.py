@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from adapters.airsim.ego import Planner
-from adapters.airsim.geometry import RAY_NORM
+from adapters.airsim.geometry import RAY_NORM, RAYS, rotation
 from adapters.airsim.ros_bridge import Telemetry
 from adapters.airsim.stack import EGO_OFFSET, Stack, established, wait
 from navigation_core.continuous import Journal, NoPlan
@@ -52,6 +52,7 @@ def exercise(stack, out, climb):
     origin = np.array([31., -55., 10.])
     p = origin.copy()
     v = np.zeros(3)
+    heading = 0.
     lock = threading.Lock()
 
     def publish():
@@ -61,20 +62,22 @@ def exercise(stack, out, climb):
                 t = time.monotonic()
                 with lock:
                     p[:] += (t-last)*v
-                    pos, speed = p.copy(), v.copy()
+                    pos, speed, yaw = p.copy(), v.copy(), heading
                 last = t
                 stamp = rospy.Time.now()
                 o = Odometry()
                 o.header.stamp, o.header.frame_id, o.child_frame_id = stamp, "map", "base_link"
-                o.pose.pose.orientation.w = 1.
+                o.pose.pose.orientation.w = np.cos(yaw/2)
+                o.pose.pose.orientation.z = np.sin(yaw/2)
                 o.pose.pose.position.x, o.pose.pose.position.y, o.pose.pose.position.z = pos
                 o.twist.twist.linear.x, o.twist.twist.linear.y, o.twist.twist.linear.z = speed
                 state.publish(State(connected=True, armed=False))
                 pub.publish(o)
                 if len(path) % 2 == 0:
                     # Dedicated measured rays originate at the proposed 15 cm camera offset.
-                    planner.depth(stamp.to_nsec(), pos, np.eye(3),
-                                  (4.4-EGO_OFFSET-(pos[0]-origin[0]))*RAY_NORM)
+                    cosine, sine = np.cos(yaw), np.sin(yaw)
+                    z = (4.4-EGO_OFFSET*cosine-(pos[0]-origin[0]))/(cosine+sine*RAYS[:,:,0])
+                    planner.depth(stamp.to_nsec(), pos, rotation(yaw), z*RAY_NORM)
                 path.append([t-journal.start, *(pos-origin), *speed])
                 done.wait(.022)
         except BaseException as exc:
@@ -84,6 +87,15 @@ def exercise(stack, out, climb):
         with lock:
             v[:] = speed
         time.sleep(.045)
+
+    def turn(angle):
+        nonlocal heading
+        act([0., 0., 0.])
+        for sample in np.linspace(heading, angle, 15):
+            with lock:
+                heading = sample
+            time.sleep(.07)
+        time.sleep(.45)
 
     def check():
         stack.check()
@@ -101,7 +113,7 @@ def exercise(stack, out, climb):
                  else [[1.5, 0., 0.], [2.65, .15, 0.]])
         for delta in route:
             try:
-                planner.follow(origin+delta, 0., check, act)
+                planner.track(origin+delta, 0., check, act, turn)
             finally:
                 act([0., 0., 0.])
             time.sleep(.6)
