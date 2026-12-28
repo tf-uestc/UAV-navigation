@@ -131,6 +131,15 @@ def mechanism(d,ins,p):
         if a["first_pick_rate"] is not None and b["first_pick_rate"] is not None:
             result.append(f"{name(k)} 相对 A4-EGO 的首次选点率变化 {pp(a['first_pick_rate']-b['first_pick_rate'])}，"
                 f"实际成功率变化 {pp(a['sr']-b['sr'])}。各方案的观测数与候选组成可能不同，首次选点率是条件描述。")
+    if ins.get("scores"):
+        groups={"scored":"有分数","throttled":"补看","selected":"评分派发","changed":"评分改选"}
+        result.extend(["### P3 的分数能否带来实际接近",
+            "P3 对每个候选给出 0 到 1 的语义分数。检测框先进入目标复核。需要选点时，模型没有声明不确定且最高分至少为 0.4 才按分数选点，同分按候选编号排序。其余情况在允许时补看。分数不是经过校准的成功概率。",
+            table(["方案","子集","观测次数","平均最高分","至少两项","前两名分差中位数","并列最高","移动后更近 / 实际移动","平均净接近 m"],
+               [[name(x["arm"]),groups[x["subset"]],x["n"],show(x["mean_max"],2),x["n_at_least_two"],
+                 show(x["median_gap"],2),x["ties"],frac(x["n_closer"],x["motion"]),show(x["avg_closer_m"],2)]
+                for x in ins["scores"]]),
+            "评分改选指派发的编号与模型在同一回复里直接写出的编号不同。子集可重叠。净接近为本次观测到下一次观测或任务结束时的目标距离缩短量，只统计实际移动。负值表示暂时远离，绕障和探索也可能产生这种现象。未采用的候选没有实飞结果，因此不能由此推断改选必然更优。"])
     subset=[k for k in ("B1","B9") if k in data]
     if subset:
         result.extend(["### B1 与 B9 的实际作用",
@@ -254,9 +263,11 @@ def save(out,dest,data,details,selection,packet,public=False):
     txt.extend(["- [六组对照汇总](summary/groups.csv)　[历史离散明细](summary/historical.csv)　[失败频数](summary/failures.csv)",
                 "- [按题配对](summary/pairs.csv)　[接管子集](summary/interventions.csv)　[坐标诊断](summary/alignment.csv)"])
     if public:
+        txt.append("- [实验协议](实验协议.md)　[复现说明](复现说明.md)　[语义评分](summary/semantic_scores.csv)")
         txt.append("公开版保留了计分表和脱敏轨迹。原始图像、模型回执、完整执行日志和数据库仅在受控存档中保留。")
     else:
         txt+=["- [逐次观测](summary/observations.csv)　[规划请求](summary/plans.csv)　[费用明细](summary/invoices.csv)",
+              "- [阅读指南](阅读指南.md)　[实验协议](protocol/实验协议.md)　[复现说明](protocol/复现说明.md)　[语义评分](summary/semantic_scores.csv)",
               "- [核验记录](summary/validation.json)　[压缩分卷目录](bundles/parts.json)　[研究过程](status/progress.md)"]
     output=dest/("README.md" if public else "综合研究报告.md")
     output.write_text("\n\n".join(txt).strip()+"\n",encoding="utf8")
