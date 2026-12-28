@@ -1,0 +1,4 @@
+local 1366 OK, 5 tabs, 15 group/radius pairs, 230 cases, 0 external requests
+local 390 OK, 5 tabs, 15 group/radius pairs, 230 cases, 0 external requests
+portable 1366 OK, 5 tabs, 15 group/radius pairs, 8 cases, 0 external requests
+portable 390 OK, 5 tabs, 15 group/radius pairs, 8 cases, 0 external requests

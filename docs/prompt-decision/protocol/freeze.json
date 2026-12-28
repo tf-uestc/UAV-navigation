@@ -1,0 +1,33 @@
+{
+  "signature": "1b374fc05c01ff57298ac29bd3990a8c044e5d3dda8354f3a9733ae2d8dbff5c",
+  "manifest": "77a1d235ca0126ea1f9ca6971255a65ea81f7b59f556ec8b0adce20b6f32b804",
+  "version": "v3",
+  "rules": {
+    "sample": "30 development, 183 task-disjoint primary, 17 seen-task controls. No pooling for selection.",
+    "choice": "Common revision. Minimize remaining malformed outputs, then maximize 5 m supported boxes, minimize unsupported or >10 m boxes, minimize retries, prefer later revision on ties.",
+    "eligibility": "A4 has no treatment. Focus first completed raw site on multiple-candidate observations. Report backup IDs separately from movement proposals. No recovery from communication errors.",
+    "budget": "One step only. A 90-degree LOOK needs six actions and headroom for another observation. CHECK is a request for verification, never authorizes stopping. No simulated continuation.",
+    "primary": "Supported proposals per observation: a CHECK with a depth projection within 5 m of an annotation, or a SELECT with its first translated step inside the finite, inflated known mask and original remaining action budget. A request to look, a fallback, and a missing decision receive zero. Do not interpret as success, recall or a score for new views.",
+    "recommendation": "Order P1/P2/P3 by primary count on the unseen tasks, then fewer >10m or unsupported boxes, fewer calls, then arm name. Exploratory, no winner claim if task-cluster interval spans zero.",
+    "sensitivity": "Report box radii 3/5/10 m and a nominal first-step check. Paired episode bootstrap, 10000 draws.",
+    "secondary": "Check repeats within 2.5 m of previous observers, total path, candidate gain, original valid ID and old verified detections. Reuse historical verifier as proxy only.",
+    "scores": "P3 ranks descending with stable ID ties, LOOK if uncertain or max <0.40. CHECK takes precedence.",
+    "truth": "Annotations available to the evaluator only after a proposal. No labels, poses of targets or rewards in requests."
+  },
+  "ranks": {
+    "v2": [
+      0,
+      -18,
+      7,
+      6
+    ],
+    "v3": [
+      0,
+      -19,
+      6,
+      2
+    ]
+  },
+  "frozen_utc": "2026-12-28T13:05:06.659367+00:00",
+  "git": "e529346b275c636f797fca0f8c53e2d7c3af80f2"
+}

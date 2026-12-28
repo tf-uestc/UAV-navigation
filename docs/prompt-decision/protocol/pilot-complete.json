@@ -1,0 +1,14 @@
+{
+  "config": {
+    "phase": "pilot",
+    "version": "pilot",
+    "signature": "17983cdf2d542797cfa9fd5dbf53bdc1cd52313618008e61757a7343f6f56fad",
+    "inputs": "77a1d235ca0126ea1f9ca6971255a65ea81f7b59f556ec8b0adce20b6f32b804",
+    "calls": 820,
+    "stage_cap": 2300000,
+    "provider": "qwen3.8-omni-flash"
+  },
+  "states": 12,
+  "receipts": 49,
+  "evidence": "7e43aa2033d5aadead0a7a56d1cb03d49bf7c7e67e2618a85233f739aa870d34"
+}

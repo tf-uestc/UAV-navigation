@@ -1,0 +1,9 @@
+{
+  "json": "Use one valid JSON object, not an array or markdown. Close all brackets.",
+  "site": "Invalid site. Decide where to search even when target=null. Use one exact allowed ID.",
+  "empty": "There are zero candidates. Set site=null. Do not invent a location.",
+  "target": "For an unseen target use null. Otherwise use a current view index 0..3 and a valid integer box.",
+  "state": "State conflicts with evidence. Check the SELECT, LOOK and CHECK rules and matching fields.",
+  "scores": "Include all and only candidate IDs. Scores are decimals between 0.0 and 1.0, no percentages. Use a boolean uncertain.",
+  "schema": "Include site, target, reason and a landmarks array. Use [] for no landmarks."
+}

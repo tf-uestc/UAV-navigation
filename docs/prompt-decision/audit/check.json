@@ -1,0 +1,12 @@
+{
+  "frozen_utc": "2026-12-28T13:05:06.659367+00:00",
+  "test_first_utc": "2026-12-28T13:05:19.412457+00:00",
+  "test_last_start_utc": "2026-12-28T13:15:48.272932+00:00",
+  "verified": 863,
+  "unique_inputs": 863,
+  "calls": 863,
+  "pending": 0,
+  "cost_units": 18315472,
+  "bytes": 314153570,
+  "valid": 810
+}

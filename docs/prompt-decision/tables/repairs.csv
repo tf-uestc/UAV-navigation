@@ -1,0 +1,20 @@
+﻿split,arm,fault,count,recovered
+main,A4,'list' object has no attribute 'get',1,1
+main,A4,invalid observation schema,1,1
+main,P1,empty,2,2
+main,P1,schema,19,17
+main,P2,schema,1,1
+main,P2,state,1,1
+main,P3,schema,1,1
+extra,A4,'list' object has no attribute 'get',1,1
+extra,P1,schema,2,1
+paired,A4,'list' object has no attribute 'get',2,2
+paired,A4,invalid observation schema,1,1
+paired,P1,empty,2,2
+paired,P1,schema,21,18
+paired,P2,schema,1,1
+paired,P2,state,1,1
+paired,P3,schema,1,1
+tune,A4,unknown site,30,20
+tune,P1,schema,2,2
+persistent,A4,unknown site,10,0

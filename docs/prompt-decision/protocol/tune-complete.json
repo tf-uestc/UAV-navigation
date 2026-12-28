@@ -1,0 +1,14 @@
+{
+  "config": {
+    "phase": "tune",
+    "version": "v2",
+    "signature": "39d0029a122a8e34d24abb20e0022d15aeb725888a9c9fccf819285149a7c3f2",
+    "inputs": "77a1d235ca0126ea1f9ca6971255a65ea81f7b59f556ec8b0adce20b6f32b804",
+    "calls": 820,
+    "stage_cap": 6200000,
+    "provider": "qwen3.8-omni-flash"
+  },
+  "states": 30,
+  "receipts": 96,
+  "evidence": "2544620a7cab04bf9934c7793f885946a3677ad4d5211e03e1a831f9e2d35ab4"
+}

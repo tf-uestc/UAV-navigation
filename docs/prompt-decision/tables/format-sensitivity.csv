@@ -1,0 +1,10 @@
+﻿split,arm,n,schema,missing_only_landmarks,original_retries,remaining_retries,original_calls,illustrative_calls,original_accepted,illustrative_accepted,original_supported,illustrative_supported,more,less,avoidable_cny,avoidable_seconds
+main,P1,183,19,19,21,2,204,185,181,183,63,62,0,1,0.0388699,41.857
+main,P2,183,1,1,2,1,185,184,183,183,61,61,0,0,0.0019467,1.688
+main,P3,183,1,0,1,1,184,184,183,183,63,63,0,0,0.0,0.0
+paired,P1,200,21,21,23,2,223,202,197,200,71,71,1,1,0.0430511,45.731
+paired,P2,200,1,1,2,1,202,201,200,200,70,70,0,0,0.0019467,1.688
+paired,P3,200,1,0,1,1,201,201,200,200,71,71,0,0,0.0,0.0
+tune,P1,30,2,2,2,0,32,30,30,30,14,13,0,1,0.0041194,3.328
+tune,P2,30,0,0,0,0,30,30,30,30,12,12,0,0,0.0,0
+tune,P3,30,0,0,0,0,30,30,30,30,10,10,0,0,0.0,0

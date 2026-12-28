@@ -1,5 +1,9 @@
 # UAV-navigation · 跨平台实验
 
+**VLM 选点研究**　[从原始 A4 看起](docs/prompt-decision/README.md)　[综合报告](docs/prompt-decision/reports/综合研究报告.md)　[交互图表](docs/prompt-decision/reports/index.html)　[推荐 Prompt](docs/prompt-decision/prompts/推荐Prompt.md)
+
+在同一批 183 个未参与调参的历史状态上，原始 A4 有 57 次提议得到几何或目标投影支持，P1、P2、P3 分别为 63、61、63 次。P3 优先进入后续仿真。差值区间均含零，原有飞行入口和默认策略保持不变。
+
 **AirSim 连续导航**　[先看架构和验证范围](docs/airsim-px4-ego/README.md)　[3080Ti 部署与实验](docs/airsim-px4-ego/deployment/AutoDL部署与实验.md)
 
 保留原离散入口。新增可变航点与 PX4 软件在环连续规划入口。Jetson 已验证传感器回放、静态遥测、合成轨迹跟踪和 Gazebo 回归。打包场景的真实渲染闭环待 x86-64 主机验证。

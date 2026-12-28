@@ -1,0 +1,5 @@
+﻿group,states,episodes,success_states,verifier_hits,primary_boxes,sites_0,sites_1,sites_2,sites_3,sites_4
+pilot,12,12,3,5,4,0,0,0,3,9
+tune,30,23,8,11,8,0,0,0,5,25
+main,183,28,38,68,52,16,2,2,12,151
+extra,17,10,6,8,4,2,1,2,4,8

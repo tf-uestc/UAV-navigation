@@ -1,0 +1,37 @@
+{
+  "passed": 450,
+  "suites": {
+    "adaptive": {
+      "passed": 122,
+      "seconds": 17.001
+    },
+    "continuous": {
+      "passed": 20,
+      "seconds": 3.242
+    },
+    "localization": {
+      "passed": 25,
+      "seconds": 0.567
+    },
+    "offline": {
+      "passed": 179,
+      "seconds": 5.003
+    },
+    "probe": {
+      "passed": 7,
+      "seconds": 0.093
+    },
+    "prompt_decision": {
+      "passed": 33,
+      "seconds": 0.57
+    },
+    "refactor": {
+      "passed": 25,
+      "seconds": 11.244
+    },
+    "uavon": {
+      "passed": 39,
+      "seconds": 70.358
+    }
+  }
+}

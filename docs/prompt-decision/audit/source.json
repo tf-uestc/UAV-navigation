@@ -1,0 +1,66 @@
+{
+  "states": 359,
+  "proposals": 357,
+  "checked": 391,
+  "exhausted": [
+    "02-013",
+    "19-012"
+  ],
+  "historical_cost": 0.8394068,
+  "manifest_sha256": "77a1d235ca0126ea1f9ca6971255a65ea81f7b59f556ec8b0adce20b6f32b804",
+  "estimate_MB": 257.35,
+  "design": [
+    {
+      "group": "pilot",
+      "states": 12,
+      "episodes": 12,
+      "success_states": 3,
+      "verifier_hits": 5,
+      "primary_boxes": 4,
+      "sites_0": 0,
+      "sites_1": 0,
+      "sites_2": 0,
+      "sites_3": 3,
+      "sites_4": 9
+    },
+    {
+      "group": "tune",
+      "states": 30,
+      "episodes": 23,
+      "success_states": 8,
+      "verifier_hits": 11,
+      "primary_boxes": 8,
+      "sites_0": 0,
+      "sites_1": 0,
+      "sites_2": 0,
+      "sites_3": 5,
+      "sites_4": 25
+    },
+    {
+      "group": "main",
+      "states": 183,
+      "episodes": 28,
+      "success_states": 38,
+      "verifier_hits": 68,
+      "primary_boxes": 52,
+      "sites_0": 16,
+      "sites_1": 2,
+      "sites_2": 2,
+      "sites_3": 12,
+      "sites_4": 151
+    },
+    {
+      "group": "extra",
+      "states": 17,
+      "episodes": 10,
+      "success_states": 6,
+      "verifier_hits": 8,
+      "primary_boxes": 4,
+      "sites_0": 2,
+      "sites_1": 1,
+      "sites_2": 2,
+      "sites_3": 4,
+      "sites_4": 8
+    }
+  ]
+}

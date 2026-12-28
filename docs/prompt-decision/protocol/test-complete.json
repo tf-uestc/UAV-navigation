@@ -1,0 +1,14 @@
+{
+  "config": {
+    "phase": "test",
+    "version": "v3",
+    "signature": "1b374fc05c01ff57298ac29bd3990a8c044e5d3dda8354f3a9733ae2d8dbff5c",
+    "inputs": "77a1d235ca0126ea1f9ca6971255a65ea81f7b59f556ec8b0adce20b6f32b804",
+    "calls": 945,
+    "stage_cap": 23700000,
+    "provider": "qwen3.8-omni-flash"
+  },
+  "states": 200,
+  "receipts": 626,
+  "evidence": "1b3f92bd02730e719c7aa3fb58e4c4f0031ce46cb34776dbafbc248a7943256c"
+}
