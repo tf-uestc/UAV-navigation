@@ -39,6 +39,7 @@ class Planner:
         from std_msgs.msg import String
         self.stack, self.telemetry, self.log = stack, telemetry, journal
         self.ready = self.center = self.context = None
+        self.frames = 0
         self.lock = threading.RLock()
         self.player = TrajectoryBuffer()
         self.seq, self.mission = 0, str(uuid.uuid4())
@@ -66,6 +67,8 @@ class Planner:
         center = self.center
         if center is not None:
             self.bridge.publish(Packet(stamp, body-center, attitude, ranges, rgb))
+            if self.center is center and self.bridge.depth.get_num_connections():
+                self.frames += 1
 
     def readiness(self, msg):
         self.ready = (time.monotonic(), json.loads(msg.data))
@@ -107,6 +110,7 @@ class Planner:
             previous = self.ready[1]["gateway_session_id"] if self.ready else None
             self.center, self.ready = None, None
             self.stack.planner()
+            self.frames = 0
             # Pinned managed EGO admits z in [0.5, 2.4]. Translate the entire local
             # ENU frame, including rays, odometry and trajectory. Never clip a world goal.
             self.center = start-np.array([0., 0., 1.45])
@@ -114,11 +118,15 @@ class Planner:
         else:
             previous = None
         timeout = time.monotonic()+15
-        while not self.prepared() or self.ready[1]["gateway_session_id"] == previous:
+        # The first map heartbeat alone does not imply repeated ray coverage.
+        # After every shift, let the fresh graph integrate several frames at rest.
+        while not self.prepared() or self.ready[1]["gateway_session_id"] == previous or self.frames < 18:
             check()
             if time.monotonic() > timeout:
                 raise NoPlan("map_not_ready")
             time.sleep(.03)
+        if previous is not None:
+            self.log("map_warm", frames=self.frames)
         if (rospy.get_param("/ego_planner_node/fsm/require_known_space", False) is not True or
                 rospy.get_param("/ego_planner_node/grid_map/obstacles_inflation", 0) < .35):
             raise RuntimeError("missing known-space guard or inflation")
