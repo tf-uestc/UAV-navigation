@@ -31,6 +31,19 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_unscored_rock_heading_alignment(self):
+        # Preflight world heading +90 deg, local zero. East is local -Y.
+        p,h,delta=surface.local_trim([.3,0.,7.,np.pi/2-.24],[0.,0.,7.,np.pi/2],[4.,2.,3.,0.])
+        np.testing.assert_allclose(p,[4.,1.7,3.])
+        self.assertAlmostEqual(h,-.24)
+        self.assertAlmostEqual(delta,-.24)
+        self.assertTrue(surface.launch(41)["level"])
+        original=lambda: None
+        self.assertIs(surface.profile(original,surface.launch(41)),original)
+        for ref in ([.9,0,0,0],[0,0,0,np.pi/3],[0,0,0,np.nan]):
+            with self.assertRaises(RuntimeError):
+                surface.local_trim(ref,[0.]*4,[0.]*4)
+
     def test_intervention_attribution(self):
         b=dict(triggered=0,source="direct",issued=1,action="visit",reason="original",
                site="A",n_choices=3,telemetry=[12.,5.,1.])

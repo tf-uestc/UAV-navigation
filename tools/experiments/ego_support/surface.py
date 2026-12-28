@@ -1,4 +1,4 @@
-"""Pre-takeoff placement of a *simulator* over raised geometry.
+"""Unscored placement of a *simulator* over raised or uneven geometry.
 
 No access to a mission, objects, semantic annotations, goals, episode scores
 or model input. Defaults outside this known set are untouched. These are the
@@ -6,6 +6,7 @@ initialization poses before gravity settles the vehicle. The prescribed gate
 still runs against the original, unmodified benchmark pose after ascent.
 """
 import hashlib
+import math
 from pathlib import Path
 import time
 import numpy as np
@@ -21,6 +22,10 @@ OFFSET={11:(-.06,-.31)}
 
 
 def launch(ep):
+    if ep==41:
+        # Ground rock rotates the disarmed aircraft while the scene streams.
+        # Do not move or rotate the initial UE spawn for this site.
+        return dict(z=0.,north=0.,east=0.,level=True)
     if ep not in HEIGHTS:
         return None
     dn,de=OFFSET.get(ep,(0.,0.))
@@ -28,6 +33,8 @@ def launch(ep):
 
 
 def profile(factory,site):
+    if site.get("level"):
+        return factory
     def make(upstream,scene,pose,controller,ego=False):
         if scene!="CabinLake" or controller!="px4_sitl" or not ego:
             raise ValueError("isolated local simulation required")
@@ -41,6 +48,24 @@ def profile(factory,site):
     return make
 
 
+def local_trim(desired,measured,local):
+    """Small correction to the prescribed simulator start, in local ENU.
+
+    Inputs are four-vectors in ENU. The single external measurement is of the
+    vehicle itself at the preflight gate. There is no goal data or live map.
+    """
+    p,r,q=[np.asarray(v,dtype=float) for v in (desired,measured,local)]
+    if any(v.shape!=(4,) or not np.isfinite(v).all() for v in (p,r,q)):
+        raise RuntimeError("world start mismatch before registration")
+    turn=math.remainder(p[3]-r[3],2*math.pi)
+    if abs(turn)>math.radians(30.) or np.linalg.norm(p[:3]-r[:3])>.75:
+        raise RuntimeError("world start mismatch outside trim window")
+    t=q[3]-r[3]
+    c,s=math.cos(t),math.sin(t)
+    offset=np.array([[c,-s,0],[s,c,0],[0,0,1]])@(p[:3]-r[:3])
+    return q[:3]+offset,math.remainder(q[3]+turn,2*math.pi),turn
+
+
 def before_registration(base,site):
     class Placement(base):
         def enable(self,launch_delta=None):
@@ -51,12 +76,34 @@ def before_registration(base,site):
                 raise RuntimeError("only before simulated takeoff")
             self.log("startup_surface",surface_sha256=SHA,**site)
             self.trim=None
+            self.align_start=bool(site.get("level"))
             if site["east"] or site["north"]:
                 self.trim=self.local()[0]+np.array([-site["east"],-site["north"],-launch_delta])
             out=super().enable(launch_delta)
-            if self.trim is not None:
+            if self.trim is not None or self.align_start:
                 raise RuntimeError("missing initial hover")
             return out
+
+        def wait_yaw(self,yaw,local=False):
+            super().wait_yaw(yaw,local)
+            if not getattr(self,"align_start",False):
+                return
+            self.align_start=False
+            if (not local or not self.airborne or not self.servo or self.registration is not None
+                    or self.monitor is not None or self.depth is not None or
+                    self.stack.args.controller!="px4_sitl"):
+                raise RuntimeError("only the isolated pre-registration hover may align")
+            from adapters.airsim.stream import DRONE,pose4,xyz
+            from adapters.airsim.geometry import NED_ENU
+            own=self.rpc.simGetObjectPose(DRONE)
+            measured=[*(NED_ENU@np.asarray(xyz(own.position))),
+                      math.pi/2-self.api.to_eularian_angles(own.orientation)[2]]
+            self.trim,heading,turn=local_trim(self.stack.pose.enu(),measured,pose4(*self.local()))
+            self.log("initial_heading",rotation_deg=math.degrees(turn),
+                     shift_m=float(np.linalg.norm(self.trim-self.local()[0])))
+            self.servo.hold(heading)
+            super().wait_yaw(heading,local=True)
+            self.hold()
 
         def hold(self):
             super().hold()

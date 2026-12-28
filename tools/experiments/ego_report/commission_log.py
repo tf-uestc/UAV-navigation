@@ -5,7 +5,7 @@ import json
 import hashlib
 
 KEEP=("stationary","setup_clearance","preflight_wait","ground","takeoff","startup_surface",
-      "initial_hover","registered","ascent_contact","spawn_check","stream_summary","finished","depth_summary")
+      "initial_heading","initial_hover","registered","ascent_contact","spawn_check","stream_summary","finished","depth_summary")
 
 
 def digest(path):
