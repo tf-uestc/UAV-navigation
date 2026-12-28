@@ -16,9 +16,9 @@ from .stack import PORTS
 DRONE = "Drone_1"
 
 
-def connect():
+def connect(timeout=5):
     import airsim
-    rpc = airsim.MultirotorClient(ip="127.0.0.1", port=PORTS["rpc"], timeout_value=5)
+    rpc = airsim.MultirotorClient(ip="127.0.0.1", port=PORTS["rpc"], timeout_value=timeout)
     if not rpc.ping() or rpc.listVehicles() != [DRONE]:
         raise RuntimeError("expected the owned UAV-ON simulator")
     return rpc
@@ -46,7 +46,9 @@ def read_batch(rpc, names, telemetry=None, color=True):
     requests = []
     for name in names:
         if color:
-            requests.append(airsim.ImageRequest(name, airsim.ImageType.Scene, False, True))
+            # The packaged renderer spends hundreds of milliseconds PNG-encoding
+            # four images. Use raw local RGB data on the SITL loopback interface.
+            requests.append(airsim.ImageRequest(name, airsim.ImageType.Scene, False, telemetry is None))
         requests.append(airsim.ImageRequest(name, airsim.ImageType.DepthPerspective, True, False))
     clock = ExposureClock()
     history = telemetry.history if telemetry else History(.35)
@@ -84,7 +86,13 @@ def read_batch(rpc, names, telemetry=None, color=True):
             rgb = images[2*i]
             if abs(rgb.time_stamp-dep.time_stamp) > 8_000_000:
                 raise Reject("RGB-depth exposure skew")
-            bgr = cv2.imdecode(np.frombuffer(rgb.image_data_uint8, np.uint8), cv2.IMREAD_COLOR)
+            data = np.frombuffer(rgb.image_data_uint8, np.uint8)
+            if telemetry is not None:
+                if (rgb.width, rgb.height) != (512, 512) or data.size != 512*512*3:
+                    raise Reject("raw scene resolution mismatch")
+                bgr = data.reshape(512,512,3)
+            else:
+                bgr = cv2.imdecode(data, cv2.IMREAD_COLOR)
             if bgr is None or bgr.shape != (512, 512, 3):
                 raise Reject("RGB resolution mismatch")
         stamp = mapped[dep.time_stamp]
@@ -93,6 +101,31 @@ def read_batch(rpc, names, telemetry=None, color=True):
             p, r = NED_ENU @ p, NED_ENU @ r @ FRD_FLU
         frames.append((stamp, int(dep.time_stamp), p, r, bgr, raw.reshape(256, 256)))
     return frames
+
+
+def read_views(rpc, telemetry, log):
+    """One stable survey. Timestamp-align each RGB-depth pair before using its own pose."""
+    if telemetry is None:
+        return read_batch(rpc, ["0", "1", "2", "3"])
+    rows = []
+    for i in range(4):
+        for _ in range(4):
+            try:
+                row = read_batch(rpc, [str(i)], telemetry)[0]
+                break
+            except Reject as exc:
+                log("capture_retry", camera=i, reason=str(exc))
+        else:
+            raise Reject("failed synchronized RGB-depth pair")
+        if rows:
+            if (row[0] <= rows[-1][0] or row[1] <= rows[-1][1] or
+                    row[0]-rows[0][0] > 2_000_000_000):
+                raise Reject("invalid survey timestamps")
+            delta = (np.trace(rows[0][3].T @ row[3])-1.)*.5
+            if math.dist(row[2],rows[0][2]) > .10 or delta < math.cos(math.radians(3.)):
+                raise Reject("motion during survey")
+        rows.append(row)
+    return rows
 
 
 class Camera:
@@ -107,7 +140,7 @@ class Camera:
         rpc = connect()
         for _ in range(4):
             try:
-                batch = read_batch(rpc, ["0", "1", "2", "3"], self.telemetry)
+                batch = read_views(rpc, self.telemetry, self.log)
                 if min(item[1] for item in batch) <= self.previous:
                     raise Reject("repeated scene frame")
                 break

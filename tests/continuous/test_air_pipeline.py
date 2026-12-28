@@ -153,7 +153,7 @@ class InterfaceReplay(unittest.TestCase):
         v = cfg["Vehicles"]["Drone_1"]
         self.assertFalse(v["UseSerial"])
         self.assertEqual((v["TcpPort"], v["ControlIp"]), (4560, "127.0.0.1"))
-        self.assertEqual(v["Cameras"]["ego_depth"]["X"], .15)
+        self.assertEqual(v["Cameras"]["ego_depth"]["X"], .27)
         self.assertEqual(v["Cameras"]["0"]["X"], 1.)
         self.assertEqual(v["Z"], 0)
         other = profile(self.root, "CabinLake", pose, "simpleflight")

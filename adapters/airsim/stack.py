@@ -14,11 +14,11 @@ from navigation_core.settings import load
 from navigation_core.storage import write_json
 from tools.experiments.airsim_sitl.sitl_settings import convert
 from .sim import settings
+from .instances import SLOT, PORTS, isolated_settings, lease, startup, telemetry
 
-PORTS = load("continuous")["ports"]
 HERE = Path(__file__).resolve().parent
 PX4_REV = "b8c541dd7277ed735139d7d1bfb829d61fbe29fb"
-EGO_OFFSET = .15
+EGO_OFFSET = .27
 
 
 def profile(upstream, scene, pose, controller, ego=False):
@@ -28,7 +28,7 @@ def profile(upstream, scene, pose, controller, ego=False):
         raise ValueError("level simulation start required")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/"base.json"
-        settings(upstream, scene, PORTS["rpc"], path)
+        settings(upstream, scene, load("continuous")["ports"]["rpc"], path)
         cfg = json.loads(path.read_bytes())
     if controller == "px4_sitl":
         cfg = convert(cfg)
@@ -38,12 +38,12 @@ def profile(upstream, scene, pose, controller, ego=False):
     # AirSim X,Y are measured from PlayerStart. Verify the world pose after simulated ascent.
     vehicle.update(X=pose.ned[0], Y=pose.ned[1], Z=0, Yaw=math.degrees(pose.yaw))
     if ego:
-        # Dedicated short-offset depth camera cannot enter the four-view policy observation.
-        # The stock forward camera leaves a 1 m blind gap at a stationary start.
+        # The stock camera leaves a 1 m blind gap. At 0.15 m the packaged
+        # rotors appear as obstacles. The sensor sweep clears them at 0.27 m.
         cam = copy.deepcopy(vehicle["Cameras"]["0"])
         cam["X"] = EGO_OFFSET
         vehicle["Cameras"]["ego_depth"] = cam
-    return cfg
+    return isolated_settings(cfg, SLOT)
 
 
 def idle(px4=True):
@@ -52,6 +52,8 @@ def idle(px4=True):
             continue
         kind = socket.SOCK_STREAM if name in ("rpc", "sim_tcp", "ros") else socket.SOCK_DGRAM
         with socket.socket(type=kind) as probe:
+            if kind == socket.SOCK_STREAM:
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind(("127.0.0.1", port))
             except OSError as exc:
@@ -88,6 +90,7 @@ class Stack:
         self.ego = a.motion == "ego"
         self.procs = {}
         self.tmp = None
+        self.lock = None
         self.running = False
         self.env = {k: v for k, v in os.environ.items()
                     if k in ("PATH", "HOME", "LANG", "PYTHONPATH", "LD_LIBRARY_PATH", "CMAKE_PREFIX_PATH")
@@ -150,6 +153,8 @@ class Stack:
         a = self.args
         if platform.system() != "Linux" or platform.machine() != "x86_64":
             raise RuntimeError("packaged renderer requires native x86_64 Linux")
+        if self.px4:
+            self.lock = lease(self.out, SLOT)
         idle(self.px4)
         import pwd
         user = pwd.getpwnam(a.ue_user)
@@ -164,11 +169,9 @@ class Stack:
                                           text=True).strip()
             if build.name != "px4_sitl_default" or rev != PX4_REV or not (build/"bin/px4").is_file():
                 raise RuntimeError("build pinned PX4 v1.14.0 SITL first")
-            if subprocess.run(["pgrep", "-x", "px4|mavros_node|rosmaster|gzserver"],
-                              stdout=subprocess.DEVNULL).returncode != 1:
-                raise RuntimeError("dedicated idle simulation host required")
             for k in ("ROS_MASTER_URI", "ROS_IP", "ROS_HOSTNAME", "ROS_HOME", "ROS_LOG_DIR"):
                 os.environ[k] = self.env[k]
+            write_json(self.out/"ports.json", dict(slot=SLOT, ports=PORTS, system_id=1+SLOT))
         cfg = profile(a.upstream, a.scene, self.pose, a.controller, self.ego)
         write_json(self.out/"settings.json", cfg)
         self.tmp = tempfile.TemporaryDirectory(prefix="uav-on-local-")
@@ -184,14 +187,17 @@ class Stack:
                           "--settings="+str(path), "-UserDir="+str(home), "-abslog="+str(home/"UE.log")],
                    exe.parents[3], env, user if os.getuid() == 0 else None)
         if self.px4:
-            wait(lambda: established(4560), 120, self.check, "package did not open the PX4 TCP server")
+            wait(lambda: established(PORTS["sim_tcp"]), 120, self.check, "package did not open the PX4 TCP server")
             root = self.out/"sitl"
             root.mkdir()
-            self.start("px4", [str(build/"bin/px4"), "-i", "0", "-d", str(build/"etc")], root,
+            etc = startup(build/"etc", self.out/"sitl-etc", SLOT)
+            self.start("px4", [str(build/"bin/px4"), "-i", str(SLOT), "-d", str(etc)], root,
                        dict(PATH=os.environ["PATH"], HOME=str(root), PX4_SIM_MODEL="none_iris",
+                            PX4_UXRCE_DDS_PORT=str(8888+SLOT),
                             PX4_SYS_AUTOSTART="10016", PX4_SIM_HOST_ADDR="127.0.0.1"))
             wait(tcp_link, 40, self.check, "missing loopback PX4 handshake")
-            self.start("mavros", ["roslaunch", "-p", str(PORTS["ros"]), str(HERE/"telemetry.launch")])
+            launch = telemetry(HERE/"telemetry.launch", self.out/"telemetry.launch", SLOT)
+            self.start("mavros", ["roslaunch", "-p", str(PORTS["ros"]), str(launch)])
             wait(lambda: established(PORTS["ros"]), 20, self.check, "private ROS master failed")
         wait(lambda: established(PORTS["rpc"]), 120, self.check, "missing renderer RPC")
         self.running = True
@@ -212,6 +218,8 @@ class Stack:
                     source.seek(max(0, log.stat().st_size-131072))
                     (self.out/"ue-tail.log").write_bytes(source.read())
             self.tmp.cleanup()
+        if self.lock is not None:
+            self.lock.close()
         if errors:
             raise RuntimeError(errors)
 

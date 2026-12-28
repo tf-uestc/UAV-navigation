@@ -6,7 +6,8 @@ import numpy as np
 from navigation_core.continuous import BUDGET, MOTION, NoPlan
 from .geometry import NED_ENU, Registration, Reject, vector
 from .stack import Stack, wait, EGO_OFFSET
-from .stream import DRONE, DepthWorker, connect, estimated, pose4, read_batch, xyz
+from .instances import SLOT, endpoint
+from .stream import DRONE, DepthWorker, connect, estimated, pose4, read_views, xyz
 
 
 def bearing(a, b):
@@ -20,8 +21,11 @@ class Motion:
         if type(stack) is not Stack or not stack.running or "ue" not in stack.procs:
             raise RuntimeError("owned simulator required")
         self.api, self.stack, self.log = airsim, stack, journal
-        self.rpc = connect()
+        # Loading the scene on an adjacent slot can delay the initial RPC
+        # server. Once in flight the independent sampler enforces 0.4 s gaps.
+        self.rpc = connect(timeout=18) if stack.px4 else connect()
         self.telemetry = self.planner = self.depth = self.monitor = None
+        self.servo = None
         self.registration = None
         self.airborne = False
         if stack.px4:
@@ -29,7 +33,8 @@ class Motion:
             from .ros_bridge import Telemetry
             rospy.init_node("airsim_continuous", disable_signals=True)
             wait(lambda: rospy.has_param("/mavros/fcu_url"), 15, stack.check, "missing MAVROS launch parameters")
-            if rospy.get_param("/mavros/fcu_url", "") != "udp://127.0.0.1:14550@127.0.0.1:18570":
+            if (rospy.get_param("/mavros/fcu_url", "") != endpoint(SLOT) or
+                    rospy.get_param("/mavros/target_system_id", 0) != 1+SLOT):
                 raise RuntimeError("unexpected telemetry endpoint")
             self.telemetry = Telemetry()
             def ready():
@@ -55,6 +60,8 @@ class Motion:
                 raise RuntimeError("SITL arm state lost")
         if self.depth:
             self.depth.check()
+        if self.servo:
+            self.servo.check()
         if self.monitor:
             self.monitor.check()
 
@@ -77,21 +84,43 @@ class Motion:
             if (abs(near.fov-90.) > .1 or abs(math.dist(xyz(front.pose.position),
                     xyz(near.pose.position))-(1.-EGO_OFFSET)) > .05):
                 raise RuntimeError("missing calibrated EGO depth camera")
+        if self.telemetry:
+            # The packaged scene streams its terrain after physics starts. Wait
+            # through the initial EKF origin reset, then require a settled window.
+            t0 = time.monotonic()
+            recent = []
+            while True:
+                self.check()
+                recent.append(pose4(*self.local()))
+                recent = recent[-25:]
+                if (time.monotonic()-t0 >= 11. and len(recent) == 25 and
+                        max(math.dist(p[:3], recent[-1][:3]) for p in recent) < .12 and
+                        max(abs(math.remainder(p[3]-recent[-1][3], 2*math.pi)) for p in recent) < .04):
+                    break
+                if time.monotonic()-t0 > 48.:
+                    raise RuntimeError("SITL origin did not settle")
+                time.sleep(.10)
         p0, _ = self.local()
         stamps = []
-        for _ in range(3):
-            batch = read_batch(self.rpc, ["0", "1", "2", "3"], self.telemetry)
+        for _ in range(8):
+            try:
+                batch = read_views(self.rpc, self.telemetry, self.log)
+            except Reject as exc:
+                self.log("startup_discard", reason=str(exc))
+                continue
             if not any(np.any(np.isfinite(f[-1]) & (f[-1] > .2) & (f[-1] < 100)) for f in batch):
                 raise RuntimeError("stationary depth invalid")
             stamps.append(batch[0][1])
+            if len(stamps) == 3:
+                break
             time.sleep(.12)
-        if not (stamps[0] < stamps[1] < stamps[2]) or math.dist(p0, self.local()[0]) > .15:
+        if len(stamps) < 3 or not (stamps[0] < stamps[1] < stamps[2]) or math.dist(p0, self.local()[0]) > .15:
             raise RuntimeError("unstable stationary timebase or pose")
         if self.telemetry and self.telemetry.link[1].armed:
             raise RuntimeError("unexpected simulated arm state")
         self.log("stationary", snapshots=3, mavros=bool(self.telemetry), armed=False)
 
-    def enable(self):
+    def enable(self, launch_delta=None):
         if self.stack.args.stage not in ("smoke", "mission"):
             raise RuntimeError("stationary profile cannot move")
         self.check()
@@ -101,9 +130,29 @@ class Motion:
         rpc = self.rpc
         if self.telemetry and (self.telemetry.link[1].armed or "px4" not in self.stack.procs):
             raise RuntimeError("not a newly initialized SITL vehicle")
-        rpc.enableApiControl(True, vehicle_name=DRONE)
-        if not rpc.isApiControlEnabled(vehicle_name=DRONE) or not rpc.armDisarm(True, vehicle_name=DRONE):
+        ground = pose4(*self.local())
+        local_z = -ground[2]
+        target_z = float(pose.ned[2]) if launch_delta is None else local_z+float(launch_delta)
+        local_heading = ground[3] if self.telemetry else math.pi/2-pose.yaw
+        self.log("ground", local=ground, target_z=target_z)
+        setup = connect(timeout=30) if self.telemetry else rpc
+        setup.enableApiControl(True, vehicle_name=DRONE)
+        if not setup.isApiControlEnabled(vehicle_name=DRONE):
             raise RuntimeError("simulator API not ready")
+        if not setup.armDisarm(True, vehicle_name=DRONE):
+            if not self.telemetry:
+                raise RuntimeError("simulator API not ready")
+            # A delayed EKF may still deny the initial request. Never bypass
+            # PX4 preflight checks or retry if motion or arming has started.
+            self.log("preflight_wait", reason="arm_denied")
+            for _ in range(50):
+                self.check()
+                if self.telemetry.link[1].armed or math.dist(ground[:3], self.local()[0]) > .15:
+                    raise RuntimeError("unexpected change during simulated preflight")
+                time.sleep(.1)
+            if not setup.armDisarm(True, vehicle_name=DRONE):
+                raise RuntimeError("simulated preflight denied")
+        self.log("armed", via="owned AirSim RPC")
         # Short RPC calls with an external timeout. No pose teleport, pause, frame stepping or reset.
         rpc.takeoffAsync(timeout_sec=15, vehicle_name=DRONE)
         deadline = time.monotonic()+25.
@@ -111,25 +160,31 @@ class Motion:
             self.check()
             state = rpc.getMultirotorState(vehicle_name=DRONE)
             if (state.landed_state == self.api.LandedState.Flying and
-                    state.kinematics_estimated.position.z_val < -.8):
+                    state.kinematics_estimated.position.z_val < local_z-.8):
                 break
             time.sleep(.15)
         else:
             raise TimeoutError("simulated takeoff")
         self.airborne = True
-        rpc.moveToZAsync(float(pose.ned[2]), 1., timeout_sec=100, vehicle_name=DRONE)
+        self.log("takeoff", local=pose4(*self.local()))
+        rpc.moveToZAsync(target_z, 1., timeout_sec=100, vehicle_name=DRONE)
         deadline = time.monotonic()+105.
         while time.monotonic() < deadline:
             self.check()
             state = rpc.getMultirotorState(vehicle_name=DRONE)
-            if abs(state.kinematics_estimated.position.z_val-pose.ned[2]) < .22:
+            if abs(state.kinematics_estimated.position.z_val-target_z) < .22:
                 break
             time.sleep(.15)
         else:
             raise TimeoutError("start height unavailable")
+        if self.telemetry:
+            from .sitl_stream import Setpoints
+            self.servo = Setpoints(self.stack,self.api,self.telemetry,local_heading,self.log)
         self.hold()
-        rpc.rotateToYawAsync(math.degrees(pose.yaw), timeout_sec=12., margin=2., vehicle_name=DRONE)
-        self.wait_yaw(math.pi/2-pose.yaw, local=True)
+        if not self.servo:
+            rpc.rotateToYawAsync(math.degrees(math.remainder(math.pi/2-local_heading, 2*math.pi)),
+                                 timeout_sec=12., margin=2., vehicle_name=DRONE)
+        self.wait_yaw(local_heading, local=True)
         self.hold()
         local, r = self.local()
         desired = pose.enu()
@@ -150,7 +205,11 @@ class Motion:
 
     def hold(self):
         self.check()
-        self.rpc.hoverAsync(vehicle_name=DRONE)
+        if self.servo:
+            self.servo.hold()
+        else:
+            self.rpc.hoverAsync(vehicle_name=DRONE)
+            self.rpc.ping()
         last = self.local()[0]
         stable = 0
         for _ in range(55):
@@ -167,6 +226,8 @@ class Motion:
         end = time.monotonic()+16
         while time.monotonic() < end:
             self.check()
+            if not self.servo:
+                self.rpc.ping()
             current = pose4(*self.local())[3] if local else self.pose()[3]
             if abs(math.remainder(current-yaw, 2*math.pi)) < math.radians(3):
                 return
@@ -176,8 +237,12 @@ class Motion:
     def turn(self, yaw):
         self.check()
         # AirSim's absolute yaw is clockwise in NED; the task map is ENU.
-        value = math.degrees(math.remainder(math.pi/2-yaw, 2*math.pi))
-        self.rpc.rotateToYawAsync(value, timeout_sec=15., margin=1.5, vehicle_name=DRONE)
+        bias = math.atan2(self.registration.R[1,0], self.registration.R[0,0])
+        value = math.degrees(math.remainder(math.pi/2-yaw+bias, 2*math.pi))
+        if self.servo:
+            self.servo.hold(yaw-bias)
+        else:
+            self.rpc.rotateToYawAsync(value, timeout_sec=15., margin=1.5, vehicle_name=DRONE)
         self.wait_yaw(yaw)
         self.hold()
 
@@ -206,7 +271,9 @@ class Motion:
                 else:
                     raise NoPlan("waypoint_timeout")
         finally:
-            if self.stack.running:
+            if self.servo:
+                self.servo.hold()
+            elif self.stack.running:
                 self.rpc.hoverAsync(vehicle_name=DRONE)
         self.hold()
         if math.dist(point, self.pose()[:3]) > .35:
@@ -214,7 +281,13 @@ class Motion:
 
     def velocity(self, v):
         self.check()
-        ned = NED_ENU @ self.registration.R @ vector(v)
+        if self.servo:
+            self.servo.set_velocity(v)
+            time.sleep(.035)
+            return
+        # The follower and the simulated PX4 velocity service both use the local
+        # estimator frame. Only change ENU to NED here, after converting the goal.
+        ned = NED_ENU @ vector(v)
         if np.linalg.norm(ned) > MOTION["speed_mps"]+.001:
             raise NoPlan("velocity_limit")
         self.rpc.moveByVelocityAsync(*ned.tolist(), duration=.07, vehicle_name=DRONE).join()
@@ -222,6 +295,8 @@ class Motion:
     def close(self):
         # All processes are per task. Discard the simulation even after an interrupted command.
         try:
+            if self.servo:
+                self.servo.close()
             if self.airborne and self.stack.procs.get("ue") and self.stack.procs["ue"].poll() is None:
                 self.rpc.hoverAsync(vehicle_name=DRONE)
         finally:

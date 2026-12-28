@@ -1,0 +1,27 @@
+diff --git a/src/planner/plan_env/src/grid_map.cpp b/src/planner/plan_env/src/grid_map.cpp
+--- a/src/planner/plan_env/src/grid_map.cpp
++++ b/src/planner/plan_env/src/grid_map.cpp
+@@ -356,6 +356,23 @@ void GridMap::raycastProcess()
+   Eigen::Vector3d half = Eigen::Vector3d(0.5, 0.5, 0.5);
+   Eigen::Vector3d ray_pt, pt_w;
+ 
++  // RayCaster traverses endpoint -> sensor, excluding the voxel containing
++  // the sensor. Include it once if a finite, valid measured ray traverses
++  // its interior. No ray behind the camera, no occupied-cell override.
++  for (int i = 0; i < md_.proj_points_cnt; ++i)
++  {
++    const Eigen::Vector3d ray = md_.proj_points_[i] - md_.camera_pos_;
++    if (!ray.allFinite() || ray.norm() < 2.0 * mp_.resolution_) continue;
++    Eigen::Vector3i lens, sample;
++    posToIndex(md_.camera_pos_, lens);
++    const Eigen::Vector3d p = md_.camera_pos_ + 0.05 * mp_.resolution_ * ray.normalized();
++    if (!isInMap(p)) continue;
++    posToIndex(p, sample);
++    if (lens != sample) continue;
++    if (getOccupancy(p) == 0) setCacheOccupancy(p, 0);
++    break;
++  }
++
+   for (int i = 0; i < md_.proj_points_cnt; ++i)
+   {
+     pt_w = md_.proj_points_[i];

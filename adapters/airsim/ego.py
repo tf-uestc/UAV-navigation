@@ -44,7 +44,7 @@ class Planner:
         self.player = TrajectoryBuffer()
         self.seq, self.mission = 0, str(uuid.uuid4())
         self.pending, self.abort = [], None
-        self.bridge = Bridge(offset=EGO_OFFSET)
+        self.bridge = Bridge(offset=EGO_OFFSET, native=True)
         self.odom = rospy.Publisher("/airsim/planning_odom", Odometry, queue_size=3)
         self.request = rospy.Publisher("/uav/planning/request", String, queue_size=3)
         self.cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=3)
@@ -177,6 +177,10 @@ class Planner:
                 with self.lock:
                     if self.abort:
                         raise NoPlan(self.abort)
+                    # If this accepted leg has already reached its endpoint,
+                    # cancel the goal and brake. Never play a late replacement.
+                    if accepted and np.linalg.norm(local-p) <= MOTION["arrival_m"]:
+                        return
                     for packet in self.pending:
                         traj = trajectory(packet, yaw)
                         if not -.35 < now-traj.start < .35 or not self.player.accept(traj, now):
@@ -192,6 +196,10 @@ class Planner:
                                  samples=[[v.t, *v.position] for v in traj.points])
                     self.pending.clear()
                     reference = self.player.sample(now)
+                    # Preview the velocity on this already validated spline,
+                    # keeping position/error checks on its current timestamp.
+                    # This compensates the measured SITL velocity response lag.
+                    ahead = self.player.active.sample(now+.48) if reference is not None else None
                 if reference is None:
                     time.sleep(.02)
                     continue
@@ -200,7 +208,7 @@ class Planner:
                 err = np.asarray(reference.position)-p
                 if np.linalg.norm(err) > MOTION["max_follow_error_m"]:
                     raise NoPlan("tracking_divergence")
-                v = np.array(reference.velocity)+.9*err
+                v = np.array(ahead.velocity)+.9*err
                 velocity(v/max(1., np.linalg.norm(v)/MOTION["speed_mps"]))
         except NoPlan as exc:
             if not accepted:

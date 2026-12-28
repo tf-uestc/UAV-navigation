@@ -67,3 +67,15 @@ class Sensors(unittest.TestCase):
         self.assertTrue((points[:, 2] == 3).all())
         with self.assertRaises(Reject):
             depth_packet(np.zeros_like(a))
+
+    def test_native_depth_isolated_from_benchmark_saturation(self):
+        a = np.full((256, 256), 2096., dtype=np.float32)
+        a[0,:7] = [np.nan, np.inf, -1., .01, 100., 4096., 65504.]
+        with self.assertRaises(Reject):
+            depth_packet(a)
+        z, mm = depth_packet(a, native=True)
+        self.assertTrue((mm[0,:7] == 1).all())
+        self.assertTrue((mm[1:] == 65000).all())
+        self.assertGreater(z[128,128], 2000)
+        with self.assertRaises(Reject):
+            depth_packet(np.full_like(a,100.), native=True)

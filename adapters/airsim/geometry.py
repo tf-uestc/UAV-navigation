@@ -77,9 +77,18 @@ def cloud(z, step=4):
     return (RAYS[::step, ::step][valid] * depth[valid, None]).astype('<f4')
 
 
-def depth_packet(ranges):
-    z = planar(ranges)
-    mm = ego_depth(z)
+def depth_packet(ranges, *, native=False):
+    # Official / replay views saturate at 100 m. Only the dedicated simulator
+    # sensor receives native, unquantized DepthPerspective. CabinLake returns
+    # finite terrain and sky geometry out to ~2.5 km. Reject clipped, missing
+    # or out-of-envelope returns. An actual return beyond 65 m can only serve
+    # as a lower bound for the 4.5 m ray caster, never as a nearby obstacle.
+    if native:
+        z = planar(np.where(np.asarray(ranges) == 100., np.nan, ranges), limit=4096.)
+        mm = ego_depth(np.minimum(z, 65.))
+    else:
+        z = planar(ranges)
+        mm = ego_depth(z)
     if np.count_nonzero(mm > 1) < 256:
         raise Reject("insufficient usable depth")
     return z, mm

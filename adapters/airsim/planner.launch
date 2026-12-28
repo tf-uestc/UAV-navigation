@@ -4,8 +4,9 @@
     <arg name="with_camera_bridge" value="false"/>
     <arg name="require_known_space" value="true"/>
     <arg name="obstacle_inflation" value="0.35"/>
-    <arg name="speed_limit" value="0.65"/>
-    <arg name="accel_limit" value="0.65"/>
+    <!-- Reserve velocity for closed-loop correction within the 0.65 m/s command cap. -->
+    <arg name="speed_limit" value="0.52"/>
+    <arg name="accel_limit" value="0.52"/>
     <arg name="map_min_z" value="-4.0"/>
     <arg name="map_size_z" value="8.0"/>
   </include>

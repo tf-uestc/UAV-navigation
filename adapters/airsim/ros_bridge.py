@@ -74,7 +74,7 @@ class Telemetry:
 
 
 class Bridge:
-    def __init__(self, replay=False, offset=1.):
+    def __init__(self, replay=False, offset=1., native=False):
         import rospy
         import tf2_ros
         from geometry_msgs.msg import PoseStamped
@@ -83,6 +83,7 @@ class Bridge:
         def pub(topic, kind):
             return rospy.Publisher(topic, kind, queue_size=2)
         self.replay = replay
+        self.native = native and not replay
         self.offset = offset
         self.last = 0
         self.tf = tf2_ros.TransformBroadcaster()
@@ -105,7 +106,7 @@ class Bridge:
         age = rospy.Time.now().to_nsec()-data.stamp
         if data.camera != 0 or data.stamp <= self.last or not -5_000_000 <= age <= 250_000_000:
             raise Reject("expected a fresh front frame")
-        z, mm = depth_packet(data.ranges)
+        z, mm = depth_packet(data.ranges, native=self.native)
         if data.bgr is not None and (data.bgr.shape != (512, 512, 3) or data.bgr.dtype != np.uint8):
             raise Reject("incorrect scene image")
         p, r = data.body, data.attitude
