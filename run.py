@@ -11,6 +11,13 @@ from navigation_core.policies import POLICIES, SETTINGS
 def parser():
     p = argparse.ArgumentParser(description="Navigation experiments. Use --dry-run for an offline preview.")
     p.add_argument("--platform", choices=["gazebo", "airsim", "real"], required=True)
+    p.add_argument("--motion", choices=["discrete", "waypoint", "ego"])
+    p.add_argument("--controller", choices=["simpleflight", "px4_sitl"])
+    p.add_argument("--stage", choices=["stationary", "smoke", "mission"])
+    p.add_argument("--episode", help="single validation ID, same-host simulation only")
+    p.add_argument("--upstream", type=Path, help="UAV_ON source checkout for template validation")
+    p.add_argument("--sitl-build", type=Path, help="pinned Linux build/px4_sitl_default")
+    p.add_argument("--proposal-mode", choices=["legacy", "clarify", "scores"])
     p.add_argument("--check-only", action="store_true", help="read-only ROS topic audit on real platform")
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")
@@ -57,6 +64,8 @@ def parser():
 
 
 def make_plan(a):
+    from benchmarks.uav_on.continuous import configure
+    continuous = configure(a)
     if a.variant or a.variants:
         if (a.platform=="real" or a.policy!="A" or a.policies or a.localization_test
                 or a.mode not in (None, "official4") or a.pilot):
@@ -72,7 +81,8 @@ def make_plan(a):
         a.workers = 3 if a.workers is None else a.workers
         if len(set(a.policies)) != len(a.policies) or a.workers < 1 or a.cores < 1:
             raise ValueError("unique policies and positive workers/cores required")
-    elif a.policies or a.workers is not None or a.pilot or a.resume or a.ue_bin or a.ue_settings:
+    elif (a.policies or a.workers is not None or a.pilot or a.ue_settings
+          or ((a.resume or a.ue_bin) and not continuous)):
         raise ValueError("batch options require --schedule dynamic")
     if a.localization_test and a.platform != "gazebo":
         raise ValueError("--localization-test requires Gazebo")
@@ -125,6 +135,9 @@ def make_plan(a):
         a.benchmark = "uav_on"
         a.mode = a.mode or cfg["modes"][0]
         a.port = cfg["port"] if a.port is None else a.port
+        if continuous:
+            from benchmarks.uav_on.continuous import plan
+            return plan(a)
         a.max_actions = a.max_actions or cfg["max_actions"]
         if a.max_actions > cfg["max_actions"] or not 1 <= a.port <= 65535:
             raise ValueError("invalid UAV-ON action budget or RPC port")
@@ -192,6 +205,9 @@ def main(argv=None):
         return batch(a)
     if info["annotation"] == "missing":
         p.error("fetch the validation annotation first (see docs/refactor/usage.md)")
+    if a.motion in ("ego", "waypoint"):
+        from benchmarks.uav_on.continuous import launch
+        return launch(a)
     if a.schedule == "dynamic":
         key = os.environ.get("UAV_ON_KEY_FILE")
         if not (os.environ.get("VLM_API_KEY") or (key and Path(key).is_file() and Path(key).stat().st_size)):

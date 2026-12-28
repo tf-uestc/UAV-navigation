@@ -145,12 +145,12 @@ class Stack:
             raise
 
     def boot(self):
-        import pwd
         import platform
         a = self.args
         if platform.system() != "Linux" or platform.machine() != "x86_64":
             raise RuntimeError("packaged renderer requires native x86_64 Linux")
         idle(self.px4)
+        import pwd
         user = pwd.getpwnam(a.ue_user)
         if not user.pw_uid or os.getuid() not in (0, user.pw_uid):
             raise RuntimeError("run the scene as the configured non-root user")

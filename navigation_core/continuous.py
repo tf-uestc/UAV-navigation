@@ -1,11 +1,12 @@
 """Continuous mission ownership. Inputs stop at the instruction, camera and estimated pose."""
 from concurrent.futures import ThreadPoolExecutor
+import copy
 import json
 import math
 import threading
 import time
 
-from navigation_core.exploration.adaptive import Adaptive, allow_recovery, abstention, SPEC
+from navigation_core.exploration.adaptive import Adaptive, allow_recovery, abstention
 from navigation_core.exploration.approach import RECHECK, STANDOFF
 from navigation_core.exploration.scoring import supported_grid
 from navigation_core.exploration.search import SearchPolicy
@@ -82,6 +83,12 @@ class Decisions:
         self.proposal, self.calls = proposal, calls
         self.looks, self.last_look = 0, -2
 
+    def fork(self):
+        # Only copy mutable navigation state. The actual capture count, logs and
+        # API meter remain shared even when a late proposal is discarded.
+        return copy.deepcopy(self, {id(self.calls): self.calls,
+                                    id(self.policy.verifier.camera): self.policy.verifier.camera})
+
     def plan(self, folder):
         policy = self.policy
         origin = Observation.load(folder).origin.values()
@@ -106,6 +113,16 @@ class Decisions:
         write_json(folder/"memory.json", policy.memory)
         # The conservative finite-evidence raster is required even for a continuous journey.
         grid = supported_grid(folder, origin, policy.history, True)
+        result = self.resolve(origin, grid, sites, decision, target)
+        action = result["action"]
+        policy.history.append(folder)
+        policy.branches.extend(s for s in sites if s["id"] != action.get("site"))
+        write_json(folder/"continuous.json", result)
+        return action
+
+    def resolve(self, origin, grid, sites, decision, target):
+        policy = self.policy
+        index = len(policy.history)
         left = self.calls.limit-self.calls.used
         result = self.agent.plan(origin, grid, sites, decision, target, policy.memory, 0, left)
         action = result["action"]
@@ -119,10 +136,7 @@ class Decisions:
             self.last_look = index
             self.looks += 1
             result["action"] = action = dict(kind="look", reason="uncertain")
-        policy.history.append(folder)
-        policy.branches.extend(s for s in sites if s["id"] != action.get("site"))
-        write_json(folder/"continuous.json", result)
-        return action
+        return result
 
 
 class Generation:
@@ -156,7 +170,8 @@ def navigate(flight, camera, strategy, root, journal):
             camera.survey()
             origin = Observation.load(folder).origin.values()
             t = time.monotonic()
-            future = pool.submit(strategy.plan, folder)
+            pending = strategy.fork()
+            future = pool.submit(pending.plan, folder)
             while not future.done():
                 flight.check()
                 if time.monotonic()-t > BUDGET["decision_s"]:
@@ -173,6 +188,7 @@ def navigate(flight, camera, strategy, root, journal):
                 if stale >= 2:
                     raise EndEpisode("hold_drift")
                 continue
+            strategy = pending
             if answer["kind"] == "confirm":
                 journal("verified_target", prediction=answer["target"])
             action = review.intent(answer, now)
