@@ -25,7 +25,7 @@ def ticks(payload):
         raise ValueError("unexpected packets")
 
 
-def run(build, joint=False):
+def run(build, joint=False, integrated=None):
     if build.name != "px4_sitl_default" or not (build/"etc/init.d-posix/airframes/10016_none_iris").is_file():
         raise RuntimeError("expected PX4 1.14 none_iris SITL")
     if any(p.read_text().strip() in {"px4","mavros_node"} for p in Path("/proc").glob("[0-9]*/comm") if p.is_file()):
@@ -36,25 +36,29 @@ def run(build, joint=False):
                         str(Path(__file__).resolve().with_name("sim_wire.cpp")), "-o",str(helper)],check=True)
         payload = subprocess.check_output([str(helper),"imu"])
         samples = list(ticks(payload))
-        if joint:
+        if joint or integrated:
             with socket.socket(type=socket.SOCK_DGRAM) as listener:
                 listener.bind(("127.0.0.1",14550))
-        # Same TCP simulator interface as AirSim, separate SITL instance 8.
+        # Original isolated instance 8, or the exact instance 0 ports of the new local graph.
+        instance = 0 if integrated else 8
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind(("127.0.0.1",4568))
+        server.bind(("127.0.0.1",4560+instance))
         server.listen(1)
         server.settimeout(10)
         env = dict(PATH=os.environ['PATH'], HOME=tmp, PX4_SIM_MODEL="none_iris",
                    PX4_SYS_AUTOSTART="10016", PX4_SIM_HOST_ADDR="127.0.0.1")
         with tempfile.TemporaryFile() as log:
-            proc = subprocess.Popen([str(build/"bin/px4"),"-i","8","-d",str(build/"etc")],
+            proc = subprocess.Popen([str(build/"bin/px4"),"-i",str(instance),"-d",str(build/"etc")],
                                     stdout=log,stderr=subprocess.STDOUT,env=env,
                                     cwd=tmp,stdin=subprocess.DEVNULL,start_new_session=True)
             child = None
             try:
                 conn, _ = server.accept()
                 with conn:
-                    if joint:
+                    if integrated:
+                        child = subprocess.Popen([sys.executable,"-m","tools.experiments.continuous.sitl",
+                                                  str(integrated)])
+                    elif joint:
                         child = subprocess.Popen([sys.executable, str(Path(__file__).with_name("check_ros.py")), "joint"])
                     conn.settimeout(.002)
                     buf = bytearray()
@@ -74,7 +78,7 @@ def run(build, joint=False):
                     counts = collections.Counter(int(p.split()[0]) for p in packets)
                     if not counts[93]:
                         raise RuntimeError(("no actuator feedback",dict(counts)))
-                    print(json.dumps(dict(simulation="none_iris", tcp_port=4568, imu_frames=i+1,
+                    print(json.dumps(dict(simulation="none_iris", tcp_port=4560+instance, imu_frames=i+1,
                                          received_by_id=dict(counts), armed=False)))
                     if child and child.wait(timeout=20):
                         raise RuntimeError("check_ros failed")
@@ -99,4 +103,5 @@ def run(build, joint=False):
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]).resolve(), "--joint" in sys.argv)
+    out = Path(sys.argv[3]).resolve() if len(sys.argv) == 4 and sys.argv[2] == "--integrated" else None
+    run(Path(sys.argv[1]).resolve(), "--joint" in sys.argv, out)
