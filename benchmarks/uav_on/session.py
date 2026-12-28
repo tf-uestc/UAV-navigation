@@ -6,7 +6,7 @@ import time
 
 import requests
 
-from adapters.airsim.geometry import NED_ENU, vector
+from adapters.airsim.geometry import vector
 from adapters.airsim.motion import Motion
 from adapters.airsim.stack import Stack
 from adapters.airsim.stream import DRONE, Camera, connect, xyz, estimated

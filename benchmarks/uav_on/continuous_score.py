@@ -72,3 +72,13 @@ def aggregate(rows):
         summary[k] = mean(values) if values else None
         summary[k+"_n"] = len(values)
     return summary
+
+
+def bounded(row):
+    """Secondary cap analysis. Keep failures and overruns in the denominator."""
+    cap = SPEC["budget"]
+    limits = {"path_m": cap["distance_m"], "wall_s": cap["wall_s"],
+              "surveys": cap["surveys"], "vlm_calls": cap["calls"]}
+    failures = [key for key, limit in limits.items() if not 0 <= row[key] <= limit]
+    return dict(over_budget=failures, bounded_sr=0 if failures else row["sr"],
+                bounded_spl=0. if failures else row["spl"])

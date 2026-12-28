@@ -4,10 +4,9 @@ import time
 import numpy as np
 
 from navigation_core.continuous import BUDGET, MOTION, NoPlan
-from navigation_core.interfaces import EndEpisode
 from .geometry import NED_ENU, Registration, Reject, vector
 from .stack import Stack, wait, EGO_OFFSET
-from .stream import DRONE, Camera, DepthWorker, connect, estimated, pose4, read_batch, xyz
+from .stream import DRONE, DepthWorker, connect, estimated, pose4, read_batch, xyz
 
 
 def bearing(a, b):

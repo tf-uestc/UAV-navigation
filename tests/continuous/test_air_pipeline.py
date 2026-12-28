@@ -1,5 +1,6 @@
 """Protocol test doubles. These are not renderer flights or model calls."""
 import json
+import itertools
 import math
 import os
 from pathlib import Path
@@ -70,6 +71,11 @@ class OfflineFlight:
 
 class InterfaceReplay(unittest.TestCase):
     def setUp(self):
+        # Model independent simulator and acquisition stamps even on a coarse Windows clock.
+        ns = itertools.count(1700000000000000000, 1000000)
+        clock = patch("time.time_ns", side_effect=ns)
+        clock.start()
+        self.addCleanup(clock.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)

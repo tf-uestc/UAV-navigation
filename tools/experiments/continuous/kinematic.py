@@ -19,7 +19,7 @@ from navigation_core.storage import write_json
 from .resources import Monitor
 
 
-def run(out):
+def run(out, climb=False):
     out.mkdir(parents=True)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -31,12 +31,12 @@ def run(out):
     try:
         stack.start("master", ["roscore", "-p", str(port)])
         wait(lambda: established(port), 15, stack.check, "missing master")
-        return exercise(stack, out)
+        return exercise(stack, out, climb)
     finally:
         stack.__exit__()
 
 
-def exercise(stack, out):
+def exercise(stack, out, climb):
     import rospy
     from nav_msgs.msg import Odometry
     from mavros_msgs.msg import State
@@ -97,7 +97,9 @@ def exercise(stack, out):
         wait(lambda: telemetry.latest and telemetry.link, 6, stack.check, "synthetic odometry")
         planner.ensure(check)
         time.sleep(1.8)
-        for delta in ([1.5, 0., 0.], [2.65, .15, 0.]):
+        route = ([[1.25, 0., .23], [2.25, .12, .6], [3.4, .16, 1.0]] if climb
+                 else [[1.5, 0., 0.], [2.65, .15, 0.]])
+        for delta in route:
             try:
                 planner.follow(origin+delta, 0., check, act)
             finally:
@@ -105,7 +107,7 @@ def exercise(stack, out):
             time.sleep(.6)
             assert np.linalg.norm(p-origin-delta) < .22
         try:
-            planner.follow(origin+[4.86, .15, 0.], 0., check, act)
+            planner.follow(origin+[4.86, .15, route[-1][2]], 0., check, act)
         except NoPlan as exc:
             blocked = str(exc)
         else:
@@ -113,8 +115,11 @@ def exercise(stack, out):
         assert max(row[1] for row in path) < 4.05 and blocked in (
             "occupied_trajectory", "unknown_trajectory", "outside_known_map", "emergency_stop",
             "planning_failed", "failed_to_generate_trajectory", "invalid_or_occupied_goal")
+        resets = sum(e["event"] == "map_reset" for e in journal.rows)
+        assert resets >= (2 if climb else 1)
         result = dict(backend="AirSim EGO binding / synthetic kinematics", samples=len(path),
-                      camera_offset_m=EGO_OFFSET, successful_goals=2, blocked=blocked,
+                      map_sessions=resets, goals=route, camera_offset_m=EGO_OFFSET,
+                      successful_goals=len(route), blocked=blocked,
                       last_position=(p-origin).tolist(), wall_x=4.4,
                       end_s=path[-1][0], airsim_rendered=False, controller_connected=False)
         write_json(out/"summary.json", result)
@@ -130,9 +135,10 @@ def exercise(stack, out):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("out", type=Path)
+    p.add_argument("--climb", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
     if a.dry_run:
         print("private ROS + guarded EGO + synthetic feedback only")
     else:
-        run(a.out)
+        run(a.out, a.climb)
