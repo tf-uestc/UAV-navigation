@@ -10,6 +10,8 @@ import sqlite3
 import tarfile
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -20,10 +22,37 @@ from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
 from tools.experiments.ego_support.ready import admission, extended
 from tools.experiments.ego_support import dispatch
+from tools.experiments.ego_support import ready, surface
 from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_unscored_clearance_only(self):
+        def factory(*a):
+            return dict(Vehicles=dict(Drone_1=dict(VehicleType="PX4Multirotor",Z=0,X=1.,Y=2.)))
+        pose=SimpleNamespace(ned=[1,2,-10.])
+        self.assertIsNone(surface.launch(12))
+        start=surface.profile(factory,surface.launch(11))
+        cfg=start(None,"CabinLake",pose,"px4_sitl",True)
+        self.assertEqual(pose.ned,[1,2,-10.])
+        self.assertEqual(cfg["Vehicles"]["Drone_1"]["Z"],-4.5)
+        self.assertAlmostEqual(cfg["Vehicles"]["Drone_1"]["X"],.94)
+        with self.assertRaises(ValueError):
+            start(None,"CabinLake",pose,"simpleflight",True)
+        with self.assertRaises(ValueError):
+            start(None,"AnotherScene",pose,"px4_sitl",True)
+
+    def test_unstable_hold_cannot_rescore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            cause="navigation_core.continuous.NoPlan: unstable_hold"
+            self.assertTrue(ready.pre_recording_failure(cause,root))
+            self.assertFalse(ready.pre_recording_failure("schema_failure",root))
+            (root/"events.jsonl").write_text('{"event":"spawn_check"}\n')
+            self.assertFalse(ready.pre_recording_failure(cause,root))
+            (root/"result.json").write_text('{}')
+            self.assertFalse(ready.pre_recording_failure("RPC",root))
+
     def test_dispatch_waits_for_previous_decrease(self):
         self.assertFalse(dispatch.saturated(100.,3,2))
         self.assertTrue(dispatch.saturated(99.,2,2))
@@ -34,10 +63,28 @@ class Integrity(unittest.TestCase):
         variant=inspect.getsource(dispatch.run)
         restored=variant.replace("saturated(stats[\"cpu_pct\"],len(running),cap)",'stats["cpu_pct"]>=99')
         restored=restored.replace(",\n           dispatcher_sha256=SHA,adapter_sha256=ready.SHA","")
+        restored=restored.replace("    gate=PortGate()\n","")
+        restored=restored.replace("gate.candidates(cap,running,now,events)","range(cap)")
+        restored=restored.replace('                    if not running and gate.stalled(cap,now):\n'
+                                  '                        draining="local simulator sockets still busy"\n',"")
         self.assertEqual(restored,inspect.getsource(full.run))
         for op in dis.get_instructions(full.run):
             if op.opname=="LOAD_GLOBAL" and op.argval in vars(full):
                 self.assertIs(vars(full)[op.argval],vars(dispatch)[op.argval])
+
+    def test_ports_cool_before_claim(self):
+        gate=dispatch.PortGate()
+        with patch.object(dispatch,"busy",side_effect=["sim_tcp",None,"sim_tcp",None]) as probe, \
+                patch.object(dispatch,"append") as log:
+            self.assertEqual(list(gate.candidates(3,{1:True},3,None)),[2])
+            self.assertFalse(gate.stalled(1,183))
+            self.assertEqual(list(gate.candidates(1,{},185,None)),[])
+            self.assertTrue(gate.stalled(1,185))
+            self.assertFalse(gate.stalled(2,185))
+            self.assertEqual(list(gate.candidates(1,{},186,None)),[0])
+            self.assertFalse(gate.stalled(1,400))
+            self.assertEqual(probe.call_count,4)
+            self.assertEqual(log.call_count,2)
 
     def test_rotation_diagnostic(self):
         tr=[dict(ned=[0.,i,-2.],local_enu=[i,0.,2.]) for i in range(11)]

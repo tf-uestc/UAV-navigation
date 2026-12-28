@@ -1,8 +1,9 @@
 """Admission-only refinement for a saturated three-slot simulator host.
 
 This file is deliberately outside the sealed flight package. Its run loop is
-the original controller with two audited changes: record both launcher hashes,
-and ignore a repeat CPU pressure signal while excess workers are finishing.
+the original controller with three audited changes: record both launcher hashes,
+avoid counting cooling local ports as failed trials, and ignore repeat CPU
+pressure while excess workers are finishing.
 GPU temperature, memory pressure, infrastructure safeguards and billing never
 inherit that exception. The source equivalence test protects every other line.
 """
@@ -11,9 +12,11 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import socket
 import sys
 import time
 
+from adapters.airsim.instances import ports
 from tools.experiments.ego_support import ready
 from tools.experiments.continuous import full
 from tools.experiments.continuous.full import (append, Wallet, RESERVE, end, freeze, get, launch,
@@ -27,11 +30,48 @@ def saturated(cpu_pct,active,cap):
     return active<=cap and cpu_pct>=99
 
 
+def busy(slot):
+    """Check the same local addresses as the simulator before charging an attempt."""
+    for name,p in ports(slot).items():
+        kind=socket.SOCK_STREAM if name in ("rpc","sim_tcp","ros") else socket.SOCK_DGRAM
+        with socket.socket(type=kind) as probe:
+            if kind==socket.SOCK_STREAM:
+                probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            try:
+                probe.bind(("127.0.0.1",p))
+            except OSError:
+                return name
+    return None
+
+
+class PortGate:
+    def __init__(self):
+        self.since={}
+
+    def candidates(self,cap,active,now,events):
+        for slot in range(cap):
+            if slot in active:
+                continue
+            blocked=busy(slot)
+            if blocked is not None:
+                if slot not in self.since:
+                    self.since[slot]=now
+                    append(events,event="port_wait",slot=slot,service=blocked)
+                continue
+            if slot in self.since:
+                append(events,event="port_free",slot=slot,wait_s=now-self.since.pop(slot))
+            yield slot
+
+    def stalled(self,cap,now):
+        return all(now-self.since.get(i,now)>180 for i in range(cap))
+
+
 def run(a,config,q):
     rev=config["revision"]
     cap=min(q.init(config,a.resume) or a.workers,a.workers)
     plans={r["id"]:r for r in config["jobs"]}
     events=q.root/"events.jsonl"
+    gate=PortGate()
     wallet=Wallet(a.wallet)
     running={}
     errors=deque(maxlen=6)
@@ -106,7 +146,7 @@ def run(a,config,q):
                     if not running:
                         draining="model session unavailable"
                 else:
-                    for slot in range(cap):
+                    for slot in gate.candidates(cap,running,now,events):
                         if slot in running:
                             continue
                         job=q.claim(slot,cap,desired)
@@ -118,6 +158,8 @@ def run(a,config,q):
                             cold=now+4
                             next_obs=0
                         break
+                    if not running and gate.stalled(cap,now):
+                        draining="local simulator sockets still busy"
             if now>=next_obs:
                 stats=resource_sample()
                 stamp,usage=time.monotonic(),cpu()

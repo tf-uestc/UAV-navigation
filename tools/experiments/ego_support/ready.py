@@ -1,4 +1,4 @@
-"""Additional preflight time only for sites with a recorded simulator startup problem.
+"""Isolated unscored preflight for delayed stabilization and raised launch sites.
 
 The sealed flight program and the scheduler stay unchanged. A small, separately
 hashed process entry point runs the very same stationary inspection and waits
@@ -17,6 +17,7 @@ from benchmarks.common.scheduler import exclusive
 from benchmarks.common.state import Queue, append, read
 from benchmarks.uav_on.continuous import revision
 from tools.experiments.continuous import full
+from tools.experiments.ego_support import surface
 
 HERE=Path(__file__).resolve()
 MODULE="tools.experiments.ego_support.ready"
@@ -47,7 +48,7 @@ def admission(root,job):
 def extended(cmd,delay):
     if not delay:
         return cmd
-    if Path(cmd[2]).name!="run.py" or cmd[1]!="-u" or delay!=36:
+    if Path(cmd[2]).name!="run.py" or cmd[1]!="-u" or delay not in (10,36):
         raise ValueError("unexpected launch")
     return [*cmd[:2],"-m",MODULE,"flight",str(delay),*cmd[3:]]
 
@@ -58,9 +59,10 @@ def controller(args):
         base=original(a,job,slot,winner,dest)
         if not a.execute:
             return base
-        delay=admission(a.out,job)
+        site=surface.launch(int(job["episode"]))
+        delay=max(admission(a.out,job),10 if site else 0)
         append(a.out/"events.jsonl",event="admission",job=job["id"],slot=slot,
-               delay_s=delay,adapter_sha256=SHA)
+               delay_s=delay,adapter_sha256=SHA,site=site,surface_sha256=surface.SHA)
         return extended(base,delay)
     full.command=cmd
     try:
@@ -70,28 +72,58 @@ def controller(args):
 
 
 def worker(args):
+    from adapters.airsim import stack
     from benchmarks.uav_on import session
     from run import main
-    if args[0]!="36" or not os.environ.get("UAV_EGO_POOL") or not os.environ.get("UAV_EGO_JOB"):
+    if args[0] not in ("10","36") or not os.environ.get("UAV_EGO_POOL") or not os.environ.get("UAV_EGO_JOB"):
         raise ValueError("only a dedicated queue worker")
+    delay=int(args[0])
+    site=surface.launch(int(args[args.index("--episode")+1]))
+    if delay==10 and not site:
+        raise ValueError("missing elevated launch site")
     base=session.Motion
+    original=stack.profile
     class ExtraSettling(base):
         def stationary(self):
             super().stationary()
             if not self.telemetry or not self.planner or self.airborne or self.stack.args.stage!="mission":
                 raise ValueError("requires a stationary simulation")
-            self.log("startup_extension",seconds=36,adapter_sha256=SHA)
-            for _ in range(36):
+            self.log("startup_extension",seconds=delay,adapter_sha256=SHA)
+            for _ in range(delay):
                 time.sleep(1.)
                 self.check()
                 if self.telemetry.link[1].armed:
                     raise RuntimeError("unexpected active session")
             self.log("startup_ready",local=self.local()[0].tolist())
-    session.Motion=ExtraSettling
+    if site:
+        stack.profile=surface.profile(original,site)
+        session.Motion=surface.before_registration(ExtraSettling,site)
+    else:
+        session.Motion=ExtraSettling
     try:
         return main(args[1:])
     finally:
         session.Motion=base
+        stack.profile=original
+
+
+def pre_recording_failure(reason,directory):
+    """A scored planning failure never qualifies for administrative recovery."""
+    if not reason or not directory.is_dir():
+        return False
+    if any(directory.rglob("result.json")):
+        return False
+    if any(x in reason for x in SAFE_RETRY):
+        return True
+    if not any(x in reason for x in ("NoPlan: unstable_hold","invalid benchmark launch clearance",
+            "initial hover","unstable stationary timebase or pose")):
+        return False
+    if any(directory.rglob("trajectory.jsonl")) or any(directory.rglob("cloud-*.json")):
+        return False
+    for path in directory.rglob("events.jsonl"):
+        if any(json.loads(r)["event"] in ("spawn_check","model","finished") for r in path.read_bytes().splitlines()):
+            return False
+    return True
 
 
 def recover(root,retry,release,cap):
@@ -116,8 +148,7 @@ def recover(root,retry,release,cap):
                 j=jobs[key]
                 directory=root/j["folder"]
                 if (j["state"] not in ("INFRA_ERROR","BLOCKED") or
-                    any(directory.rglob("result.json")) or j["success"] is not None or
-                    not any(x in (j["reason"] or "") for x in SAFE_RETRY)):
+                    j["success"] is not None or not pre_recording_failure(j["reason"],directory)):
                     raise ValueError("ineligible retry "+key)
             with q.atomic():
                 for key in retry:
