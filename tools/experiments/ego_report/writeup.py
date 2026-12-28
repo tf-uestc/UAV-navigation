@@ -150,6 +150,7 @@ def mechanism(d,ins,p):
               frac(ins["arms"][k]["hit_and_stop"],v["hit_policy_total"])] for k in subset for v in [data[k]]]),
           "只有实际改变动作才算触发。拒选后派发和局部脱困可能对应同一个动作，触发总数按观测去重。没有双次无效回复时，恢复率记为未定义。附加机制只介入决策终止，不能消除所有局部规划失败。"])
         result.extend(v for v in p["story"]["readout"] if v.startswith(("B1 ","B9 ")))
+        result.append("序列按主观测次数对齐，比较是否派发、动作类型、原因、候选编号和候选数量。即使这些字段相同，画面或编号所指的位置也可能不同。接管表还记录首次介入时两次飞行的实际位置差，供逐题复核。")
         result.append(table(["方案","子集","题数","新增成功","失去成功","平均 Δ 路径 m","平均 Δ 调用"],
            [[name(k),title,m["n"],ids(m["gained"]),ids(m["lost"]),diff(m["path"]),diff(m["calls"])]
              for k in subset for key,title in [("active","实际触发"),("inactive","未触发")] for m in [ins["arms"][k][key]]]))
@@ -208,7 +209,7 @@ def failure_notes(d,ins,p):
 def casebook(d,selection):
     rows={(r["episode"],r["arm"]):r for r in d["rows"]}
     text=["## 7　典型任务回放",
-          "第 29、4、16、25、45 题在早期核查时选取，用于解释真实差异。其余例子按触发、胜负变化和最近距离等规则选取，可能与前述示例重叠。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
+          "第 29、4、16、11、23、25、45 题在早期核查时选取，用于解释真实差异。其余例子按触发、胜负变化和最近距离等规则选取，已出现的题号只展示一次。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
     for c in selection:
         ep=c["episode"]
         sub=d["subjects"][str(ep)]

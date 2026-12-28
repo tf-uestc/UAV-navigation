@@ -22,6 +22,7 @@ from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
 from tools.experiments.ego_report.breakdown import decompose, overlap
 from tools.experiments.ego_report.audit import screen_prompt
+from tools.experiments.ego_report.insights import prior_actions
 from benchmarks.uav_on.dataset import instruction
 from tools.experiments.ego_support.ready import admission, extended
 from tools.experiments.ego_support import dispatch
@@ -30,6 +31,21 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_intervention_attribution(self):
+        b=dict(triggered=0,source="direct",issued=1,action="visit",reason="original",
+               site="A",n_choices=3,telemetry=[12.,5.,1.])
+        changed=dict(b,site="C")
+        recovered=dict(changed,triggered=1,source="policy",telemetry=[9.,1.,1.])
+        self.assertEqual(prior_actions([b],[b])["equal_sequence"],1)
+        self.assertEqual(prior_actions([b],[changed])["prior_actions"],"unexposed")
+        self.assertEqual(prior_actions([b],[recovered])["prior_actions"],"first")
+        self.assertEqual(prior_actions([b],[b,recovered])["prior_actions"],"base_shorter")
+        self.assertEqual(prior_actions([b,b],[b,recovered])["prior_actions"],"matched")
+        early=prior_actions([b,b],[changed,recovered])
+        self.assertEqual(early["prior_actions"],"diverged")
+        self.assertEqual(early["first_divergent_index"],0)
+        self.assertEqual(early["position_gap_at_trigger_m"],5.)
+
     def test_observed_capacity_bands(self):
         row=dict(arm="P1",sr=0,wall_s=17.,plans=4,solver_failures=dict(planner_timeout=1),
                  depth_frames=92,dropped=8,failure="planner",max_control_gap_s=.15)

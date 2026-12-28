@@ -1,5 +1,6 @@
 """Predefined explanatory summaries. The frozen winner is never chosen here."""
 from collections import Counter,defaultdict
+from math import dist
 from statistics import mean,median
 from .stats import rate
 from .audit import require,write_csv
@@ -32,6 +33,33 @@ def val(rows,key,func=median):
 
 def sorted_counts(values):
     return dict(sorted(Counter(v for v in values if v).items(),key=lambda kv:(-kv[1],kv[0])))
+
+
+def prior_actions(base,arm):
+    """Compare observable action sequences, without assuming identical scenes.
+
+    Compare by main survey order, not flight time. A site label is local to its
+    image, so also record the actual separation at the intervention exposure.
+    Do not classify success here. Never feed these distances back into a trial.
+    """
+    fields=("issued","action","reason","site","n_choices")
+    cut=next((j for j,r in enumerate(arm) if r["triggered"]),None)
+    horizon=min(len(base),len(arm))
+    diff=next((j for j in range(horizon) if any(base[j][f]!=arm[j][f] for f in fields)),None)
+    if diff is None and len(base)!=len(arm):
+        diff=horizon
+    out=dict(first_divergent_index=diff,equal_sequence=int(diff is None),
+             prior_actions="unexposed",baseline_at_trigger=None,position_gap_at_trigger_m=None,
+             before_trigger=cut)
+    if cut is not None:
+        if cut>=len(base):
+            out["prior_actions"]="base_shorter"
+        else:
+            out["position_gap_at_trigger_m"]=dist(base[cut]["telemetry"],arm[cut]["telemetry"])
+            out["baseline_at_trigger"]=base[cut]["source"]
+            out["prior_actions"]=("first" if cut==0 else
+                                  "diverged" if diff is not None and diff<cut else "matched")
+    return out
 
 
 def summarize(data,directory=None):
@@ -118,10 +146,14 @@ def summarize(data,directory=None):
                     triggers=x["triggered"],first=events[0]["step"] if events else None,
                     first_reason=events[0]["reason"] if events else None,
                     double_reject=x["reject"],repair=x["repair"],local_escape=x["escape"],
-                    extra_look=x["terminal_look"],valid_move=x["policy_move"],stop_reason=x["reason"]))
+                    extra_look=x["terminal_look"],valid_move=x["policy_move"],stop_reason=x["reason"],
+                    **prior_actions(steps_by_job[b["job_id"]],steps_by_job[x["job_id"]])))
             for status,name in ((1,"active"),(0,"inactive")):
                 bucket=[r for r in recovery if r["arm"]==k and r["trigger"]==status]
                 info[name]=dict(n=len(bucket),gained=[r["episode"] for r in bucket if r["delta"]==1],
+                     prior=dict(Counter(r["prior_actions"] for r in bucket)),
+                     sequence_diff=sum(1-r["equal_sequence"] for r in bucket),
+                     gap_m=val(bucket,"position_gap_at_trigger_m"),
                      lost=[r["episode"] for r in bucket if r["delta"]==-1],wins=sum(r["sr"] for r in bucket),
                      path=val(bucket,"delta_path_m",mean),calls=val(bucket,"delta_calls",mean))
     fit=[x for x in live if x["fit_ok"]]
