@@ -31,6 +31,37 @@ def subset(rows):
     return n,sum(x["osr"] for x in rows),sum(x["sr"] for x in rows)
 
 
+def overlap(rows):
+    """Classify by the measured overlap of each entire attempt with three slots.
+
+    A longer trajectory has more opportunity to encounter another worker.
+    This is a load diagnostic only, never an outcome filter or a causal test.
+    """
+    records=[]
+    for arm in ["all"]+sorted(set(x["arm"] for x in rows)):
+        cases=[x for x in rows if arm=="all" or x["arm"]==arm]
+        require(all(0<=x["three_share"]<=1 for x in cases),"invalid overlap")
+        for name,test in (("none",lambda f:f==0), ("minority",lambda f:0<f<.5),
+                          ("majority",lambda f:f>=.5)):
+            group=[x for x in cases if test(x["three_share"])]
+            if not group:
+                continue
+            plans=sum(x["plans"] for x in group)
+            timed=sum(x["solver_failures"].get("planner_timeout",0) for x in group)
+            unknown=sum(x["solver_failures"].get("unknown_trajectory",0) for x in group)
+            drops=sum(x["dropped"] for x in group)
+            accepted=sum(x["depth_frames"] for x in group)
+            records.append(dict(arm=arm,share=name,n=len(group),success=sum(x["sr"] for x in group),
+                planner_end=sum(x["failure"]=="planner" for x in group),
+                overlap=mean(x["three_share"] for x in group),wall_median_s=median(x["wall_s"] for x in group),
+                plans=plans,timeout=timed,unknown=unknown,timeout_rate=rate(timed,plans),
+                unknown_rate=rate(unknown,plans),depth_frames=accepted,depth_dropped=drops,
+                drop_rate=rate(drops,accepted+drops),control_gap_p90_s=float(np.percentile(
+                    [x["max_control_gap_s"] for x in group],90))))
+    require(sum(r["n"] for r in records if r["arm"]=="all")==len(rows),"exposure coverage")
+    return records
+
+
 def summary(d,dest=None):
     arms=list(d["totals"])
     by={(r["arm"],r["episode"]):r for r in d["rows"]}
@@ -91,8 +122,10 @@ def summary(d,dest=None):
                     ties=sum(abs(v)<1e-9 for v in gap),motion=len(move),
                     n_closer=sum(s["net_progress_m"]>0 for s in move),
                     avg_closer_m=mean(s["net_progress_m"] for s in move) if move else None))
+    burden=overlap([x for x in d["rows"] if x["arm"]!="A4-fixed" and "three_share" in x])
     if dest is not None:
         for name,rows in [("decomposition",breakdown),("entry_pairs",phases),("prior_outcomes",prior),
-                           ("efficiency",efficiency),("semantic_scores",ranked)]:
+                         ("efficiency",efficiency),("semantic_scores",ranked),("overlap",burden)]:
             write_csv(dest/(name+".csv"),rows)
-    return dict(decomposition=breakdown,entry_pairs=phases,efficiency=efficiency,history=prior,scores=ranked)
+    return dict(decomposition=breakdown,entry_pairs=phases,efficiency=efficiency,history=prior,
+                scores=ranked,overlap=burden)

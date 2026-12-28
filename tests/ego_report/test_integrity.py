@@ -20,7 +20,9 @@ from tools.experiments.ego_report.stats import exact, bootstrap, holm, paired, w
 from tools.experiments.ego_report.evidence import safe, push, description, unpack, sources, sha
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
-from tools.experiments.ego_report.breakdown import decompose
+from tools.experiments.ego_report.breakdown import decompose, overlap
+from tools.experiments.ego_report.audit import screen_prompt
+from benchmarks.uav_on.dataset import instruction
 from tools.experiments.ego_support.ready import admission, extended
 from tools.experiments.ego_support import dispatch
 from tools.experiments.ego_support import ready, surface
@@ -28,6 +30,30 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_observed_capacity_bands(self):
+        row=dict(arm="P1",sr=0,wall_s=17.,plans=4,solver_failures=dict(planner_timeout=1),
+                 depth_frames=92,dropped=8,failure="planner",max_control_gap_s=.15)
+        mixed=[dict(row,three_share=f) for f in (0,.12,.48,.5,1)]
+        all_rows=[x for x in overlap(mixed) if x["arm"]=="all"]
+        self.assertEqual([x["n"] for x in all_rows],[1,2,2])
+        self.assertEqual(all_rows[1]["planner_end"],2)
+        self.assertEqual(all_rows[1]["drop_rate"],.08)
+        self.assertEqual(all_rows[1]["timeout_rate"],.25)
+        with self.assertRaises(ValueError):
+            overlap([dict(row,three_share=1.1)])
+
+    def test_prompt_boundary(self):
+        task={"true_name":"table","size":"large","description":"blue cloth",
+              "episode_id":"5","pose":[[1.25,2.75,-4.5],[2.0,6.0,-7.0]],
+              "info":{"geodesic_distance":80}}
+        text=instruction(task)
+        screen_prompt(task,text+"\nCandidate 1: [0.4, 2.75, 7.6]")
+        for leak in ("[1.25, 2.75,-4.5]", "(6.0,2.0,7.0)", '"pose":{}', "geodesic_distance=80"):
+            with self.assertRaises(ValueError):
+                screen_prompt(task,text+"\n"+leak)
+        with self.assertRaises(ValueError):
+            screen_prompt(task,"wrong task")
+
     def test_entry_times_stop_given_entry(self):
         a,b=(11,4,3),(11,6,6)
         x=decompose(a,b)

@@ -6,11 +6,12 @@ import csv
 import json
 import math
 from pathlib import Path
+import re
 
 from adapters.airsim.instances import ports
 from benchmarks.uav_on.continuous import SPEC, revision
 from benchmarks.uav_on.continuous_score import RADIUS
-from benchmarks.uav_on.dataset import read_tasks
+from benchmarks.uav_on.dataset import instruction, read_tasks
 from benchmarks.uav_on.wallet import CAP, RESERVE, MODEL
 from tools.experiments.continuous.full import jobs, select, MODES
 
@@ -125,7 +126,28 @@ def check_score(a,task,job,expected,rev,trace,events):
                       ("episode_id","sr","spl","resources","protocol")})
 
 
-def bill(a,record,events,ledger):
+def screen_prompt(task, prompt):
+    """Supplement the allowlisted input boundary, not a proof of no leakage.
+
+    Rebuild the subject using only the three task-language fields. Check that
+    the stored text contains it, and reject literal annotation keys or an
+    exact serialized target vector outside that language. Does not inspect
+    image content or guess about arbitrary coordinate transformations.
+    """
+    subject=instruction({k:task[k] for k in ("true_name","size","description")})
+    require(subject==instruction(task) and subject in prompt,"instruction does not match allowed text")
+    rest=prompt.replace(subject,"")
+    require(not re.search(r"\b(?:geodesic_distance|target_pose|goal_pose|ground_truth|episode_id)\b|"
+                          r"""["'](?:pose|object_name|start_pose)["']\s*:""",rest,re.I),
+            "annotation field in prompt")
+    compact="".join(rest.split())
+    for target in goals(task):
+        for vector in (target,enu(target)):
+            value=json.dumps(vector,separators=(",",":"))
+            require(value not in compact and "("+value[1:-1]+")" not in compact,"literal target in prompt")
+
+
+def bill(a,record,events,ledger,task):
     receipts=[]
     for prefix in ("cloud-","verify-"):
         for f in a.glob("step-*/"+prefix+"*.json"):
@@ -133,6 +155,9 @@ def bill(a,record,events,ledger):
             u=r.get("usage")
             if r.get("http")!=200 or not u:
                 continue
+            screen_prompt(task,r["prompt"])
+            require(r["model"]==MODEL and re.fullmatch("[0-9a-f]{64}",r.get("input_sha256",r.get("hash",""))),
+                    "unexpected receipt model or payload digest")
             raw=u["prompt_tokens"]
             out=u["completion_tokens"]
             reused=(u.get("prompt_tokens_details") or {}).get("cached_tokens",0)
@@ -150,7 +175,7 @@ def bill(a,record,events,ledger):
     if ledger is not None:
         invoices=[r for r in ledger if r["job"]==key and r["attempt"]==a.name]
         def compare(rows):
-            return Counter(tuple(x[j] for j in ("request_id","prompt","completion","cached","units")) for x in rows)
+            return Counter(tuple(x[j] for j in ("request_id","digest","prompt","completion","cached","units")) for x in rows)
         require(compare(invoices)==compare(receipts),key+" invoice disjointness")
     return dict(verified_calls=len(receipts),model_seconds=sum(r["duration"] for r in calls),
                 proposal_calls=sum(x["channel"]=="cloud" for x in receipts),
@@ -236,7 +261,7 @@ def trials(root, dataset, partial=False):
             p=next(x for x,y in MODES.items() if y==read(a.parent/"manifest.json")["proposal"])
         task=annotations[j["episode"]]
         row=check_score(a,task,j,MODES[p],rev,trace,ev)
-        row.update(bill(a,row,ev,ledger))
+        row.update(bill(a,row,ev,ledger,task))
         if not partial:
             stored=read(a.parent/"result.json")
             require(all(receipt[k]==v for k,v in stored.items()),key+" result database mismatch")

@@ -242,6 +242,14 @@ def record(d,ins,p,out):
              [[n,show(costs["by_slots_s"].get(str(n),0)/3600,2),*(show(costs["load_by_slots"][k].get(str(n))) for k in
                   ("cpu_pct","gpu_pct","vram_mib","temp_c"))] for n in (1,2,3)]),
             "槽位由队列动态分配。持续资源压力或重复基础设施故障触发降档，满足稳定和余量要求后逐档回升。前期增加了对再降档的保护，待上次并发下降生效后再判断 CPU 压力。起飞前还检查端口能否复用，避免把上一个进程的端口等待计成一次导航尝试。"])
+        if ins.get("overlap"):
+            names={"none":"没有重叠","minority":"不足一半","majority":"至少一半"}
+            text.extend(["### 三路并发期间的表现",
+                table(["与三路重叠时长","回合数","成功数","规划类终止","超时 / 请求","未知区域 / 请求","深度拒收率","最大控制间隔 P90（秒）"],
+                    [[names[r["share"]],r["n"],r["success"],r["planner_end"],frac(r["timeout"],r["plans"]),
+                      frac(r["unknown"],r["plans"]),pct(r["drop_rate"]),show(r["control_gap_p90_s"],3)]
+                     for r in ins["overlap"] if r["arm"]=="all"]),
+                "每个计分回合从启动到进程结束，计算同时占用三个槽位的时长比例。规划超时和未知区域拦截按请求计，一个回合可能出现多次。最大控制间隔取各回合最大值再算第 90 百分位。长任务更容易与其他任务重叠，调度器又会按负载降档。该分层不能证明并发导致失败。详见[按方案分层的负载表](summary/overlap.csv)。"])
     text.extend(["第 23 题曾因模拟高度估计未稳定而被拒绝解锁，在接入观测和计分前增加地面等待。另按历史首帧下视深度中心检查架高表面，按同一题的固定启动配置放置未解锁仿真机。第 11 题有上方遮挡，先从侧方净空位置上升，再在启动阶段按里程计回到原定位置。没有改变场景、关闭碰撞、放宽起点检查或重置计分中的位置。",
        "这些调整在调度和开始计分之前生效。封存程序标识为 `"+d["audit"]["revision"]+"`。已完成的有效失败从不因得分低而重跑。"])
     if (out/"audit/shutdown.json").is_file():
@@ -286,7 +294,7 @@ def build(out,preview=False,public=None):
                 shutil.copyfile(src,public/"plots"/src.name)
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
-                     "efficiency","entry_pairs","prior_outcomes","semantic_scores"):
+                     "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)
