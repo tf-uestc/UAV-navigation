@@ -1,9 +1,9 @@
 """Unscored placement of a *simulator* over raised or uneven geometry.
 
-No access to a mission, objects, semantic annotations, goals, episode scores
-or model input. Defaults outside this known set are untouched. These are the
-initialization poses before gravity settles the vehicle. The prescribed gate
-still runs against the original, unmodified benchmark pose after ascent.
+No access to mission annotations, targets, scores or model input. Only the
+uneven-rock preflight measures the simulator vehicle at the initial hover.
+Defaults outside this known set are untouched. The prescribed gate still
+runs against the original, unmodified benchmark pose after ascent.
 """
 import hashlib
 import math
@@ -13,15 +13,18 @@ import numpy as np
 
 SHA=hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n",b"\n")).hexdigest()
 
-# Unarmed startup Z in NED metres. See the local offline downward-camera audit.
-# Upper surface is 1.1 m below the initial spawn. No scene objects are added.
+# Centre-based Z estimates in NED metres from the historical downward camera.
+# Use a level ridge instead of the steep centre slope at site 22.
 HEIGHTS={1:-7.4,3:-6.4,5:-8.2,9:-8.1,11:-4.5,22:-8.5,49:-3.3,50:-2.6}
+RIDGE=dict(z=-10.45,north=2.25,east=0.)
 # An eave obstructs the vertical column at task 11. Undo this small lateral
 # clearance in the hover *before* registering the map and starting the recorder.
 OFFSET={11:(-.06,-.31)}
 
 
 def launch(ep):
+    if ep==22:
+        return dict(RIDGE)
     if ep==41:
         # Ground rock rotates the disarmed aircraft while the scene streams.
         # Do not move or rotate the initial UE spawn for this site.
@@ -41,7 +44,8 @@ def profile(factory,site):
         config=factory(upstream,scene,pose,controller,ego)
         v=config["Vehicles"]["Drone_1"]
         if (v["VehicleType"]!="PX4Multirotor" or v["Z"]!=0 or
-                not pose.ned[2]+.8<site["z"]<0 or np.hypot(site["east"],site["north"])>.35):
+                not pose.ned[2]+.8<site["z"]<0 or
+                (site!=RIDGE and np.hypot(site["east"],site["north"])>.35)):
             raise ValueError("unexpected preflight geometry")
         v.update(Z=site["z"],X=v["X"]+site["north"],Y=v["Y"]+site["east"])
         return config
@@ -115,17 +119,20 @@ def before_registration(base,site):
                 raise RuntimeError("no registered flight may be adjusted")
             start=time.monotonic()
             initial=self.local()[0].copy()
+            # The one longer pre-registration offset is fixed and verified
+            # against the unobstructed overhead column in the depth archive.
+            bound,limit,speed=(2.70,20.,.32) if site==RIDGE else (.75,10.,.18)
             while True:
                 self.check()
                 current=self.local()[0]
                 error=desired-current
                 distance=float(np.linalg.norm(error))
-                if (not np.isfinite(distance) or distance>.75 or time.monotonic()-start>10
-                        or np.linalg.norm(current-initial)>.75):
+                if (not np.isfinite(distance) or distance>bound or time.monotonic()-start>limit
+                        or np.linalg.norm(current-initial)>bound):
                     raise RuntimeError("world start mismatch before registration")
                 if distance<=.055:
                     break
-                self.servo.set_velocity(error*min(.68,.18/distance))
+                self.servo.set_velocity(error*min(.68,speed/distance))
                 time.sleep(.05)
             super().hold()
             self.log("initial_hover",duration_s=time.monotonic()-start,requested=desired.tolist(),
