@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>CabinLake 无人机连续导航实验</title>
+<style>/*THEME*/</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap topbar">
+  <a class="wordmark" href="#overview"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M22 6 19 19 6 24 12 12Z" fill="#13846e"/><path d="M22 6 19 19 6 24 15 15Z" fill="#f0ae68"/><circle cx="15" cy="15" r="2" fill="white"/></svg><span>UAV-ON <b>／</b> CabinLake</span></a>
+  <nav id="nav" aria-label="报告内容">
+   <a href="#overview">结论</a><a href="#contrast">配对比较</a><a href="#explore">轨迹与案例</a><a href="#diagnose">原因分析</a><a href="#evidence">实验核验</a>
+  </nav>
+  <span class="tag" id="status"></span>
+ </div>
+</header>
+<main class="wrap">
+ <section id="overview" class="pane">
+  <div class="hero">
+   <div>
+    <div class="kicker">连续运动规划 · 目标搜索与停止</div>
+    <h1>哪种方案更能找到目标<br class="wide">并在附近停下？</h1>
+    <p class="lead">同一批 51 道题，先比较三种提示，再看两种回退策略。每次从指定位置起飞，靠相机、里程计和文字指令搜索。目标坐标只用于事后评分。</p>
+    <div class="actions"><a class="solid" href="#explore">逐题查看航迹 ↗</a><a class="link" href="#contrast">查看胜负变化 →</a></div>
+   </div>
+   <div id="headline" class="heroAside"></div>
+  </div>
+  <article class="card" id="quick">
+   <div class="heading"><div><div class="kicker">先读结果</div><h2>每组完成了多少题</h2></div><button id="exportGroups" class="btn">导出组别表 ↓</button></div>
+   <div id="mainChart"></div>
+   <p class="note">成功需要同时满足主动停止、结束时距目标不超过 20 米和不超预算。进入过范围却继续飞，最后仍可能失败。碰撞计入失败，所有正式回合都保留。</p>
+  </article>
+  <article><h2>方案名称怎么读</h2><div class="schemes" id="schemes"></div><p id="freezeNote" class="hint"></p></article>
+  <article class="card"><div class="heading"><div><div class="kicker">结果与开销</div><h2>到达、停止和路径效率要一起看</h2></div></div><div id="overall"></div><div class="notes" id="overviewNotes"></div></article>
+  <article class="card"><h2>常用指标</h2><div class="dictionary" id="dictionary"></div></article>
+ </section>
+ <section id="contrast" class="pane" hidden>
+  <div class="pagetitle"><div class="kicker">同一道任务 · 两次结果</div><h1>哪些题变好了，哪些变差了？</h1><p>新增成功和原有成功的损失可能互相抵消。点击题号可并排检查两组轨迹。</p></div>
+  <article class="card"><div id="pairedPlot" class="chart"></div><div id="pdetail"></div></article>
+  <article class="card">
+   <div class="heading"><h2>每题结果</h2><div class="controls"><label for="metric">指标</label><select id="metric"></select><button id="exportTrials" class="btn">导出逐题表 ↓</button></div></div>
+   <div id="gridLegend" class="legend"></div>
+   <div id="matrix"></div>
+  </article>
+  <article class="card"><h2>统计方法与限制</h2><div id="pairNotes" class="notes"></div></article>
+ </section>
+ <section id="explore" class="pane" hidden>
+  <div class="pagetitle"><div class="kicker">逐题检查 · 轨迹、模型判断与执行</div><h1>沿着实测轨迹回看一次任务</h1><p>从典型案例开始，也可选择任一任务。默认显示完整路径，拖动进度可看局部决策。</p></div>
+  <div id="caseChooser" class="rail"></div>
+  <article class="card" id="flightdeck">
+   <div class="heading"><div><h2 id="taskName"></h2><div id="taskMeta" class="sub"></div></div><div class="controls">
+    <button class="btn" id="prev" aria-label="上一个任务">←</button><select aria-label="选择任务" id="task"></select>
+    <button class="btn" id="next" aria-label="下一个任务">→</button></div>
+   </div>
+   <p class="hint" id="why"></p>
+   <div id="armFilter" class="rail" aria-label="选择叠加的轨迹"></div>
+   <div class="mapLayout">
+    <div class="mapBlock">
+     <div class="mapPanel"><svg id="map" role="img" aria-label="轨迹俯视图"></svg>
+      <div class="zoom"><button id="zoomin" title="放大" aria-label="放大">＋</button><button id="zoomout" title="缩小" aria-label="缩小">−</button><button id="reset" title="复位">复位</button></div>
+     </div>
+     <div class="mapLabels"><span>■ 起点</span><span>● 当前点</span><span class="green">⊕ 评分目标</span><span class="amber">◇ 模型预测</span><span>虚线圈 · 20 m 投影</span></div>
+     <div class="scrubber"><button id="play" class="btn">播放</button><input type="range" id="time" min="0" max="1000" value="1000" aria-label="进度"><output id="elapsed"></output></div>
+     <div id="profile"></div>
+     <p class="note">同一进度百分比对齐不同路线。离散组按动作序号，连续组按耗时。二维圈不代表三维判定，距离曲线包含高度差。放大后可拖动地图。</p>
+    </div>
+    <aside class="flightAside">
+     <div class="controls"><label for="focus">主轨迹</label><select id="focus"></select></div>
+     <div id="liveInfo"></div>
+     <div class="checks"><label><input id="estimate" type="checkbox"> 叠加导航估计轨迹</label><label><input id="points" type="checkbox" checked> 显示观测点和候选</label></div>
+     <div id="decision"></div>
+    </aside>
+   </div>
+   <div id="trackTable"></div>
+  </article>
+  <article class="card" id="imageCard"><h2>原始相机观测</h2><p class="note">框来自该回合的模型复核记录。框内是否为正确目标需要人工核对，定位误差是对投影位置的三维距离评估。</p><div id="images" class="photos"></div></article>
+  <article class="card"><div class="heading"><h2>逐次观测与动作来源</h2><button class="btn" id="exportSteps">导出本题观测 ↓</button></div><div id="stepTable"></div><p class="note">选点、评分排序、程序接管、补看和复核分开标记。“发生移动”要求该次动作产生实际样条，且两次观测之间或到结束时位移至少 0.5 米。</p></article>
+ </section>
+ <section id="diagnose" class="pane" hidden>
+  <div class="pagetitle"><div class="kicker">从回复到执行</div><h1>问题出在选点、规划还是停止？</h1><p>终止码描述最后发生的环节。复核、误识别和路线分叉可能更早发生，需结合每题记录判断。</p></div>
+  <article class="card"><div id="failPlot" class="chart"></div><div id="failureText" class="notes"></div><div id="detailTable"></div></article>
+  <article class="card"><h2>模型回复是否可用</h2><div id="receiptTable"></div><p class="note">首次选点率只统计存在候选且发出请求的观测。明确提出目标、请求补看或不选点都不计作选中。重试合格只要求通过输出校验。双次拒选指两次返回均未通过校验，可能涉及格式或内容。</p></article>
+  <article class="card"><h2>回退触发后，无人机做了什么</h2><div id="policyTable"></div><div id="policyText" class="notes"></div></article>
+  <article class="card"><h2>探索和局部规划</h2><div id="searchTable"></div><p class="note">新增面积按已观测平面网格的并集扣除首观测，再除以总实飞长度。回访指后续观测位置与此前任一观测的水平距离不超过 2.5 米，包含有意复核。更多探索或更短路径都不保证成功。</p></article>
+  <article class="card"><h2>目标报告和停止机会</h2><div id="targetTable"></div><p class="note">报告指通过模型复核并送入决策的三维位置。误差超过 20 米只说明定位距离大，不能单凭距离推断误识别。精确率的分母是主动停止数。</p></article>
+  <article class="card"><h2>里程计坐标和仿真世界的偏差</h2><div id="alignment"></div><p class="note">在轨迹页勾选“叠加导航估计轨迹”即可查看。误差诊断使用已结束的轨迹，未将校正位置或标注回传给导航。</p></article>
+ </section>
+ <section id="evidence" class="pane" hidden>
+  <div class="pagetitle"><div class="kicker">核验与复现</div><h1>这些数据是怎样得到的？</h1><p>从真实模拟飞行、模型回执和轨迹取证，到配对计分与费用复核。</p></div>
+  <article class="card"><h2>平台和固定条件</h2><div id="protocol" class="notes"></div></article>
+  <article class="card"><div id="slotPlot" class="chart"></div><div id="resources"></div></article>
+  <article class="card"><h2>阶段顺序、回执和费用</h2><div id="audit" class="notes"></div></article>
+  <article class="card"><h2>下一次优先验证什么</h2><ol id="advice"></ol></article>
+ </section>
+</main>
+<footer class="wrap">CabinLake · UAV-ON　/　单场景配对实验　/　可离线查看　<span>全部指标以本地封存记录为准</span></footer>
+<script id="records" type="application/json">__DATA__</script>
+<script>/*APP*/</script>
+</body>
+</html>

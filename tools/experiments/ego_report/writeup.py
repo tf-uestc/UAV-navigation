@@ -1,0 +1,291 @@
+"""Chinese paper-style synthesis from the same dataset as the interactive report."""
+import argparse
+from collections import Counter
+import csv
+from pathlib import Path
+import shutil
+from statistics import mean,median
+from .audit import require
+from .explain import pct,show,diff,interval,pp,label,stop_reason,select_basis
+from .insights import FAIL,SOURCES,CAUSES,ORDER
+from .evidence import read
+from .publish import run
+
+TITLE="CabinLake 无人机连续导航全量对比实验"
+
+
+def table(headers,rows):
+    if not rows:
+        return "该比较暂时没有完整配对。"
+    def line(values):
+        return "| "+" | ".join(str(x).replace("|","／").replace("\n"," ") for x in values)+" |"
+    require(all(len(r)==len(headers) for r in rows),"table alignment")
+    return "\n".join([line(headers),line(["---"]*len(headers)),*(line(r) for r in rows)])
+
+
+def frac(x,y):
+    return f"{x}/{y}（{pct(x/y)}）" if y else "—"
+
+
+def ids(items):
+    return "、".join("%02d"%i for i in sorted(items)) or "无"
+
+
+def top(counter,limit=3):
+    return "、".join(f"{CAUSES.get(k,FAIL.get(k,k))} {n} 次" for k,n in list(counter.items())[:limit]) or "无"
+
+
+def leading(d,ins,p):
+    story=p["story"]
+    result=["## 先看结论",*story["brief"]]
+    if d["winner"]:
+        k=d["winner"]
+        base=d["totals"][k]
+        result.append(f"{label(k)} 有 {base['entered']} 题进入过目标范围，其中 {base['missed']} 题未取得成功。"
+                      "将“曾经靠近”和“主动停对”分开，可以判断瓶颈在搜索还是在识别、复核与停止。")
+    result.extend(t for t in story["readout"] if "校正后" in t)
+    return result
+
+
+def design(d,ins,p):
+    rows=[[v["phase"],v["title"],v["body"]] for v in p["schemes"]]
+    return ["## 1　如何读这份实验",
+        "A4 指四个任务视角的原始方案。EGO 表示用局部三维地图做连续运动规划。P1、P3 改变模型如何给出下一步建议。B1、B9 改变在原有决策即将无法继续时程序如何处理。**B0 表示关闭附加回退**。",
+        table(["角色","方案","改变的环节"],rows),p["freezeNote"],
+        "两阶段分别比较提示机制和终止前恢复。没有为 B0 额外启动一组，也没有另跑离散或可变步长组。历史 A4 来自以前的任务档案。",
+        "### 固定的执行链路",*p["protocol"],
+        "提议和独立复核使用同一个模型服务。初始提议未看见目标，仍可能在复核时获得目标报告。P3 的候选分值相互独立，分数无须相加为 1。若模型不确定或最高分过低，且预算允许，执行转向补看。补看最多两次且不可连续。"]
+
+
+def outcome(d,ins,p):
+    t=d["totals"]
+    w=d["winner"]
+    arm=lambda k:label(k,w)
+    base=[
+      "## 2　整体表现",
+      "主指标计入所有正式回合，包括失败回合。SR 为预算内主动停在 20 米范围内的比例，OSR 为曾进入范围的比例，SPL 衡量成功且路径高效的程度，三者越高越好。碰撞率和结束距离越低越好。区间为单组成功率的 Wilson 95% 区间。",
+      "![成功率、进入目标范围比例、SPL 和碰撞数](plots/outcomes.svg)",
+      table(["方案","成功 / 总数","SR ↑","95% 区间（%）","OSR ↑","SPL ↑","碰撞 ↓","平均结束距离 ↓"],
+        [[arm(k),f"{g['success']}/{g['n']}",pct(g["sr"],2),interval(g["sr_ci"]),pct(g["osr"],2),
+          pct(g["spl"],2),frac(g["collisions"],g["n"]),show(g["dts"])+" m"] for k,g in t.items()]),
+      "SPL 的单题得分为成功标志乘以参考最短路长，再除以参考最短路长和实测轨迹长中的较大值。未成功记 0。允许在 20 米范围内停止，部分成功路线会短于参考路长，SPL 因而封顶为 1。",
+      "### 任务成本和路径",
+      table(["方案","平均路径 m","中位路径 m","成功题平均路径 m","平均用时 s","平均观测","调用总数","估算元","每成功一题元"],
+       [[arm(k),show(g["path_m"]),show(g["median_path_m"]),show(g["path_success_m"]),show(g["wall_s"]),
+          show(g["surveys"]),g["calls_total"],show(g["cost_total"],5),show(g["cost_total"]/g["success"],4) if g["success"] else "—"]
+          for k,g in t.items()]),
+      "用时为单次任务记录的耗时，计分从起点验收后开始。实飞路径包括悬停微动和采样噪声。平均路径、平均探索次数和费用需要结合成功率解释。单独缩短路径也可能是提前失败。成功题均值所含任务不完全相同，下节另列同题均成功时的差值。",
+      "### 不把起点已经接近目标的任务误作远距离探索",
+      table(["方案","起点已在范围","范围外起飞的成功率","进入未成","范围内结束却未成功","主动停止","停止精确率"],
+         [[arm(k),x["start_inside"],frac(x["outside_sr"],x["outside_n"]),t[k]["missed"],x["ended_inside"],
+           t[k]["stopped"],pct(t[k]["stop_precision"])] for k,x in ins["arms"].items()])]
+    base.extend(z for z in p["story"]["readout"] if z.startswith("只看"))
+    return base
+
+
+def comparisons(d,ins,p):
+    w=d["winner"]
+    tests=d["tests"]
+    name=lambda x:label(x["arm"],w)+" 对 "+label(x["base"],w)
+    return ["## 3　逐题配对比较",
+       "两侧都跑过的任务才进入配对。新增指原来失败、比较组成功。失去指原来成功、比较组失败。差值为比较组减去对照，区间单位为百分点。",
+       "![按任务配对的成功率变化](plots/paired.svg)",
+       table(["比较组 对 对照","题数","均成功","新增","失去","均失败","Δ SR","配对 95% 区间","原始 p","校正 p"],
+        [[name(x),x["n"],x["both_success"],x["wins"],x["losses"],x["both_fail"],diff(100*x["delta_sr"]),
+         interval(x["sr_ci"]),show(x["p_exact"],4),show(x.get("p_holm"),4)] for x in tests]),
+       table(["比较","保留原有成功","新增题号","失去题号","聚类 95% 区间"],
+          [[name(x),pct(x["retention"]),ids(x["gained"]),ids(x["lost"]),interval(x["cluster_sr_ci"])] for x in tests]),
+       "### 成功率差主要出现在哪个环节",
+       table(["比较","对照进入数","新方案进入数","进入后成功率变化","进入率分量","进入后成功分量","总变化"],
+         [[name(x),x["entered0"],x["entered1"],pct(x["conversion0"])+" → "+pct(x["conversion1"]),
+            "—" if x["entry_component"] is None else diff(100*x["entry_component"],2),
+            "—" if x["conversion_component"] is None else diff(100*x["conversion_component"],2),
+            diff(100*x["delta_sr"],2)] for x in ins["decomposition"]]),
+       "成功率等于进入率乘以进入后的成功比例。将进入率的变化乘以两组进入后成功比例的平均值，将进入后成功比例的变化乘以两组进入率的平均值，两个分量相加恰为成功率差。后三列单位为百分点。该分解只描述差异出现的环节，物体识别、运动和时间预算都可能影响两个分量。",
+       "### 效率、风险与代价的变化",
+       table(["比较","Δ SPL 百分点","Δ 碰撞百分点","均成功题 Δ 路程 m","均成功题 Δ 用时 s","每题 Δ 请求","每题 Δ 元"],
+          [[name(x),diff(100*x["delta_spl"]),diff(100*x["delta_collision"]),diff(x["both_path_m"]),
+            diff(x["both_wall_s"]),diff(x["delta_vlm_calls"]),diff(x["delta_cost_cny"],5)] for x in tests]),
+       *p["statistics"]]
+
+
+def mechanism(d,ins,p):
+    t=d["totals"]
+    data={k:v for k,v in t.items() if k!="A4-fixed"}
+    name=lambda k:label(k,d["winner"])
+    result=["## 4　提示词改进和拒选恢复",
+       "### 首次选点、纠错和补看",
+       table(["方案","有候选的提议","首次有效选点","首次双空","纠错合格","重试选中","两次均无效","主动补看","复核动作"],
+        [[name(k),v["opportunity_total"],frac(v["first_valid_total"],v["opportunity_total"]),
+          v["first_null_total"],frac(v["retry_valid_total"],v["retry_total"]),v["retry_pick_total"],
+          v["reject_total"],v["look_total"],v["check_total"]] for k,v in data.items()]),
+       "首次双空指存在候选但回复中航点和目标都显式为 null。两次均无效要求提议请求都收到 HTTP 200 且回复未通过校验，可能是格式或内容问题。服务不可用另做基础设施调查。纠错合格只表示重试通过校验，不能当作已经移动。",
+       table(["方案","模型直接派发","评分排序派发","评分改选","既有几何回退","接近目标","触发接管","有样条且移动"],
+          [[name(k),v["model_move_total"],v["score_move_total"],v["score_changed_total"],v["geometric_move_total"],
+           v["approach_total"],v["triggered_total"],v["moved_total"]] for k,v in data.items()]),
+       "首次有效选点只算模型给出的有效候选编号。评分派发由确定的分数排序产生，报告目标后接近目标、程序回退和补看各有独立计数。动作表中的有效移动要求已产生实际样条，且从本次首帧到下次首帧或任务结束至少移动 0.5 米。每行描述一个方案，列不一定互斥。"]
+    for k in ("P1","P3"):
+        if k not in t or "A4" not in t:
+            continue
+        a,b=t[k],t["A4"]
+        if a["first_pick_rate"] is not None and b["first_pick_rate"] is not None:
+            result.append(f"{name(k)} 相对 A4-EGO 的首次选点率变化 {pp(a['first_pick_rate']-b['first_pick_rate'])}，"
+                f"实际成功率变化 {pp(a['sr']-b['sr'])}。各方案的观测数与候选组成可能不同，首次选点率是条件描述。")
+    subset=[k for k in ("B1","B9") if k in data]
+    if subset:
+        result.extend(["### B1 与 B9 的实际作用",
+          table(["附加机制","触发题 / 任务","触发 / 主观测","拒选后派发 / 拒选","拒选后移动 / 拒选","脱困","候选改选","终止前补看","触发题成功"],
+           [[name(k),frac(v["hit_policy_total"],v["n"]),frac(v["triggered_total"],v["scans_total"]),
+              frac(v["repair_total"],v["reject_total"]),frac(v["repair_move_total"],v["reject_total"]),
+              v["escape_total"],v["terminal_alternative_total"],v["terminal_look_total"],
+              frac(ins["arms"][k]["hit_and_stop"],v["hit_policy_total"])] for k in subset for v in [data[k]]]),
+          "只有实际改变动作才算触发。拒选后派发和局部脱困可能对应同一个动作，触发总数按观测去重。没有双次无效回复时，恢复率记为未定义。附加机制只介入决策终止，不能消除所有局部规划失败。"])
+        result.extend(v for v in p["story"]["readout"] if v.startswith(("B1 ","B9 ")))
+        result.append(table(["方案","子集","题数","新增成功","失去成功","平均 Δ 路径 m","平均 Δ 调用"],
+           [[name(k),title,m["n"],ids(m["gained"]),ids(m["lost"]),diff(m["path"]),diff(m["calls"])]
+             for k in subset for key,title in [("active","实际触发"),("inactive","未触发")] for m in [ins["arms"][k][key]]]))
+    return result
+
+
+def search(d,ins,p):
+    t={k:v for k,v in d["totals"].items() if k!="A4-fixed"}
+    arm=lambda k:label(k,d["winner"])
+    return ["## 5　探索、识别和局部规划",
+      "### 模型调用与实际运动",
+      table(["方案","提议请求","复核请求","平均请求耗时 s","模型耗时占比","用时第 90 百分位 s","有样条的回合","实测减估计里程 m"],
+         [[arm(x["arm"]),x["proposal_calls"],x["verifier_calls"],show(x["latency_per_call_s"],2),
+           pct(x["model_share"]),show(x["q90_wall_s"]),x["motion_trials"],show(x["path_delta_m"],2)] for x in ins["efficiency"]]),
+      "实测减估计里程为按 AirSim 仿真世界位置累加的路程减去按机载估计里程计累加的路程，再对回合取平均。两种轨迹的噪声和采样方式不同，实际计分始终采用前者。",
+      "### 观察新空间与重复访问",
+      table(["方案","平均新增面积 m²","新增 m² / m","最近接近量 / m","回访率","连续原地复看","回环","平均净接近 m"],
+       [[arm(k),show(g.get("added_m2")),show(g.get("area_per_m"),2),show(g.get("progress_per_m"),3),pct(g["repeat_rate"]),
+         g["consecutive_repeat_total"],g["cycle_total"],show(g["net_progress_m"])] for k,g in t.items()]),
+      "以每次观测的已见网格投到同一水平坐标，合并后扣除首帧面积，跨回合面积总和除以总实飞长度。地图估计误差会影响覆盖统计。单位里程最近接近量为起点距离减全程最近距离的总和除以总路长。净接近量为起点距离减最终距离，可能为负。",
+      "水平位置与任一更早观测相距不超过 2.5 米记作回访，分母为各题首观测之后的观测数。与紧邻上次的距离在阈值内记作连续复看。回到更早位置且最近两次中至少有一次离开阈值记作回环。这里包括有意目标复核。",
+      "### 报告目标之后",
+      table(["方案","报告目标的任务","已复核位置数","误差中位 m","误差 >20 m","进入未成","其中无报告","进入后成功"],
+        [[arm(k),frac(g["has_report_total"],g["n"]),g["target_reports_total"],show(ins["arms"][k]["prediction_m"]),
+           frac(g["far_reports_total"],g["target_reports_total"]),g["missed"],ins["arms"][k]["no_report"],
+           pct(g["stop_given_enter"])] for k,g in t.items()]),
+      "定位误差使用已进入决策的三维预测与最近标注位置的距离。误差大可能涉及语义身份、深度投影、定位或标注范围。没有人工逐帧标注，不能将其解释成视觉检测的准确率或召回率。",
+      "### 指令真正被执行了吗",
+      table(["方案","局部规划次数","通过率","收到样条","未知区拒绝","补看后下一次规划成功","深度帧通过","深度帧丢弃"],
+        [[arm(k),g["plans_total"],pct(g["plan_rate"]),g["bsplines_total"],g["unknown_plans_total"],
+          g["unknown_recovered_total"],g["depth_frames_total"],g["dropped_total"]] for k,g in t.items()]),
+      "规划通过率的分母是局部规划尝试次数。跟踪时可继续收到新样条，因此样条条数可以多于通过的规划请求。局部规划的换角度观测只为完善近场地图，区别于提示或接管触发的任务相机补看。"]
+
+
+def failure_notes(d,ins,p):
+    w=d["winner"]
+    points=ins["alignment"]
+    fig=["## 6　失败分析和坐标核对","![按最终终止原因统计失败回合](plots/failures.svg)",
+      table(["方案","未成功数","最常见的终止细节","进入过范围后的失败环节"],
+         [[label(k,w),d["totals"][k]["n"]-d["totals"][k]["success"],top(a["detail"]),top(a["missed_reason"])]
+          for k,a in ins["arms"].items()]),
+      "最后的终止码只能说明程序在哪里停下。目标预测偏离、候选质量不佳或局部地图不完整，可能早于最后一次规划失败。单题重放时，先核对指令和第一处行为分叉，再看是否实际产生了可跟踪轨迹。"]
+    if ins["planner"]:
+        fig.append("局部规划类失败的主要细节包括"+top(ins["planner"],5)+"。可用逐次规划表确认失败前是否已有成功轨迹和重新规划。")
+    if points["n"]:
+        fig.extend(["### 相对位移与航向注册",*[z for z in p["story"]["readout"] if "拟合角" in z],
+          "对每条有效轨迹，先在同一起点对齐，按水平位置最小二乘拟合单个旋转角。"
+          f"初始航向注册角中位数为 {show(points['reg'],2)}°，按位置拟合的尺度比中位数为 {show(points['scale'],4)}，"
+          f"注册角与拟合角相加后的残余角中位数为 {show(points['scale_delta'],2)}°。校正旋转后的水平误差中位数为 {show(points['fit_error'],3)} 米。",
+          f"末端位置误差中位数为 {show(points['median_error'],2)} 米。按导航估计坐标和仿真实测坐标分别检查终点是否在 20 米内，"
+          f"两者在 {points['switches']}/{ins['all_n']} 个回合上不同。所有主评分均以实测位置为准。"
+          "该偏差提示需要分开核对姿态航向、里程计位移和图像投影。它无法单独证明某个传感器或模型是根因。"])
+    return fig
+
+
+def casebook(d,selection):
+    rows={(r["episode"],r["arm"]):r for r in d["rows"]}
+    text=["## 7　典型任务回放",
+          "第 29、4、16、25、45 题在早期核查时选取，用于解释真实差异。其余例子按触发、胜负变化和最近距离等规则选取，可能与前述示例重叠。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
+    for c in selection:
+        ep=c["episode"]
+        sub=d["subjects"][str(ep)]
+        text.extend([f"### 第 {ep:02d} 题　{sub['name']} · {c['title']}",c["why"],
+                     f"![任务 {ep} 的路线对照](plots/case-{ep:02d}.svg)"])
+        block=[]
+        for k in c["arms"]:
+            r=rows[ep,k]
+            block.append([label(k,d["winner"]),stop_reason(r),show(r["path_m"]),show(r["closest_m"]),show(r["dts"]),
+                          r["vlm_calls"],pct(r["spl"])])
+        text.append(table(["组别","结果","路径 m","最近 m","最终 m","调用","SPL"],block))
+        for k in c["arms"]:
+            marks=[s for s in d["steps"] if s["arm"]==k and s["episode"]==ep and s["triggered"]]
+            if marks:
+                a=marks[0]
+                desc="拒选恢复" if a["repair"] else "局部脱困" if a["escape"] else "补看" if a["terminal_look"] else "改选"
+                text.append(f"{label(k,d['winner'])} 的首次介入发生在 {a['step']}，动作为{desc}。"
+                    f"到下次观测或终点时位移 {show(a['step_distance_m'])} 米，距目标的净变化为 {diff(-a['net_progress_m'])} 米，负数代表更近。")
+    return text
+
+
+def record(d,ins,p,out):
+    costs=d["ops"]
+    text=["## 8　执行完整性与费用",*p["auditNotes"]]
+    if costs:
+        text.extend(["![三路动态并发的实际占用](plots/slots.svg)",
+            f"独立任务启动 {costs['launches']} 次，包括 {costs['completed']} 个计分回合和 {costs['infra']} 次基础设施异常。"
+            f"首个正式任务到最后一个任务结束共 {show(costs['run_hours'],2)} 小时，累计占用 {show(costs['slot_hours'],2)} 个槽位小时。"
+            "这段墙钟跨度不包含部署和最后数据核验。异常尝试费用也纳入总预算。",
+            table(["实际同时运行数","重叠时长 h","CPU 中位 %","GPU 中位 %","显存中位 MiB","温度中位 ℃"],
+             [[n,show(costs["by_slots_s"].get(str(n),0)/3600,2),*(show(costs["load_by_slots"][k].get(str(n))) for k in
+                  ("cpu_pct","gpu_pct","vram_mib","temp_c"))] for n in (1,2,3)]),
+            "槽位由队列动态分配。持续资源压力或重复基础设施故障触发降档，满足稳定和余量要求后逐档回升。前期增加了对再降档的保护，待上次并发下降生效后再判断 CPU 压力。起飞前还检查端口能否复用，避免把上一个进程的端口等待计成一次导航尝试。"])
+    text.extend(["第 23 题曾因模拟高度估计未稳定而被拒绝解锁，在接入观测和计分前增加地面等待。另按历史首帧下视深度中心检查架高表面，按同一题的固定启动配置放置未解锁仿真机。第 11 题有上方遮挡，先从侧方净空位置上升，再在启动阶段按里程计回到原定位置。没有改变场景、关闭碰撞、放宽起点检查或重置计分中的位置。",
+       "这些调整在调度和开始计分之前生效。封存程序标识为 `"+d["audit"]["revision"]+"`。已完成的有效失败从不因得分低而重跑。"])
+    if (out/"audit/shutdown.json").is_file():
+        shutdown=read(out/"audit/shutdown.json")
+        text.append(shutdown["summary"])
+    return text
+
+
+def save(out,dest,data,details,selection,packet,public=False):
+    completed=data["audit"]["complete_matrix"]
+    heading=TITLE if completed else "CabinLake 连续导航阶段核查"
+    viewer="index.html" if public else "交互式报告.html"
+    txt=["# "+heading,"[打开交互式报告]("+viewer+")　·　[逐题比较表](summary/trials.csv)　·　[统计检验](summary/contrasts.csv)"]
+    txt+=leading(data,details,packet)+design(data,details,packet)+outcome(data,details,packet)
+    txt+=comparisons(data,details,packet)+mechanism(data,details,packet)+search(data,details,packet)
+    txt+=failure_notes(data,details,packet)+casebook(data,selection)+record(data,details,packet,out)
+    txt+=["## 9　下一次验证优先级",*(str(i+1)+". "+v for i,v in enumerate(packet["story"]["advice"]))]
+    txt.append("### 证据入口")
+    txt.extend(["- [六组对照汇总](summary/groups.csv)　[历史离散明细](summary/historical.csv)　[失败频数](summary/failures.csv)",
+                "- [按题配对](summary/pairs.csv)　[接管子集](summary/interventions.csv)　[坐标诊断](summary/alignment.csv)"])
+    if public:
+        txt.append("公开版保留了计分表和脱敏轨迹。原始图像、模型回执、完整执行日志和数据库仅在受控存档中保留。")
+    else:
+        txt+=["- [逐次观测](summary/observations.csv)　[规划请求](summary/plans.csv)　[费用明细](summary/invoices.csv)",
+              "- [核验记录](summary/validation.json)　[压缩分卷目录](bundles/parts.json)　[研究过程](status/progress.md)"]
+    output=dest/("README.md" if public else "综合研究报告.md")
+    output.write_text("\n\n".join(txt).strip()+"\n",encoding="utf8")
+
+
+def build(out,preview=False,public=None):
+    d,i,cases,p=run(out,preview,public)
+    dest=out/("audit/preview" if preview else "")
+    save(out,dest,d,i,cases,p)
+    if public:
+        (public/"plots").mkdir(exist_ok=True)
+        (public/"summary").mkdir(exist_ok=True)
+        for name in ["outcomes","paired","slots","failures",*(f"case-{v['episode']:02d}" for v in cases)]:
+            src=dest/"plots"/(name+".svg")
+            if src.exists():
+                shutil.copyfile(src,public/"plots"/src.name)
+        for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
+                     "action_sources","candidate_counts","strata","validation_errors","decomposition",
+                     "efficiency","entry_pairs","prior_outcomes","semantic_scores"):
+            src=dest/"summary"/(name+".csv")
+            if src.exists():
+                shutil.copyfile(src,public/"summary"/src.name)
+        save(out,public,d,i,cases,p,True)
+
+
+if __name__=="__main__":
+    a=argparse.ArgumentParser(description=__doc__)
+    a.add_argument("out",type=Path)
+    a.add_argument("--preview",action="store_true")
+    a.add_argument("--public",type=Path)
+    x=a.parse_args()
+    build(x.out,x.preview,x.public)

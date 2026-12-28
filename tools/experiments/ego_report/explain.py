@@ -1,0 +1,181 @@
+"""Result-dependent captions used by the manuscript, plots and local viewer."""
+from collections import Counter
+from .insights import FAIL,CAUSES,ORDER,LIVE,NAMES
+
+COLORS={"A4-fixed":"#697779","A4":"#2b5381","P1":"#077563","P3":"#ac500b","B1":"#6951a2","B9":"#a83655"}
+SHORT={"A4-fixed":"离散 A4","A4":"A4-EGO","P1":"P1-EGO","P3":"P3-EGO","B1":"B1","B9":"B9"}
+
+
+def show(n,digits=1):
+    return "—" if n is None else f"{n:,.{digits}f}"
+
+
+def pct(n,digits=1):
+    return "—" if n is None else f"{n*100:.{digits}f}%"
+
+
+def diff(x,digits=1):
+    if x is None:
+        return "—"
+    return (f"{x:+.{digits}f}" if abs(x)>=.5*10**(-digits) else f"{0:.{digits}f}").replace("-","−")
+
+
+def pp(x):
+    return diff(100*x)+" 个百分点" if x is not None else "—"
+
+
+def interval(bounds,scale=100.,digits=1):
+    if not bounds or None in bounds:
+        return "—"
+    return " 至 ".join(show(x*scale,digits) for x in bounds)
+
+
+def label(k,winner=None):
+    if k in ("B1","B9") and winner:
+        return winner+" + "+k
+    return SHORT.get(k,k)
+
+
+def stop_reason(r):
+    if r["sr"]:
+        return "成功停下"
+    category=FAIL.get(r["failure"],"其他")
+    detail=CAUSES.get(r["detail"],r["detail"] or r["reason"])
+    return category if category==detail else category+" · "+detail
+
+
+def plain(k):
+    return NAMES.get(k,k)
+
+
+def relation(x,subject="成功数"):
+    return (subject+"持平" if not x else subject+("多" if x>0 else "少")+str(abs(x))+" 题")
+
+
+def select_basis(freeze):
+    fields=[("success","成功数",1),("collisions","碰撞数",-1),("spl","SPL",1),
+            ("cost_cny","模型费用",-1),("calls","模型调用次数",-1)]
+    if not freeze:
+        return "待定"
+    s=freeze["scores"]
+    group=list(s)
+    for k,n,d in fields:
+        best=max(s[x][k]*d for x in group)
+        group=[x for x in group if s[x][k]*d==best]
+        if len(group)==1:
+            return n
+    return "预定组别顺序"
+
+
+def narrative(d,ins):
+    t=d["totals"]
+    winner=d["winner"]
+    complete=d["audit"]["complete_matrix"]
+    brief,more,advice=[],[],[]
+    tests=d["tests"]
+    if not complete:
+        brief.append("当前只汇总已校验的 "+str(ins["all_n"])+" 个连续回合，缺失格子不参加配对。此页用于核查，不能给出最终排名。")
+    if winner:
+        basis=select_basis(d["freeze"])
+        chosen=t[winner]
+        count=chosen["success"]
+        tie=[k for k in ("A4","P1","P3") if t[k]["success"]==count]
+        prefix=("、".join(tie)+" 的成功数并列，依据"+basis+"选定 "+SHORT[winner]) if len(tie)>1 else \
+               (SHORT[winner]+" 成功数最高")
+        brief.append(prefix+f"。它完成了 {count}/51 题，成功率 {pct(chosen['sr'])}，碰撞 {chosen['collisions']} 次。第二阶段用这 51 条记录作 B0。")
+    if complete and winner:
+        main=[r for r in tests if r["phase"]=="prompts" and r["base"]=="A4"]
+        b=[r for r in tests if r["phase"]=="recovery"]
+        brief.append("相对连续原始提示 A4，"+"，".join(
+            r["arm"]+" "+relation(r["wins"]-r["losses"]) for r in main)+"。")
+        brief.append("与冻结的 "+winner+" 相比，"+"，".join(r["arm"]+" "+relation(r["wins"]-r["losses"]) for r in b)+"。")
+        external=t["A4-fixed"]
+        base=t["A4"]
+        more.append(f"只看 A4，离散历史记录成功 {external['success']}/51，连续方案成功 {base['success']}/51，差 {pp(base['sr']-external['sr'])}。执行、观测时序和停止预算同时变化，这个差值无法单独归因于 EGO。")
+        for r in b:
+            k=r["arm"]
+            a=ins["arms"][k]
+            s=a["active"]
+            off=a["inactive"]
+            more.append(f"{k} 在 {s['n']}/51 题实际接管。触发的题里多救回 {len(s['gained'])} 题、丢失 {len(s['lost'])} 题，"
+                        f"未触发的题也有 {len(off['gained'])} 题从失败变成成功、{len(off['lost'])} 题反向变化。"
+                        "同题只跑一次，不能把全部差额归为接管效果。")
+        significant=[r for r in tests if r.get("p_holm",1)<.05]
+        if significant:
+            more.append("按两阶段分别做 Holm 校正后，"+"、".join(label(r["arm"],winner)+" 对 "+label(r["base"],winner)
+                    for r in significant)+" 的成功率差异达到 0.05 阈值。方向见配对表，仍需独立任务复验。")
+        else:
+            more.append("在这 51 题上，两个阶段各自校正后均没有成功率差异达到 0.05 阈值。选优用于本次调度，现有样本无法证明方案在其他场景也更好或效果相同。")
+        opt=max((winner,"B1","B9"),key=lambda k:(t[k]["success"],-t[k]["collisions"],t[k]["spl"],-t[k]["cost_total"],-t[k]["calls_total"]))
+        if opt==winner:
+            advice.append("下次优先保留 "+SHORT[winner]+" 作为参照。按本轮排序，两个附加模块均未超过它，先定位未成功的阶段。")
+        else:
+            delta=t[opt]["success"]-chosen["success"]
+            advice.append("下次把 "+label(opt,winner)+" 与冻结的 "+winner+" 并列复验。按本轮排序前者靠前，"
+                         +relation(delta)+"，碰撞数为 "+str(t[opt]["collisions"])+" 对 "+str(chosen["collisions"])+"。在独立场景确认之前保留原对照。")
+    failures=ins["failures"]
+    if failures:
+        key,num=next(iter(ins["causes"].items()))
+        brief.append(f"连续组共 {failures} 个失败回合，其中 {num} 个以“{FAIL.get(key,key)}”结束，占失败的 {pct(num/failures)}。这是终止位置，根因可能更早。")
+    frame=ins["alignment"]
+    if frame["n"]:
+        more.append(f"取水平离起点至少 5 米的 {frame['n']} 条轨迹，估计地图转到仿真世界的拟合角中位数为 {show(frame['angle'],2)}°。按注册地图计算的水平位置均方根误差中位数为 {show(frame['base_error'],2)} 米，只看原始里程计相对位移时为 {show(frame['relative_error'],2)} 米。两者都只用于离线诊断。")
+    if ins["planner"]:
+        key,n=next(iter(ins["planner"].items()))
+        advice.append("把局部规划与语义判断分开验证。先复查终止细节“"+CAUSES.get(key,key)+"”的 "+str(n)+" 条记录，比较规划耗时、已知空间与目标点可行性，并按当时并发分层。保留未知区拦截。")
+    advice.append("用无目标标注的正交位移和转向检查里程计坐标、机体航向与相机外参。对齐后重新冻结配置，再做新实验，保留本轮原始评分。")
+    advice.append("纳入独立场景和重复种子。预先指定成功率与碰撞边界，优先复验同题胜负相反、曾进范围却未停下及触发接管的样本。")
+    return dict(brief=brief,readout=more,advice=advice)
+
+
+def cases(d):
+    """Fixed explanatory examples plus deterministic searches for help and harm."""
+    winner=d["winner"]
+    grouped={(r["arm"],r["episode"]):r for r in d["rows"]}
+    all_live=[r for r in d["rows"] if r["arm"] in LIVE]
+    selected=[]
+    seen=set()
+    def add(ep,pair,caption,explain):
+        pair=[k for k in pair if (k,ep) in grouped]
+        if not pair or ep in seen or not set(pair)&set(LIVE):
+            return
+        seen.add(ep)
+        selected.append(dict(episode=ep,arms=pair,title=caption,why=explain))
+    add(29,["A4","P3","P1"],"停在范围内，也可能走了远路",
+        "对照第一次选点、模型复核后的目标位置和最终路径。P3 首次确认的框接近画面右缘，不能仅凭框的位置判定误差原因。")
+    add(4,["A4","P3","P1"],"四个候选，两次空选",
+        "A4 在距目标约 18 米时有四个候选，两次都以看不到目标为由返回空值。P1 重试后继续移动，最终因局部规划中止而失败。P3 在另一条路径上复核后停下。")
+    add(16,["A4","P3","P1"],"两次估计一致，也可能停错位置",
+        "任务指向蓝白格桌布、绿色桌腿的桌子。A4 最后一次下视框落在黄色矩形物和木板附近，复核却报告了蓝白桌布，两次预测都偏离标注约 103 米。P3 的前视画面可见格纹和绿腿，最终距目标约 2.2 米。")
+    if winner:
+        for status,title in ((1,"接管组新增成功"),(-1,"原本成功的任务在接管组失败"),(0,"触发后两边结果相同")):
+            rows=[r for r in all_live if r["arm"] in ("B1","B9") and r["hit_policy"] and
+                  r["sr"]-grouped[winner,r["episode"]]["sr"]==status and r["episode"] not in seen]
+            if rows:
+                r=min(rows,key=lambda x:(-x["policy_move"],x["episode"],x["arm"]))
+                add(r["episode"],[winner,r["arm"]],title,
+                    "按实际接管后的有效移动次数降序选取。注意第一次介入前轨迹是否已经分叉。")
+        for k in ("B1","B9"):
+            if any(k in c["arms"] for c in selected):
+                continue
+            rr=[r for r in all_live if r["arm"]==k and r["hit_policy"] and r["episode"] not in seen]
+            if rr:
+                x=min(rr,key=lambda x:(-x["policy_move"],x["episode"]))
+                add(x["episode"],[winner,k],plain(k)+"的实际动作","检查回退是补看、改选还是只出现了动作指令。")
+    for status,title in ((1,"改变提示后新增成功"),(-1,"原始提示保住了这道题")):
+        contrasts=[r for r in all_live if r["arm"] in ("P1","P3") and ("A4",r["episode"]) in grouped
+                   and r["episode"] not in seen and r["sr"]-grouped["A4",r["episode"]]["sr"]==status]
+        if contrasts:
+            r=min(contrasts,key=lambda x:(x["episode"],x["arm"]))
+            add(r["episode"],["A4",r["arm"]],title,"取任务编号最小的未展示胜负差异，比较同一起点的行动与终止原因。")
+    nontrivial=[r for r in all_live if r["osr"] and not r["sr"] and not r["start_inside"] and r["episode"] not in seen]
+    if nontrivial:
+        x=min(nontrivial,key=lambda r:(r["closest_m"],r["episode"]))
+        add(x["episode"],[x["arm"],"A4-fixed"],"进入范围仍未得分","选取最近距离最小的漏停样本。进入 20 米范围仅满足距离条件。")
+    collisions=[r for r in all_live if r["collision"] and r["episode"] not in seen]
+    if collisions:
+        x=min(collisions,key=lambda r:(r["episode"],r["arm"]))
+        add(x["episode"],[x["arm"],"A4-fixed"],"碰撞中断","取编号最小的未展示碰撞记录。历史离散对照只标出记录的落点。")
+    add(25,["A4","P1","P3"],"同为规划中止，最后一次拒绝各不相同","比较局部规划等待超时、未知空间和样条约束。")
+    add(45,["A4","P1","P3"],"共同成功的起点","三套提示都找到目标，在接近后复核并停下。")
+    return selected

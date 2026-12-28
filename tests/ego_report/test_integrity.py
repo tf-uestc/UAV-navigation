@@ -20,6 +20,7 @@ from tools.experiments.ego_report.stats import exact, bootstrap, holm, paired, w
 from tools.experiments.ego_report.evidence import safe, push, description, unpack, sources, sha
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
+from tools.experiments.ego_report.breakdown import decompose
 from tools.experiments.ego_support.ready import admission, extended
 from tools.experiments.ego_support import dispatch
 from tools.experiments.ego_support import ready, surface
@@ -27,6 +28,16 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_entry_times_stop_given_entry(self):
+        a,b=(11,4,3),(11,6,6)
+        x=decompose(a,b)
+        self.assertAlmostEqual(x["delta_sr"],3/11)
+        self.assertAlmostEqual(x["delta_sr"],x["entry_component"]+x["conversion_component"])
+        self.assertAlmostEqual(x["entry_component"],-decompose(b,a)["entry_component"])
+        self.assertIsNone(decompose((11,0,0),b)["conversion_component"])
+        with self.assertRaises(ValueError):
+            decompose((11,1,2),b)
+
     def test_unscored_clearance_only(self):
         def factory(*a):
             return dict(Vehicles=dict(Drone_1=dict(VehicleType="PX4Multirotor",Z=0,X=1.,Y=2.)))
