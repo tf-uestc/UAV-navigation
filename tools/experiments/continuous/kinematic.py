@@ -118,20 +118,35 @@ def exercise(stack, out, climb):
                 act([0., 0., 0.])
             time.sleep(.6)
             assert np.linalg.norm(p-origin-delta) < .22
+        before = p.copy()
         try:
             planner.follow(origin+[4.86, .15, route[-1][2]], 0., check, act)
         except NoPlan as exc:
             blocked = str(exc)
         else:
             raise AssertionError("wall crossing must be rejected")
-        assert max(row[1] for row in path) < 4.05 and blocked in (
+        # Beyond a wall, EGO may keep searching for a detour up to the time limit.
+        # Separately require a positive occupancy rejection *on* the wall itself.
+        assert np.linalg.norm(before-p) < .02 and max(row[1] for row in path) < 4.05
+        assert blocked in (
             "occupied_trajectory", "unknown_trajectory", "outside_known_map", "emergency_stop",
-            "planning_failed", "failed_to_generate_trajectory", "invalid_or_occupied_goal")
+            "planning_failed", "failed_to_generate_trajectory", "invalid_or_occupied_goal",
+            "planner_timeout", "planning_deadline")
+        time.sleep(.5)
+        try:
+            planner.follow(origin+[4.4, .15, route[-1][2]], 0., check, act)
+        except NoPlan as exc:
+            occupied = str(exc)
+        else:
+            raise AssertionError("occupied endpoint accepted")
+        assert occupied in ("invalid_or_occupied_goal", "occupied_trajectory")
+        assert np.linalg.norm(before-p) < .02
         resets = sum(e["event"] == "map_reset" for e in journal.rows)
         assert resets >= (2 if climb else 1)
         result = dict(backend="AirSim EGO binding / synthetic kinematics", samples=len(path),
                       map_sessions=resets, goals=route, camera_offset_m=EGO_OFFSET,
-                      successful_goals=len(route), blocked=blocked,
+                      successful_goals=len(route), blocked=blocked, occupied=occupied, obstacle_motion_m=float(np.linalg.norm(before-p)),
+                      reobservations=sum(e["event"] == "replan" for e in journal.rows),
                       last_position=(p-origin).tolist(), wall_x=4.4,
                       end_s=path[-1][0], airsim_rendered=False, controller_connected=False)
         write_json(out/"summary.json", result)
