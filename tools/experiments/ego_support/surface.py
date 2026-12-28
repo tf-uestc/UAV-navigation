@@ -17,12 +17,18 @@ SHA=hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n",b"\n")).hexdigest
 # Use a level ridge instead of the steep centre slope at site 22.
 HEIGHTS={1:-7.4,3:-6.4,5:-8.2,9:-8.1,11:-4.5,22:-8.5,49:-3.3,50:-2.6}
 RIDGE=dict(z=-10.45,north=2.25,east=0.)
+# At 48 the first physics contacts do not settle. Offset only the unarmed
+# simulator onto a patch with small depth variation, then reverse the offset
+# at the prescribed start height using local odometry before registration.
+PATCH_48=dict(z=-.25,north=-.8,east=2.4)
 # An eave obstructs the vertical column at task 11. Undo this small lateral
 # clearance in the hover *before* registering the map and starting the recorder.
 OFFSET={11:(-.06,-.31)}
 
 
 def launch(ep):
+    if ep==48:
+        return dict(PATCH_48)
     if ep==22:
         return dict(RIDGE)
     if ep==41:
@@ -45,7 +51,7 @@ def profile(factory,site):
         v=config["Vehicles"]["Drone_1"]
         if (v["VehicleType"]!="PX4Multirotor" or v["Z"]!=0 or
                 not pose.ned[2]+.8<site["z"]<0 or
-                (site!=RIDGE and np.hypot(site["east"],site["north"])>.35)):
+                (site not in (RIDGE,PATCH_48) and np.hypot(site["east"],site["north"])>.35)):
             raise ValueError("unexpected preflight geometry")
         v.update(Z=site["z"],X=v["X"]+site["north"],Y=v["Y"]+site["east"])
         return config
@@ -119,9 +125,9 @@ def before_registration(base,site):
                 raise RuntimeError("no registered flight may be adjusted")
             start=time.monotonic()
             initial=self.local()[0].copy()
-            # The one longer pre-registration offset is fixed and verified
-            # against the unobstructed overhead column in the depth archive.
-            bound,limit,speed=(2.70,20.,.32) if site==RIDGE else (.75,10.,.18)
+            # Both longer offsets are fixed. Check their overhead clearance
+            # in the depth archive before commissioning each site.
+            bound,limit,speed=(2.70,20.,.32) if site in (RIDGE,PATCH_48) else (.75,10.,.18)
             while True:
                 self.check()
                 current=self.local()[0]

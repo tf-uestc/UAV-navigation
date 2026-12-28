@@ -107,6 +107,11 @@ class Integrity(unittest.TestCase):
         params=roof(None,"CabinLake",SimpleNamespace(ned=[1,2,-13.8]),"px4_sitl",True)
         self.assertEqual(params["Vehicles"]["Drone_1"]["X"],3.25)
         self.assertEqual(params["Vehicles"]["Drone_1"]["Z"],-10.45)
+        patch=surface.profile(factory,surface.launch(48))
+        u=patch(None,"CabinLake",SimpleNamespace(ned=[1,2,-13.8]),"px4_sitl",True)
+        self.assertAlmostEqual(u["Vehicles"]["Drone_1"]["Y"],4.4)
+        self.assertAlmostEqual(u["Vehicles"]["Drone_1"]["X"],.2)
+        self.assertAlmostEqual(u["Vehicles"]["Drone_1"]["Z"],-.25)
         tampered=surface.profile(factory,dict(surface.launch(22),north=2.27))
         with self.assertRaises(ValueError):
             tampered(None,"CabinLake",SimpleNamespace(ned=[1,2,-13.8]),"px4_sitl",True)
