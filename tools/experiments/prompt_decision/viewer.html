@@ -124,6 +124,10 @@ function secondary(){
  const sum=k=>data.reduce((n,r)=>n+Number(r[k]),0)
  const sub='<p class="caption">以下是看完结果后补做的检验。按已记录的状态比较，不改变正式结果或费用。</p>'
  let html=''
+ const sight=rows('visibility').filter(x=>x.band==='le2_5')
+ if(sight.length)html+=pane('补充检验 · 标注方向与实测深度相合时',sub+
+ table(['方案','相同状态','申请复核','框投影 ≤5 m','偏差 >10 m 或无深度','首步通过'],sight.map(r=>[caption(r.arm),r.n,r.check,r.near5,r.severe,r.supported_move]))+
+ '<p class="caption">仅在评分时，把标注点投回相机。若至少一个视图中该方向的深度中位数与预计距离相差不超过 2.5 m，纳入此表。物体可能被遮挡，场景表面也会碰巧满足条件。这里没有人工可见性标签。</p>')
  if(common.length)html+=pane('补充检验 · 只看四组都要移动的状态',sub+
  table(['方案','相同状态','首步通过','整段通过','首步重访','计划路程 m','潜在增益'],common.map(r=>[caption(r.arm),r.n,r.first,r.whole,r.revisit,num(r.length),num(r.gain)]))+
  '<p class="caption">依赖所有方案的动作筛选了子集。它有助于拆分差异来源，不能代表全部状态。</p>')

@@ -39,6 +39,8 @@ async function run() {
     await page.click('#go-design')
     const comparison=await page.locator('#pairs').textContent()
     assert.match(comparison,/204 → 185/)
+    assert.match(comparison,/标注方向与实测深度相合时/)
+    assert.ok(comparison.includes('P3 独立评分54178613'))
     assert.match(comparison,/偏好一致 148 次/)
     assert.match(comparison,/P3 评分145549/)
     for(const a of ['P1','P2','P3']) {

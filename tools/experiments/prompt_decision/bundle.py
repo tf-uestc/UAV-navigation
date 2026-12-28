@@ -85,7 +85,7 @@ def build(root, old, out, images):
                   (batch[a] for a in LABELS)]] for k,batch in sorted(bykey.items())]
     freeze = read(root/"protocol/freeze.json")
     sensitivity = {t:csv_rows(root/("tables/"+t+".csv")) for t in
-                   ("format-sensitivity", "shared-sites", "ranking-check", "score-audit")}
+                   ("format-sensitivity", "shared-sites", "ranking-check", "score-audit","visibility")}
     packet = dict(stats=stats, examples=examples, ledger=readout, sensitivity=sensitivity,
                   development=csv_rows(root/"tables/development.csv"),
                   prompts=templates(freeze["version"]), repairs=REPAIR, private=images, version=freeze["version"],
