@@ -1,4 +1,6 @@
 import json
+import os
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -16,7 +18,7 @@ BOX = dict(view=2, box=[11, 22, 33, 44])
 class Output(unittest.TestCase):
     def test_avoid_target_leak(self):
         for arm in ARMS:
-            for version in ["pilot", "v2"]:
+            for version in ["pilot", "v2", "v3"]:
                 ctx = dict(OBS, success=True, ground_truth="SECRET", next_frame="unseen_frame_9F71")
                 actual = prompt(ctx, arm, version)
                 self.assertNotIn("SECRET", actual)
@@ -132,6 +134,23 @@ class Receipts(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.invoke(client, cap=RESERVE-1)
         self.assertFalse(client.prompts)
+
+    def test_windows_reader_lock_does_not_rebill(self):
+        client = Mock([BASE])
+        original = os.replace
+        attempts = []
+
+        def replace(src, dest):
+            attempts.append(dest)
+            if len(attempts) == 2:
+                raise PermissionError("reader")
+            return original(src, dest)
+
+        with patch("os.replace", side_effect=replace):
+            self.assertEqual(self.invoke(client), (1, None))
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(len(client.prompts), 1)
+        self.assertEqual(bill(self.root)["pending"], 0)
 
     def test_transport_not_a_refusal(self):
         client = Mock([TimeoutError(), BASE])

@@ -19,8 +19,8 @@ from .prepare import public_input
 
 CAP = 23700000                       # 2.37 CNY after prior spend, in 1e-7 CNY
 RESERVE = 65000                      # per in-flight request, above 5k input + 650 output
-LIMIT = 820
-BUDGET = {"pilot": 2300000, "tune": 6200000, "test": CAP}
+LIMIT = 945
+BUDGET = {"pilot": 2300000, "tune": 6200000, "refine": 7100000, "test": CAP}
 ROOT = Path(__file__).resolve().parents[3]
 ALLOWED = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 
@@ -170,7 +170,7 @@ def run(args, auth):
     if digest(manifest) != read(root/"audit/source.json")["manifest_sha256"] or manifest["model"] != MODEL:
         raise RuntimeError("input set changed")
     groups = manifest["groups"]
-    labels = groups["main"]+groups["extra"] if phase == "test" else groups[phase]
+    labels = groups["main"]+groups["extra"] if phase == "test" else groups["tune" if phase == "refine" else phase]
     labels = list(labels)
     random.Random(5109).shuffle(labels)
     scope = [(k, ARMS[i % 3:]+ARMS[:i % 3]) for i, k in enumerate(labels)]
@@ -182,10 +182,11 @@ def run(args, auth):
         return
     if git("branch", "--show-current") != "feat/prompt-decision":
         raise RuntimeError("expected study branch")
-    if (phase == "pilot") != (args.version == "pilot"):
+    expected = {"pilot": "pilot", "tune": "v2", "refine": "v3"}
+    if phase in expected and args.version != expected[phase]:
         raise ValueError("separate pilot and tuned versions")
     if phase != "pilot":
-        prior = "tune" if phase == "test" else "pilot"
+        prior = {"test": "refine", "refine": "tune", "tune": "pilot"}[phase]
         if not (root/"protocol"/(prior+"-complete.json")).is_file():
             raise RuntimeError("complete prior phase first")
     if phase == "test":

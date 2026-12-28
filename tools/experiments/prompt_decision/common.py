@@ -3,6 +3,7 @@ import csv
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 
 MODEL = "qwen3.8-omni-flash"
@@ -28,7 +29,16 @@ def save(p, data, immutable=False):
         return
     tmp = p.with_name(p.name+"."+str(os.getpid())+".tmp")
     tmp.write_bytes(raw)
-    os.replace(tmp, p)
+    # Windows may temporarily lock a file being inspected by a reader.
+    # Retry only the atomic rename. A persistence error must never resend an API call.
+    for delay in (.03, .08, .15, .25, .5, 1., 2., 3., None):
+        try:
+            os.replace(tmp, p)
+            break
+        except PermissionError:
+            if delay is None:
+                raise
+            time.sleep(delay)
 
 
 def table(p, rows):

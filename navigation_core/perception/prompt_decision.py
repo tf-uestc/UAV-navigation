@@ -3,7 +3,7 @@ import json
 import math
 
 STYLES = ("P1", "P2", "P3")
-VERSIONS = ("pilot", "v2")
+VERSIONS = ("pilot", "v2", "v3")
 REPAIR = {
     "json": "Use one valid JSON object, not an array or markdown. Close all brackets.",
     "site": "Invalid site. Decide where to search even when target=null. Use one exact allowed ID.",
@@ -20,8 +20,8 @@ def prompt(context, arm, version, fault=None):
         raise ValueError("unknown treatment")
     sites = context["candidates"]
     ids = [x["id"] for x in sites]
-    if version == "v2":
-        return revised(context, arm, ids, fault)
+    if version in ("v2", "v3"):
+        return revised(context, arm, ids, fault, version)
     common = (
         "Aerial visual search. Find: "+context["subject"]+"\n"
         "Two independent questions. (1) Is the specified object directly visible? "
@@ -52,7 +52,7 @@ def prompt(context, arm, version, fault=None):
     return common+extra+end
 
 
-def revised(context, arm, ids, fault):
+def revised(context, arm, ids, fault, version):
     # One decision as a whole object. Do not prime any actual site ID or location.
     text = (
         "Return ONE JSON object for this aerial search observation. No array, markdown or separate answers.\n"
@@ -83,6 +83,14 @@ def revised(context, arm, ids, fault):
             schema.update(scores={k:"<0.0..1.0>" for k in ids}, uncertain="<boolean>")
     text += ("Location "+json.dumps(context["location"])+". Candidates "+json.dumps(context["candidates"])+
              ". Valid IDs "+json.dumps(ids)+".\n")
+    if version == "v3":
+        text += ("Require identifiable object features matching the description. A plausible setting, "
+                 "a distant speck or unclear silhouette is insufficient. A claimed match MUST go in target, "
+                 "never only in landmarks. Enclose the object, not surrounding scenery. "
+                 "Return EVERY field in the template, including landmarks:[] if none.\n")
+        if arm == "P2":
+            text += ("CHECK requires both a target box and site=null. If no box, use SELECT or LOOK. "
+                     "If all directions are unsupported and another angle can help, use LOOK.\n")
     if fault:
         text += "Repair the last response. "+REPAIR[fault]+"\n"
     return (text+"Fill this single JSON object. Replace placeholders with typed values. Landmarks may be [] "
