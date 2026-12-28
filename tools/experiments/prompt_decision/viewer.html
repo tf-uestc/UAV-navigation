@@ -167,7 +167,9 @@ function pairs(){
 let caseKey='26-004', focusArm=winner, routeId=''
 function showCases(){
  const x=P.examples[caseKey], d=x.decisions[focusArm], ids=Object.keys(x.options), o=x.options[routeId||d.chosen]
- const select=opts(Object.fromEntries(Object.entries(P.examples).map(([k,s])=>[k,k+' · '+s.title])),caseKey)
+ const choices=list=>opts(Object.fromEntries(list.map(k=>[k,k+' · '+P.examples[k].title])),caseKey)
+ const rest=Object.keys(P.examples).filter(k=>!P.featured.includes(k))
+ const select='<optgroup label="精选案例">'+choices(P.featured)+'</optgroup>'+(!rest.length?'':'<optgroup label="其余状态 · 按题号">'+choices(rest)+'</optgroup>')
  let map='<div class="plot">'+(x.map?'<img alt="历史局部地图" src="'+x.map+'">':'')+'<svg viewBox="0 0 804 804" aria-label="以观察点为中心的历史候选路线">'
  if(!x.map)map+='<g stroke="#c2d2ce" fill="none">'+[80,160,240,320].map(r=>'<circle cx="400" cy="400" r="'+r+'"/>').join('')+'</g>'
  for(const [id,item] of Object.entries(x.options)){
@@ -183,10 +185,13 @@ function showCases(){
    if(d.box&&d.box.view===i){const [a,b,c,g]=d.box.box;overlay='<em style="left:'+a/10+'%;top:'+b/10+'%;width:'+(c-a)/10+'%;height:'+(g-b)/10+'%"></em>'}
    return '<div class="photo"><img alt="历史相机 '+i+'" src="'+p+'"><span>'+['前视','左视','右视','下视'][i]+'</span>'+overlay+'</div>'
  }).join('')+'</div><p class="caption">黄色框为当前方案报告的位置。没有目标框时只展示原图。</p>':tip('公开版提供路线与数值。原始视图和模型原话只保留在本机报告中。')
- $('cases').innerHTML='<div class="top"><div><h2>回到决策发生的那一刻</h2><p class="sub">编号前两位为题号，后三位为观测步号，从 000 开始。</p></div><select id="pickCase" aria-label="选择案例">'+select+'</select></div>'+
+ $('cases').innerHTML='<div class="top"><div><h2>回到决策发生的那一刻</h2><p class="sub">编号前两位为题号，后三位为观测步号，从 000 开始。'+(rest.length?'精选 8 例在前，其余按题号排列。也可从「记录」筛选后打开。':'')+'</p></div><select id="pickCase" aria-label="选择案例">'+select+'</select></div>'+
  '<div class="pane"><div class="row"><h2>'+e(x.subject)+' · '+e(x.title)+'</h2><span class="bet">'+modes[x.group]+'</span></div><div class="switch smallgap">'+arms.map(a=>{const r=x.decisions[a];return '<button class="action" data-arm="'+a+'" aria-pressed="'+(a===focusArm)+'">'+a+'　'+stateName[r.intent]+' '+e(r.chosen)+'<small>'+e(diag[r.verdict]||r.verdict)+'</small></button>'}).join('')+'</div>'+
  '<div class="line"></div><div class="duo"><div class="caseleft">'+photos+
  '<h3>'+caption(focusArm)+' 的回复</h3><div class="reason">'+(d.reason?e(d.reason)+'<br>':'')+
+ (d.calls>1?'<details><summary>首答未通过 · '+e(d.first_fault)+'</summary>首答编号 '+e(d.first_site||'空')+'　'+e(d.initial)+'</details>':'')+
+ (d.intent==='LOOK'?'补看原因　'+e(diag[d.source]||d.source)+' · '+(d.look_room?'单次预算足够':'单次预算不足')+' · 未执行<br>':'')+
+ (d.uncertain==null?'':'模型不确定标志　'+(d.uncertain?'是':'否')+'<br>')+
  '<b>'+d.calls+' 次请求</b> · 最后报告的编号 '+e(d.site||'空')+' · '+(d.error==null?'无有效目标投影':'投影误差 '+num(d.error)+' m')+
  (Object.keys(d.scores).length?'<br>独立评分　'+Object.entries(d.scores).map(([a,v])=>e(a)+' '+v).join('　'):'')+'</div></div>'+
  '<div><div class="filter"><b>核对候选路径</b>'+ids.map(id=>'<button data-route="'+e(id)+'" aria-pressed="'+(x.options[id]===o)+'">'+e(id)+'</button>').join('')+'</div>'+map+
@@ -194,6 +199,7 @@ function showCases(){
  (ids.length?table(['候选','路径 m','潜在增益','首步','整段'],Object.entries(x.options).map(([k,v])=>[e(k),num(v.length),v.gain,diag[v.fr]||v.fr,diag[v.full]||v.full])):tip('此状态没有候选航点。此时申请补看或复核都不会计作有效选点。'))+
  tip(caseKey==='26-004'?'这道题中三组都选了 A。第一步没有足够深度观测。切换到 C，第一步能通过，整段仍被拒绝。后续需要重新感知。':'这是原始历史前缀上的单次判断。地图路线与第一步为独立离线检查结果，没有采集新图。')+'</div>'
  $('pickCase').onchange=ev=>{caseKey=ev.target.value;routeId='';showCases()}
+ $('cases').querySelectorAll('img').forEach(img=>{img.onerror=()=>{img.alt='请将 gallery 文件夹与报告放在同一目录';img.title=img.alt}})
  document.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{focusArm=b.dataset.arm;routeId='';showCases()})
  document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{routeId=b.dataset.route;showCases()})
 }

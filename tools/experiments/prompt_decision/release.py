@@ -15,7 +15,8 @@ CSV_FILES = ("summary intervals billing development splits failures score-audit 
 PHASES = ("pilot", "tune", "refine", "test")
 DATA = ["tables/"+s+".csv" for s in CSV_FILES] + [
     "audit/source.json", "audit/check.json", "protocol/manifest.json", "protocol/freeze.json",
-    "tests/browser.txt", "tests/summary.json", "tables/states.csv", "prompts/repairs.json",
+    "tests/browser.txt", "tests/summary.json", "tests/replay.json", "tests/split-check.json","tables/states.csv",
+    "prompts/repairs.json","protocol/online-plan.csv",
     *("protocol/"+p+"-complete.json" for p in PHASES), *("prompts/"+p+"-v3.txt" for p in ARMS)]
 KEEP = ("group key arm nsites hist_success old_verified first_ok first_id final_id fallback retried "
         "retry_ok accepted intent source selected look_room first_supported full_supported near3 near5 near10 "
@@ -75,6 +76,9 @@ def check(public):
     require(keys["pilot"]<=keys["tune"],"pilot membership")
     require(not {k[:2] for k in keys["tune"]}&{k[:2] for k in keys["main"]},"task overlap")
     require(len(keys["main"]|keys["extra"]|keys["tune"])==230,"state overlap")
+    images=read(public/"tests/split-check.json")
+    require(images==dict(distinct_four_frames={g:len(keys[g]) for g in ("main","extra","tune")},
+                         main_tune=0,extra_tune=0,main_extra=0),"repeated four-view images")
     rows_by_id = defaultdict(dict)
     states = rows(public/"tables/states.csv")
     for r in states:
@@ -130,7 +134,15 @@ def check(public):
             require(total(cohort,"calls")==int(b["n"]) and total(cohort,"units")==Decimal(b["cost_cny"])*10**7,
                     "paid cohort mismatch")
     qa=(public/"tests/browser.txt").read_text(encoding="utf-8-sig").splitlines()
+    plan=rows(public/"protocol/online-plan.csv")
+    require(len(plan)==51 and {int(r["episode"]) for r in plan}==set(range(51)), "future plan tasks")
+    require(all(r["status"]=="planned" and {r["pair_1"],r["pair_2"]}=={"A4","P3"}
+                and {r["trio_1"],r["trio_2"],r["trio_3"]}=={"A4","P1","P3"} for r in plan),"arm balance")
+    require(sum(x["stage"]=="smoke" for x in plan)==3,"smoke stages")
     require(len(qa)==4 and all(" OK," in x and "0 external requests" in x for x in qa),"browser QA")
+    replay=read(public/"tests/replay.json")
+    require(not replay["mismatches"] and replay["completed_calls"]==audit["calls"] and
+            replay["paired_rows"]==len(states) and replay["new_requests"]==0,"local replay checks")
     winners=sorted((int(s["evidence5"])*-1,int(s["severe"]),int(s["calls"]),s["arm"])
                    for s in summaries if s["split"]=="main" and s["arm"]!="A4")
     print("checked",len(rows_by_id),"observations,",len(states),"rows,",

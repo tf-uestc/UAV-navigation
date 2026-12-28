@@ -49,12 +49,33 @@ async function run() {
     }
     await layout('prompt')
     await page.click('#go-cases')
-    for(const k of await page.locator('#pickCase option').evaluateAll(list=>list.map(x=>x.value))) {
+    const examples=await page.locator('#pickCase option').evaluateAll(list=>list.map(x=>x.value))
+    assert.equal(examples.length,isLocal?230:8)
+    for(const k of examples.slice(0,8)) {
       await page.selectOption('#pickCase',k)
       for(const a of ['P1','A4','P2','P3'])await page.click('[data-arm="'+a+'"]')
       await layout('case '+k)
       assert.equal(await page.locator('img').count(),isLocal?5:0)
       await page.evaluate(async()=>{for(const img of document.images) await img.decode()})
+    }
+    if(isLocal) {
+      const checked=await page.evaluate(async items=>{
+        for(const k of items){
+          const pick=document.querySelector('#pickCase')
+          pick.value=k
+          pick.dispatchEvent(new Event('change'))
+          const imgs=[...document.images]
+          if(imgs.length!==5||imgs.some(im=>!im.src.startsWith('file:')||!im.src.includes('/gallery/'+k+'/')))throw Error('missing '+k)
+          await Promise.all(imgs.map(im=>im.decode().catch(()=>{throw Error('image at '+k+' / '+im.alt)})))
+          if(document.documentElement.scrollWidth>innerWidth+1)throw Error('overflow '+k)
+          for(const a of ['P1','A4','P2','P3']) {
+            document.querySelector('[data-arm="'+a+'"]').click()
+            if(!document.querySelector('[data-arm="'+a+'"][aria-pressed="true"]'))throw Error('panel '+k)
+          }
+        }
+        return items.length
+      },examples.slice(8))
+      assert.equal(checked,222)
     }
     await page.selectOption('#pickCase','26-004')
     await page.click('[data-route="C"]')
@@ -62,6 +83,18 @@ async function run() {
     await page.evaluate(()=>document.querySelector('#cases').scrollIntoView())
     if(isLocal)await screenshot('case')
     await page.click('#go-audit')
+    for(const [k,n] of [['lost',20],['new',26],['all',183]]) {
+      await page.selectOption('#effect',k)
+      assert.ok((await page.innerText('#lines')).includes('共 '+n+' 个状态'))
+    }
+    if(isLocal) {
+      await page.fill('#search','02-009')
+      await page.click('[data-open="02-009"]')
+      await page.click('[data-arm="P1"]')
+      assert.ok((await page.innerText('#cases')).includes('首答未通过'))
+      await page.click('#go-audit')
+      await page.fill('#search','')
+    }
     await page.selectOption('#pool','all')
     assert.ok((await page.innerText('#lines')).includes('230 个状态'))
     await page.click('#next')
@@ -73,7 +106,7 @@ async function run() {
     await page.click('[data-open="26-004"]')
     assert.equal(await page.inputValue('#pickCase'),'26-004')
     assert.deepEqual(issues,[])
-    console.log(isLocal?'local':'portable',width,'OK, 5 tabs, 15 group/radius pairs, 8 cases, 0 external requests')
+    console.log(isLocal?'local':'portable',width,'OK, 5 tabs, 15 group/radius pairs, '+examples.length+' cases, 0 external requests')
     await page.close()
    }
   }

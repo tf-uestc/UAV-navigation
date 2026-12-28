@@ -36,15 +36,28 @@ def featured(rows, order):
     return cases
 
 
-def sample(f, key, heading, records, details, options, images):
+def local_asset(path, key, directory):
+    if not directory:
+        return data_uri(path)
+    if not re.fullmatch(r"[0-9]{2}-[0-9]{3}",key) or not re.fullmatch(r"map\.png|view[0-3]\.jpg",path.name):
+        raise ValueError("unexpected gallery asset")
+    out = directory/key/path.name
+    out.parent.mkdir(parents=True,exist_ok=True)
+    raw = path.read_bytes()
+    if not out.exists() or out.read_bytes()!=raw:
+        out.write_bytes(raw)
+    return "gallery/"+key+"/"+path.name
+
+
+def sample(f, key, heading, records, details, options, images, directory=None):
     v = read(f/"views.json")
     x, y, z, yaw = v["origin"]
     point = lambda p: [round(400+(p[0]-x)*8,2), round(400-(p[1]-y)*8,2)]
     out = dict(title=heading,subject=v["task"]["subject"].split(". Size")[0][:80],
                group=records["P1"]["group"], options={}, decisions={})
     if images:
-        out["map"] = data_uri(f/"map.png")
-        out["photos"] = [data_uri(f/("view%d.jpg" % j)) for j in range(4)]
+        out["map"] = local_asset(f/"map.png",key,directory)
+        out["photos"] = [local_asset(f/("view%d.jpg" % j),key,directory) for j in range(4)]
     for site in read(f/"choices.json"):
         label = site["id"]
         path = site["route"] or [[site["x"],site["y"]]]
@@ -59,6 +72,8 @@ def sample(f, key, heading, records, details, options, images):
         out["decisions"][arm] = dict(intent=r["intent"],chosen=r["selected"],site=r["last_site_raw"],
             verdict=r["diagnosis"],calls=r["calls"],box=d["target"],scores=d["scores"],
             error=r["error_m"], first_fault=r["first_fault"],source=r["source"],
+            first_site=r["first_site_raw"], uncertain=r["uncertain"], look_room=r["look_room"],
+            initial=d["initial_reason"] if images and r["retried"] else "",
             reason=d["reason"] if images else "")
     return out
 
@@ -69,7 +84,9 @@ def templates(version):
     return {arm:prompt(ctx,arm,version) for arm in ARMS}
 
 
-def build(root, old, out, images):
+def build(root, old, out, images, gallery=False):
+    if gallery and (not images or out.resolve().parent!=(root/"reports").resolve()):
+        raise ValueError("gallery is only for the local results folder")
     stats = read(root/"audit/metrics.json")
     dataset = read(root/"audit/paired.json")
     details = read(root/"audit/paired-detail.json")
@@ -80,18 +97,28 @@ def build(root, old, out, images):
         bykey[r["key"]][r["arm"]] = r
     cases = featured(bykey,stats["order"])
     examples = {k:sample(folder(index,k),k,v,bykey[k],details[k],options,images) for k,v in cases.items()}
+    if gallery:
+        for k,batch in sorted(bykey.items()):
+            if k in cases:
+                continue
+            base, proposed = batch["A4"],batch[stats["order"][0]]
+            delta = proposed["evidence5"]-base["evidence5"]
+            heading = "持续空选" if base["stuck"] else {1:"新增支持",0:"支持数相同",-1:"丢失支持"}[delta]
+            examples[k] = sample(folder(index,k),k,heading,batch,details[k],options,True,out.parent/"gallery")
     readout = [[k, batch["A4"]["group"],batch["A4"]["nsites"],batch["A4"]["hist_success"],
                 *[[r["intent"], r["selected"] or "",r["diagnosis"],r["evidence5"],r["calls"]] for r in
                   (batch[a] for a in LABELS)]] for k,batch in sorted(bykey.items())]
     freeze = read(root/"protocol/freeze.json")
     sensitivity = {t:csv_rows(root/("tables/"+t+".csv")) for t in
                    ("format-sensitivity", "shared-sites", "ranking-check", "score-audit","visibility")}
-    packet = dict(stats=stats, examples=examples, ledger=readout, sensitivity=sensitivity,
+    packet = dict(stats=stats, examples=examples, ledger=readout, sensitivity=sensitivity, featured=list(cases),
                   development=csv_rows(root/"tables/development.csv"),
                   prompts=templates(freeze["version"]), repairs=REPAIR, private=images, version=freeze["version"],
                   code=freeze["git"][:8], source=read(root/"audit/check.json"))
     block = json.dumps(packet, ensure_ascii=False, allow_nan=False, separators=(",",":")).replace("<",r"\u003c")
     page = UI.read_text(encoding="utf8").replace("@@EMBED@@", block)
+    if gallery:
+        page = page.replace("img-src data:;", "img-src data: file:;",1)
     if not images and re.search(r"data:image/(?:png|jpeg);base64,",page):
         raise ValueError("public version must omit scene files")
     out.parent.mkdir(parents=True,exist_ok=True)
@@ -106,5 +133,6 @@ if __name__=="__main__":
     for key in ("root","old","out"):
         p.add_argument(key,type=Path)
     p.add_argument("--private-images",action="store_true")
+    p.add_argument("--gallery",action="store_true",help="include remaining observations via local relative paths")
     args=p.parse_args()
-    build(args.root,args.old,args.out,args.private_images)
+    build(args.root,args.old,args.out,args.private_images,args.gallery)
