@@ -1,6 +1,8 @@
 """One owned AirSim episode. No task annotation, goal coordinates or oracle success inputs."""
 import json
 import math
+import os
+from pathlib import Path
 import threading
 import time
 
@@ -23,16 +25,38 @@ class Meter(Calls):
     def __init__(self, limit, journal):
         super().__init__(limit, self.post)
         self.log, self.closed, self.estimate = journal, False, 0.
+        self.wallet = None
+        if limit and os.environ.get("UAV_EGO_WALLET"):
+            from .wallet import Wallet
+            self.wallet = Wallet(os.environ["UAV_EGO_WALLET"])
 
     def post(self, url, **kw):
         if self.closed or url != API:
             raise EndEpisode("closed_model_session")
         kw["allow_redirects"] = False
         t = time.monotonic()
+        key = None
         try:
+            if self.wallet:
+                from .wallet import envelope
+                from tools.experiments.continuous.temporary import get
+                digest = envelope(url, kw["json"])
+                if time.time() >= int(os.environ["UAV_EGO_DEADLINE"]):
+                    raise RuntimeError("model deadline reached")
+                if os.environ.get("UAV_EGO_SOCKET"):
+                    kw["headers"] = {"Authorization": "Bearer "+get(os.environ["UAV_EGO_SOCKET"])}
+                key = self.wallet.reserve(os.environ["UAV_EGO_JOB"], self.log.path.parent.name,
+                                          self.used, digest)
             response = requests.post(url, **kw)
             cost = None
-            if response.ok:
+            if self.wallet:
+                if response.status_code != 200:
+                    self.log("transport", number=self.used, http=response.status_code)
+                    raise RuntimeError("model HTTP error")
+                body = response.json()
+                cost = self.wallet.finish(key, body["usage"], body.get("id"))
+                self.estimate += cost
+            elif response.ok:
                 u = response.json().get("usage") or {}
                 if all(type(u.get(key)) is int for key in ("prompt_tokens", "completion_tokens", "total_tokens")):
                     cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
@@ -45,6 +69,9 @@ class Meter(Calls):
             return response
         except Exception as exc:
             self.log("model_error", number=self.used, error=type(exc).__name__)
+            if key is not None:
+                self.wallet.unknown(key)
+                raise RuntimeError("model request failed, audit the ledger before retry") from None
             raise
 
     @property
@@ -57,8 +84,10 @@ def check_spawn(rpc, pose, api):
     ref = rpc.simGetObjectPose(DRONE)
     diff = math.dist(vector(xyz(ref.position)), pose.ned)
     yaw_error = abs(math.degrees(math.remainder(api.to_eularian_angles(ref.orientation)[2]-pose.yaw, 2*math.pi)))
-    if not diff <= .5 or not yaw_error <= 3. or rpc.simGetCollisionInfo(vehicle_name=DRONE).has_collided:
-        raise RuntimeError("world start or collision mismatch, inspect scene origin and ground height")
+    collision = rpc.simGetCollisionInfo(vehicle_name=DRONE)
+    if not diff <= .5 or not yaw_error <= 3. or collision.has_collided:
+        raise RuntimeError("world start mismatch d=%.3f yaw=%.3f collision=%s xyz=%s" %
+                           (diff, yaw_error, collision.has_collided, xyz(ref.position)))
     return dict(start_error_m=diff, yaw_error_deg=yaw_error)
 
 
@@ -144,7 +173,28 @@ def execute(a, flight, instruction, folder, log):
         flight.mapping()
         return dict(stage=a.stage, snapshots=3, mavros=bool(flight.telemetry),
                     guarded_map=bool(flight.planner), armed=False, scored=False)
-    flight.enable()
+    # Setup only. The local EKF origin can move when the terrain loads.
+    # Supply just the prescribed vertical displacement from the settled ground.
+    climb = None
+    if flight.telemetry:
+        position = xyz(flight.rpc.simGetObjectPose(DRONE).position)
+        climb = flight.stack.pose.ned[2] - position[2]
+        if not -80. < climb < -.8:
+            raise RuntimeError("invalid benchmark launch clearance")
+        # AirSim latches ground contacts until read. Establish the baseline
+        # before enabling API control, never mask an in-flight collision.
+        ground_contact = flight.rpc.simGetCollisionInfo(vehicle_name=DRONE)
+        log("setup_clearance", climb_m=-climb, ground_contact=ground_contact.has_collided,
+            ground_stamp=int(ground_contact.time_stamp))
+    flight.enable(climb)
+    if flight.telemetry:
+        before = flight.rpc.simGetCollisionInfo(vehicle_name=DRONE)
+        state = flight.rpc.getMultirotorState(vehicle_name=DRONE)
+        log("ascent_contact", collided=before.has_collided, stamp=int(before.time_stamp),
+            object=before.object_name, sim=int(state.timestamp), height_ned=before.position.z_val)
+        if before.has_collided and (not before.time_stamp or abs(before.position.z_val-position[2]) > .3 or
+                                   state.timestamp-before.time_stamp < 2_000_000_000):
+            raise RuntimeError("recent contact during setup")
     flight.mapping()
     spawn = check_spawn(flight.rpc, flight.stack.pose, flight.api)
     log("spawn_check", **spawn)
@@ -160,6 +210,19 @@ def execute(a, flight, instruction, folder, log):
             x, y, z, yaw = flight.pose()
             flight.move([x+1.2*math.cos(yaw), y+1.2*math.sin(yaw), z], 1)
             flight.check()
+            if flight.planner and os.environ.get("UAV_EGO_SMOKE_CHAIN") == "1":
+                # Exercise a second capture, control during a wait, an actual
+                # right-angle turn and a full-horizon leg. No task decisions.
+                for _ in range(40):
+                    flight.check()
+                    time.sleep(.1)
+                flight.turn(yaw+math.pi/2)
+                camera.out = folder/"turned"
+                camera.out.mkdir()
+                camera.survey()
+                x, y, z, yaw = flight.pose()
+                flight.move([x+2.4*math.cos(yaw), y+2.4*math.sin(yaw), z], 2)
+                flight.check()
             reason = "smoke"
         else:
             strategy = Decisions(a.variant, a.proposal_mode, camera, instruction, calls)

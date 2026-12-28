@@ -69,13 +69,15 @@ def task_for(a):
 
 
 def plan(a):
-    if a.port != SPEC["ports"]["rpc"] or a.call_limit > SPEC["budget"]["calls"]:
-        raise ValueError("single-host locked ports and at most 32 calls required")
+    from adapters.airsim.instances import PORTS, SLOT
+    if (SLOT and a.motion != "ego") or a.port != PORTS["rpc"] or a.call_limit > SPEC["budget"]["calls"]:
+        raise ValueError("isolated slot ports and at most 32 calls required")
     if a.episode is not None and not a.episode.isdecimal():
         raise ValueError("use a numeric validation ID")
-    info = dict(protocol=SPEC["protocol"], unit="sampled trajectory", ports=SPEC["ports"],
+    info = dict(protocol=SPEC["protocol"], unit="sampled trajectory", ports=PORTS, slot=SLOT,
                 budget=dict(SPEC["budget"], calls=a.call_limit if a.stage == "mission" else 0),
-                annotation="missing", renderer_verified=False, workers_per_host=1)
+                annotation="missing", renderer_verified=False, workers_per_host=1,
+                available_slots=3 if a.motion == "ego" else 1)
     if (a.data/"valset"/(a.scene+".json")).is_file():
         info.update(annotation="verified", episodes=[str(task_for(a)["episode_id"])])
     return info
@@ -90,6 +92,12 @@ def launch(a):
     if not a.ue_bin or (a.controller == "px4_sitl" and not a.sitl_build):
         raise ValueError("a local UE executable and applicable PX4 SITL build are required")
     if a.stage == "mission":
+        if os.environ.get("UAV_EGO_SOCKET"):
+            if not os.environ.get("UAV_EGO_WALLET"):
+                raise ValueError("shared ledger is required for temporary credentials")
+            # Authorize only at the metered transport boundary. Child processes
+            # must never inherit the provider token as an environment variable.
+            os.environ["VLM_API_KEY"] = "metered-local-session"
         if os.environ.get("UAV_ON_KEY_FILE") and not os.environ.get("VLM_API_KEY"):
             os.environ["VLM_API_KEY"] = Path(os.environ["UAV_ON_KEY_FILE"]).read_text().strip()
         if not os.environ.get("VLM_API_KEY"):
