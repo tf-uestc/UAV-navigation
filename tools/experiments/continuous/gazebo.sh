@@ -26,6 +26,8 @@ export UAV_ACCEPTANCE_DIR="$run/gazebo" UAV_ACCEPTANCE_BUILD="$run"
 export UAV_RUNTIME_CONFIG="$run/runtime.env"
 if ! test -e "$run/UAV-navigation"; then ln -s "$project" "$run/UAV-navigation"; fi
 test "$(realpath "$run/UAV-navigation")" = "$project"
+if ! test -e "$run/ego-install"; then ln -s "$base/ego-planner/install" "$run/ego-install"; fi
+test "$(realpath "$run/ego-install")" = "$(realpath "$base/ego-planner/install")"
 if ! test -e "$UAV_RUNTIME_CONFIG"; then
   {
     printf 'export UAV_RUNTIME_HOME=%q UAV_ROOT=%q UAV_PROJECT_DIR=%q\n' "$run" "$run" "$project"
