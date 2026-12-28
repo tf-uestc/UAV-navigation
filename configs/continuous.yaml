@@ -1,0 +1,18 @@
+{
+  "protocol": "uav-on-local-continuous-v1",
+  "budget": {
+    "wall_s": 900.0, "distance_m": 200.0, "surveys": 24, "calls": 32,
+    "decision_s": 110.0, "max_hold_drift_m": 0.35,
+    "sample_hz": 10, "max_gap_s": 0.4
+  },
+  "motion": {
+    "segment_m": 2.4, "speed_mps": 0.65, "arrival_m": 0.18,
+    "range_m": 5.0, "clearance_m": 0.35, "max_failures": 3,
+    "look_limit": 2, "max_repeat": 3, "look_angle_deg": 90.0,
+    "replan_s": 8.0, "max_follow_error_m": 0.55
+  },
+  "prices": {"gpu_cny_h": 1.14, "prior_mean_cny_episode": 0.02613},
+  "ports": {"rpc":41451, "sim_tcp":4560, "air_control":14540, "px4_api":14580,
+            "mavros":14550, "px4_gcs":18570, "ros":11331},
+  "generalization": ["BrushifyUrban", "WinterTown", "Venice", "UrbanJapan"]
+}

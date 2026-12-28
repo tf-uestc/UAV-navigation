@@ -17,7 +17,7 @@ from navigation_core.geometry.projection import project
 from navigation_core.storage import write_json
 
 
-def observe(folder, instruction, choices, memory, mode, verifier=None):
+def observe(folder, instruction, choices, memory, mode, verifier=None, experiment="legacy"):
     from navigation_core.perception.instruction import describe, noun
 
     views = json.loads((folder / "views.json").read_text())
@@ -93,8 +93,16 @@ def observe(folder, instruction, choices, memory, mode, verifier=None):
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     ids = {c["id"] for c in choices}
     for attempt in range(1, SETTINGS["attempts"] + 1):
+        if experiment != "legacy":
+            from navigation_core.perception.candidate_scores import addition
+            content[0]["text"] = prompt + addition(experiment, ids, attempt > 1)
+            payload = request(os.environ["VLM_MODEL"], [dict(role="user", content=content)],
+                              SETTINGS["proposal_tokens"])
+            digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         receipt = folder / ("cloud-%d.json" % attempt)
         rec = dict(input_sha256=digest, mode=mode, prompt=prompt, model=payload["model"])
+        if experiment != "legacy":
+            rec.update(experiment=experiment, prompt=content[0]["text"])
         if receipt.exists():
             rec = json.loads(receipt.read_text())
             if rec["input_sha256"] != digest:
@@ -116,6 +124,9 @@ def observe(folder, instruction, choices, memory, mode, verifier=None):
                 decision = decision[0]
             if not isinstance(decision.get("landmarks"), list) or "target" not in decision:
                 raise ValueError("invalid observation schema")
+            if experiment != "legacy":
+                from navigation_core.perception.candidate_scores import select
+                select(decision, ids, experiment)
             target = project(folder, views, decision["target"])
             if decision["target"] is not None and target is None:
                 decision["primary_depth_unconfirmed"] = True
