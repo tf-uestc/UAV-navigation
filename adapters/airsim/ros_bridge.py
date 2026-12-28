@@ -53,7 +53,7 @@ class Telemetry:
         self.link = time.monotonic(), msg
 
     def update(self, msg):
-        if msg.header.frame_id != "map":
+        if msg.header.frame_id != "map" or msg.child_frame_id != "base_link":
             return
         p, q = components(msg.pose.pose)
         try:
@@ -112,7 +112,7 @@ class Bridge:
             raise Reject("invalid attitude")
         camera, axes = optical(p, r, 0)
         t = rospy.Time(data.stamp//NS, data.stamp % NS)
-        base, frame = "airsim_flu", "airsim_front_optical"
+        base, frame = "base_link", "airsim_front_optical"
         header = Header(stamp=t, frame_id=frame)
 
         def pose(xyz, mat):
