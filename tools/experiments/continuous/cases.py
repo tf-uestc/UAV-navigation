@@ -34,12 +34,18 @@ def test(case, out, source, seconds):
     listener = tf2_ros.TransformListener(tf)
     bridge = Bridge(replay=True)
     states, paths = deque(maxlen=500), deque(maxlen=20)
+    received = {}
+    def on_result(msg):
+        row = json.loads(msg.data)
+        if row["status"] == "OK":
+            received.setdefault(row["goal_id"], time.monotonic())
+        states.append(row)
     ready, topics, seen = {}, {}, Counter()
     request = rospy.Publisher("/uav/planning/request", String, queue_size=2)
     cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=2)
     subs = [
         rospy.Subscriber("/uav/planning/readiness", String, lambda m: ready.update(json.loads(m.data))),
-        rospy.Subscriber("/uav/planning/result", String, lambda m: states.append(json.loads(m.data))),
+        rospy.Subscriber("/uav/planning/result", String, on_result),
         rospy.Subscriber("/uav/trajectory_preview", Plan, paths.append)]
     def receive(msg, name):
         topics[name] = msg
@@ -130,7 +136,7 @@ def test(case, out, source, seconds):
                 t = time.monotonic()
                 send(idx, goal)
                 until(lambda: event(idx, "OK") and paths)
-                times.append((time.monotonic()-t)*1000)
+                times.append((received.pop(idx)-t)*1000)
                 samples = np.array([[s.pose.position.x, s.pose.position.y, s.pose.position.z]
                                     for s in paths[-1].poses])
                 assert len(samples) > 2 and np.isfinite(samples).all()
@@ -165,7 +171,8 @@ def test(case, out, source, seconds):
                    last_status=list(states)[-1] if states else None)
     if times:
         summary.update(guard_rejection=blocked["reason"], cancellations=len(times),
-                       request_to_observed_path_ms=np.percentile(times, [50, 95, 100]).round(2).tolist())
+                       request_to_ok_ms=np.percentile(times, [50, 95, 100]).round(2).tolist())
+        np.savetxt(str(out/"latency.csv"), times, fmt="%.4f", header="request_to_ok_ms", comments="")
     (out/"summary.json").write_text(json.dumps(summary, indent=2)+"\n")
     print(json.dumps(summary), flush=True)
 
@@ -183,9 +190,18 @@ def launch(args):
                    UAV_ODOM_TOPIC="/sandbox/odom", OPENBLAS_NUM_THREADS="1")
         graph = base/"planning.launch"
         if args.case == "deadline":
+            # Fault injection inside a temporary copy only. The gateway's request
+            # is routed to a sink while real EGO map heartbeats continue.
+            import xml.etree.ElementTree as ET
+            original = base.parents[2]/"ws/src/uav_vln_bringup/launch/planner_verified.launch"
+            tree = ET.parse(str(original))
+            gateway = tree.find(".//node[@name='managed_planner']")
+            ET.SubElement(gateway, "remap", {"from": "/uav/ego/command", "to": "/test/dropped"})
+            ET.SubElement(gateway, "param", {"name": "plan_timeout", "value": "0.5"})
+            tree.write(str(out/"gateway.launch"))
             graph = out/"timeout.launch"
-            graph.write_text('<launch><include file="%s"/><param name="/managed_planner/plan_timeout" '
-                             'value="0.001"/></launch>\n' % (base/"planning.launch"))
+            graph.write_text((base/"planning.launch").read_text().replace(
+                "$(find uav_vln_bringup)/launch/planner_verified.launch", str(out/"gateway.launch")))
         proc = subprocess.Popen(["roslaunch", "-p", port, str(graph)], env=env, cwd=home,
                                 start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
         try:
