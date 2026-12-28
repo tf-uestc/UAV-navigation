@@ -1,0 +1,150 @@
+"""Same-host simulation bridge. No estimator truth input, FCU command or hardware URL."""
+from dataclasses import dataclass
+import math
+import time
+
+import numpy as np
+
+from .geometry import History, K, NS, Reject, cloud, depth_packet, matrix, optical
+
+
+@dataclass
+class Packet:
+    stamp: int
+    body: np.ndarray
+    attitude: np.ndarray
+    ranges: np.ndarray
+    bgr: np.ndarray = None
+    camera: int = 0
+
+
+def components(pose):
+    p, q = pose.position, pose.orientation
+    return [p.x, p.y, p.z], [q.x, q.y, q.z, q.w]
+
+
+def quaternion(r):
+    from tf.transformations import quaternion_from_matrix
+    m = np.eye(4)
+    m[:3, :3] = r
+    return quaternion_from_matrix(m)
+
+
+def camera_info(stamp, frame, scale):
+    from sensor_msgs.msg import CameraInfo
+    from std_msgs.msg import Header
+    w = 256*scale
+    f, c = K[0]*scale, (w-1)/2
+    return CameraInfo(header=Header(stamp=stamp, frame_id=frame), height=w, width=w,
+                      distortion_model="plumb_bob", D=[0.]*5, K=[f, 0, c, 0, f, c, 0, 0, 1],
+                      R=np.eye(3).ravel().tolist(), P=[f, 0, c, 0, 0, f, c, 0, 0, 0, 1, 0])
+
+
+class Telemetry:
+    def __init__(self):
+        import rospy
+        from nav_msgs.msg import Odometry
+        from mavros_msgs.msg import State
+        self.history, self.latest, self.link = History(), None, None
+        self.subs = [rospy.Subscriber("/mavros/local_position/odom", Odometry, self.update, queue_size=32),
+                     rospy.Subscriber("/mavros/state", State, self.state, queue_size=3)]
+
+    def state(self, msg):
+        self.link = time.monotonic(), msg
+
+    def update(self, msg):
+        if msg.header.frame_id != "map":
+            return
+        p, q = components(msg.pose.pose)
+        try:
+            if self.history.push(msg.header.stamp.to_nsec(), p, q):
+                self.latest = time.monotonic(), msg.header.stamp.to_nsec(), np.array(p), matrix(q)
+        except Reject:
+            self.latest = None
+
+    def current(self):
+        import rospy
+        link, data = self.link, self.latest
+        now = time.monotonic()
+        if not link or not link[1].connected or now-link[0] > 2.5 or not data or now-data[0] > .25:
+            raise Reject("telemetry disconnected or stale")
+        if abs(rospy.Time.now().to_nsec()-data[1]) > .25*NS:
+            raise Reject("clock mismatch")
+        return data[2:]
+
+
+class Bridge:
+    def __init__(self, replay=False):
+        import rospy
+        import tf2_ros
+        from geometry_msgs.msg import PoseStamped
+        from nav_msgs.msg import Odometry
+        from sensor_msgs.msg import CameraInfo, Image, PointCloud2
+        def pub(topic, kind):
+            return rospy.Publisher(topic, kind, queue_size=2)
+        self.replay = replay
+        self.last = 0
+        self.tf = tf2_ros.TransformBroadcaster()
+        self.pose = pub("/uav/planning/camera_pose", PoseStamped)
+        self.depth = pub("/uav/planning/depth", Image)
+        self.info = pub("/airsim/front/depth/camera_info", CameraInfo)
+        self.rgb_info = pub("/airsim/front/rgb/camera_info", CameraInfo)
+        self.rgb = pub("/airsim/front/rgb/image_raw", Image)
+        self.points = pub("/airsim/front/points", PointCloud2)
+        if replay:
+            self.odom = pub("/sandbox/odom", Odometry)
+
+    def publish(self, data):
+        import rospy
+        from geometry_msgs.msg import PoseStamped, TransformStamped
+        from nav_msgs.msg import Odometry
+        from sensor_msgs.msg import Image
+        from std_msgs.msg import Header
+        from sensor_msgs.point_cloud2 import create_cloud_xyz32
+        age = rospy.Time.now().to_nsec()-data.stamp
+        if data.camera != 0 or data.stamp <= self.last or not -5_000_000 <= age <= 250_000_000:
+            raise Reject("expected a fresh front frame")
+        z, mm = depth_packet(data.ranges)
+        if data.bgr is not None and (data.bgr.shape != (512, 512, 3) or data.bgr.dtype != np.uint8):
+            raise Reject("incorrect scene image")
+        p, r = data.body, data.attitude
+        if not np.allclose(r.T @ r, np.eye(3), atol=1e-6) or not math.isclose(np.linalg.det(r), 1., abs_tol=1e-6):
+            raise Reject("invalid attitude")
+        camera, axes = optical(p, r, 0)
+        t = rospy.Time(data.stamp//NS, data.stamp % NS)
+        base, frame = "airsim_flu", "airsim_front_optical"
+        header = Header(stamp=t, frame_id=frame)
+
+        def pose(xyz, mat):
+            m = PoseStamped(header=Header(stamp=t, frame_id="map"))
+            m.pose.position.x, m.pose.position.y, m.pose.position.z = xyz
+            q = m.pose.orientation
+            q.x, q.y, q.z, q.w = quaternion(mat)
+            return m
+
+        def transform(parent, child, pos, rot):
+            tf = TransformStamped(header=Header(stamp=t, frame_id=parent), child_frame_id=child)
+            v = tf.transform.translation
+            v.x, v.y, v.z = pos
+            q = tf.transform.rotation
+            q.x, q.y, q.z, q.w = quaternion(rot)
+            return tf
+
+        if self.replay:
+            odom = Odometry(header=Header(stamp=t, frame_id="map"), child_frame_id=base)
+            odom.pose.pose = pose(p, r).pose
+            self.odom.publish(odom)
+        self.tf.sendTransform([transform("map", base, p, r),
+                               transform(base, frame, *optical(np.zeros(3), np.eye(3), 0))])
+        self.pose.publish(pose(camera, axes))
+        self.depth.publish(Image(header=header, height=256, width=256, encoding="16UC1",
+                                 step=512, data=mm.tobytes()))
+        self.info.publish(camera_info(t, frame, 1))
+        if data.bgr is not None:
+            self.rgb.publish(Image(header=header, height=512, width=512, encoding="bgr8",
+                                   step=1536, data=data.bgr.tobytes()))
+            self.rgb_info.publish(camera_info(t, frame, 2))
+        if self.points.get_num_connections():
+            self.points.publish(create_cloud_xyz32(header, cloud(z, 4).tolist()))
+        self.last = data.stamp
+        return int((mm > 1).sum())
