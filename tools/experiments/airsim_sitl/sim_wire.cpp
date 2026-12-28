@@ -1,0 +1,55 @@
+// A stationary HIL_SENSOR fixture and passive decoder. Never emits vehicle commands.
+#include <common/mavlink.h>
+#include <cstdio>
+#include <cstdint>
+#include <cstring>
+
+int main(int argc, char **argv) {
+    if (argc != 2) return 2;
+    if (std::strcmp(argv[1], "imu") == 0) {
+        for (unsigned i = 1; i <= 6500; ++i) {
+            mavlink_hil_sensor_t imu{};
+            imu.time_usec = 4000ULL * i;
+            imu.zacc = -9.80665f;
+            imu.xmag = 0.22f;
+            imu.zmag = 0.42f;
+            imu.abs_pressure = 1013.25f;
+            imu.temperature = 20.f;
+            imu.fields_updated = 0x1fff;
+            mavlink_message_t msg{};
+            mavlink_msg_hil_sensor_encode(42, MAV_COMP_ID_IMU, &msg, &imu);
+            uint8_t buf[MAVLINK_MAX_PACKET_LEN];
+            auto size = mavlink_msg_to_send_buffer(buf, &msg);
+            if (std::fwrite(buf, 1, size, stdout) != size) return 3;
+            if (i % 25 == 0) {
+                mavlink_hil_gps_t gps{};
+                gps.time_usec = imu.time_usec;
+                gps.fix_type = 3;
+                gps.lat = 470000000;
+                gps.lon = 80000000;
+                gps.satellites_visible = 12;
+                gps.eph = 60;
+                gps.epv = 80;
+                mavlink_msg_hil_gps_encode(42, MAV_COMP_ID_GPS, &msg, &gps);
+                size = mavlink_msg_to_send_buffer(buf, &msg);
+                if (std::fwrite(buf, 1, size, stdout) != size) return 3;
+            }
+        }
+        return 0;
+    }
+    if (std::strcmp(argv[1], "decode")) return 2;
+    mavlink_message_t msg{};
+    mavlink_status_t status{};
+    int ch;
+    while ((ch = std::getchar()) != EOF) {
+        if (!mavlink_parse_char(MAVLINK_COMM_0, ch, &msg, &status)) continue;
+        int armed = -1;
+        if (msg.msgid == MAVLINK_MSG_ID_HIL_ACTUATOR_CONTROLS)
+            armed = !!(mavlink_msg_hil_actuator_controls_get_mode(&msg) & MAV_MODE_FLAG_SAFETY_ARMED);
+        if (msg.msgid == MAVLINK_MSG_ID_HEARTBEAT)
+            armed = !!(mavlink_msg_heartbeat_get_base_mode(&msg) & MAV_MODE_FLAG_SAFETY_ARMED);
+        std::printf("%u %d\n", unsigned(msg.msgid), armed);
+        if (armed > 0) return 4;
+    }
+    return 0;
+}

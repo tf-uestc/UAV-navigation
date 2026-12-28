@@ -1,0 +1,20 @@
+<launch>
+  <arg name="telemetry" default="false"/>
+  <arg name="system_id" default="9"/>
+  <arg name="sitl_port" default="18578"/>
+  <node if="$(arg telemetry)" pkg="mavros" type="mavros_node" name="mavros" required="true">
+    <param name="fcu_url" value="udp://127.0.0.1:14550@127.0.0.1:$(arg sitl_port)"/>
+    <param name="gcs_url" value=""/>
+    <param name="target_system_id" value="$(arg system_id)" type="int"/>
+    <rosparam param="plugin_whitelist">[sys_status, imu, local_position, sys_time]</rosparam>
+  </node>
+  <!-- Private simulation only. No follower or control publishers. -->
+  <include file="$(find uav_vln_bringup)/launch/planner_verified.launch">
+    <arg name="with_camera_bridge" value="false"/>
+    <arg name="require_known_space" value="true"/>
+  </include>
+  <param name="/ego_planner_node/grid_map/fx" value="128.0"/>
+  <param name="/ego_planner_node/grid_map/fy" value="128.0"/>
+  <param name="/ego_planner_node/grid_map/cx" value="127.5"/>
+  <param name="/ego_planner_node/grid_map/cy" value="127.5"/>
+</launch>
