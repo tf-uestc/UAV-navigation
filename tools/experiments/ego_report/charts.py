@@ -2,6 +2,7 @@
 import csv
 import html
 import math
+from statistics import median
 from pathlib import Path
 from .explain import COLORS,FAIL,NAMES,SHORT,label,show,pct,diff,stop_reason
 from .insights import ORDER
@@ -242,11 +243,60 @@ def draw_case(data,item,folder):
     f.save(folder/f"case-{ep:02d}.svg","连续曲线按采样轨迹简化，历史离散线只连接记录落点。地图不含障碍轮廓。标注位置仅用于完成后的评估。")
 
 
+def alignment(data,folder):
+    """Display discrepancies against a simple rotation-only reference, after scoring."""
+    group=[r for r in data["rows"] if r.get("fit_ok") and "rms_displacement_m" in r]
+    if not group:
+        return
+    angle=median(abs(r["registration_deg"]) for r in group)
+    slope=2*math.sin(math.radians(angle)*.5)
+    x_max=10*max(1,math.ceil(max(r["rms_displacement_m"] for r in group)/10))
+    y_max=5*max(1,math.ceil(max(max(r["rms_xy_m"],r["raw_delta_rms_xy_m"]) for r in group)/5),
+                 math.ceil(x_max*slope/5))
+    f=Figure("离起点越远，坐标偏差如何变化",
+        f"水平最大位移至少 5 米的 {len(group)} 个计分回合。每个回合对应一对点，同一条实测轨迹使用两种坐标处理方式核对。",602)
+    x=lambda m:89+630*m/x_max
+    y=lambda m:466-292*m/y_max
+    f.text(45,140,"水平位置均方根误差（米）",15,INK,600)
+    for j in range(6):
+        yy=y(j*y_max/5)
+        xx=x(j*x_max/5)
+        f.rule(89,yy,719,yy)
+        f.text(76,yy+5,str(int(j*y_max/5)),14,SOFT,400,"end")
+        f.rule(xx,174,xx,469,GRID,1,"4 5")
+        f.text(xx,491,str(int(j*x_max/5)),14,SOFT,400,"middle")
+    f.text(404,525,"相对起点的水平位移均方根值（米）",15,INK,500,"middle")
+    f.rule(x(0),y(0),x(x_max),y(x_max*slope),INK,1.6,"5 5")
+    for k,color in (("rms_xy_m",WARM),("raw_delta_rms_xy_m",TEAL)):
+        f.put('<g opacity=".64">')
+        for r in group:
+            title=r["job_id"]+" · "+("注册坐标" if k=="rms_xy_m" else "相对位移")+" · "+show(r[k],3)+" m"
+            f.put("<g><title>"+e(title)+"</title>")
+            f.dot(x(r["rms_displacement_m"]),y(r[k]),3.35,color,"#ffffff",.5)
+            f.put("</g>")
+        f.put("</g>")
+    f.rect(757,140,325,376,"#f2f6f3",12)
+    f.text(783,178,"各回合的误差中位数",17,INK,700)
+    for j,(k,title,color) in enumerate((("rms_xy_m","导航实际使用的注册坐标",WARM),
+                                          ("raw_delta_rms_xy_m","仅比较里程计相对位移",TEAL))):
+        top=219+98*j
+        f.dot(787,top-5,5,color)
+        f.text(801,top,title,15,INK)
+        f.text(782,top+40,show(median(r[k] for r in group),3)+" m",27,color,700)
+    f.rule(782,389,1054,389)
+    f.rule(782,420,813,420,INK,1.7,"5 5")
+    f.text(824,425,"纯旋转的理论参考",15,INK,600)
+    f.text(782,459,"取注册角绝对值中位数 "+show(angle,2)+"°",14,SOFT)
+    f.text(782,487,"每偏离起点 10 米约差 "+show(slope*10,2)+" 米",14,SOFT)
+    f.save(folder/"alignment.svg","相对位移以首帧对齐。虚线只描述几何关系。图中数值用于离线诊断，未修改导航、目标判定或任何回合的得分。")
+
+
 def render(data,ins,cases,source,folder):
     folder.mkdir(exist_ok=True,parents=True)
     effect(data,folder)
     paired(data,folder)
     failures(data,ins,folder)
+    alignment(data,folder)
     timeline(data,source,folder)
     for item in cases:
         draw_case(data,item,folder)

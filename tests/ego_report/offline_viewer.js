@@ -105,6 +105,11 @@ async function main(){
         if(id==='diagnose'){
           assert((await page.locator('#searchTable tbody tr').count())>0)
           await shot(id)
+          if(width>500){
+            const graph=page.locator('#alignment .chart svg')
+            assert((await graph.locator('circle').count())>2)
+            await graph.screenshot({path:path.join(output,'registration.png')})
+          }
         }
         if(id==='evidence')assert((await page.locator('#audit').textContent()).includes('SHA-256'))
         assert.deepEqual(errors,[])

@@ -158,6 +158,8 @@ class Integrity(unittest.TestCase):
         a,track=measure(reg,tr,[[10,0,2]])
         self.assertEqual(a["registration_deg"],90.)
         self.assertEqual(a["fit_rotation_deg"],-90.)
+        self.assertAlmostEqual(a["rms_displacement_m"],35**.5)
+        self.assertAlmostEqual(a["rms_xy_m"],2**.5*a["rms_displacement_m"])
         self.assertEqual(a["raw_delta_rms_xy_m"],0.)
         self.assertEqual(a["fit_residual_deg"],0.)
         self.assertTrue(a["end_error_m"]>14)

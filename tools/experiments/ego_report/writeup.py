@@ -197,6 +197,8 @@ def failure_notes(d,ins,p):
         fig.append("局部规划类失败的主要细节包括"+top(ins["planner"],5)+"。可用逐次规划表确认失败前是否已有成功轨迹和重新规划。")
     if points["n"]:
         fig.extend(["### 相对位移与航向注册",*[z for z in p["story"]["readout"] if "拟合角" in z],
+          "![同一轨迹在两种坐标处理下的实测误差](plots/alignment.svg)",
+          "如果只有旋转误差，偏离起点的水平距离为 r，旋转角为 θ，两种坐标下的位置就相差 2r × sin(|θ|/2)。图中用注册角绝对值的中位数画出参考线。对比点只把里程计位移的首帧与实际起点对齐。",
           "对每条有效轨迹，先在同一起点对齐，按水平位置最小二乘拟合单个旋转角。"
           f"初始航向注册角中位数为 {show(points['reg'],2)}°，按位置拟合的尺度比中位数为 {show(points['scale'],4)}，"
           f"注册角与拟合角相加后的残余角中位数为 {show(points['scale_delta'],2)}°。校正旋转后的水平误差中位数为 {show(points['fit_error'],3)} 米。",
@@ -290,7 +292,7 @@ def build(out,preview=False,public=None):
     if public:
         (public/"plots").mkdir(exist_ok=True)
         (public/"summary").mkdir(exist_ok=True)
-        for name in ["outcomes","paired","slots","failures",*(f"case-{v['episode']:02d}" for v in cases)]:
+        for name in ["outcomes","paired","slots","failures","alignment",*(f"case-{v['episode']:02d}" for v in cases)]:
             src=dest/"plots"/(name+".svg")
             if src.exists():
                 shutil.copyfile(src,public/"plots"/src.name)

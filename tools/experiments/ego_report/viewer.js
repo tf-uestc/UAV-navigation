@@ -147,7 +147,7 @@ function diagnosis(){
     (g,a)=>[den(g.has_report_total,g.n),g.target_reports_total,fmt(a.prediction_m),g.far_reports_total,g.missed,a.no_report,
          g.stopped,percent(g.stop_precision),percent(g.stop_given_enter)])
   const m=info.alignment
-  inject('alignment',paragraph(story.readout.filter(t=>t.includes('拟合角')))+
+  inject('alignment','<div class="chart">'+(D.plots.alignment||'')+'</div>'+paragraph(story.readout.filter(t=>t.includes('拟合角')))+
     '<p>实测位置和导航估计位置在结束时相差的中位数为 '+fmt(m.median_error,2)+' 米，最大瞬时差为 '+fmt(m.max_error,2)+' 米。若把相同的终点判定换到估计坐标，'+m.switches+' 条轨迹的范围内外标志将改变。</p>')
 }
 function evidence(){

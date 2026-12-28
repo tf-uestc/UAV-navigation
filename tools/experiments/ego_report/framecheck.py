@@ -36,7 +36,9 @@ def measure(events,trace,targets):
     xy=np.linalg.norm((mapped-world)[:,:2],axis=1)
     raw=local-local[0]+world[0]
     planar=np.linalg.norm((raw-world)[:,:2],axis=1)
-    radius=float(np.linalg.norm((world-world[0])[:,:2],axis=1).max())
+    displacement=np.linalg.norm((world-world[0])[:,:2],axis=1)
+    radius=float(displacement.max())
+    extent=float(np.sqrt(np.mean(displacement**2)))
     yaw=float(np.degrees(np.arctan2(rotation[1,0],rotation[0,0])))
     ok=radius>=5.
     corr,scale,rms=_fit(mapped,world) if ok else (None,None,None)
@@ -45,7 +47,7 @@ def measure(events,trace,targets):
     diagnosis=dict(registration_deg=yaw,end_error_m=float(err[-1]),max_error_m=float(err.max()),
                 rms_xy_m=float(np.sqrt(np.mean(xy**2))),raw_delta_rms_xy_m=float(np.sqrt(np.mean(planar**2))),
                 height_rms_m=float(np.sqrt(np.mean((mapped[:,2]-world[:,2])**2))),
-                horizontal_extent_m=radius,fit_ok=int(ok and corr is not None),
+                horizontal_extent_m=radius,rms_displacement_m=extent,fit_ok=int(ok and corr is not None),
                 fit_rotation_deg=corr,fit_scale=scale,fit_rms_xy_m=rms,odometry_path_m=length,
                 fit_residual_deg=math.remainder(yaw+corr,360) if corr is not None else None,
                 estimated_final_gap_m=float(gap))

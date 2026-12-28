@@ -122,7 +122,7 @@ def assemble(d,i,selection,folder,out):
        names={k:label(k,d["winner"]) for k in COLORS},colors=COLORS,ink="#163438",fail=FAIL,
        sources=SOURCES,causes=CAUSES,dictionary=DEFINITIONS,schemes=method(d),
        plots={f.stem:f.read_text(encoding="utf-8") for f in folder.glob("*.svg")
-              if f.stem in ("paired","failures","slots")},**notes(d,i,out))
+              if f.stem in ("paired","failures","slots","alignment")},**notes(d,i,out))
     return packet
 
 

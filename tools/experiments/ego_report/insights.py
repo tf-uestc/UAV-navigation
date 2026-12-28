@@ -158,7 +158,7 @@ def summarize(data,directory=None):
                      path=val(bucket,"delta_path_m",mean),calls=val(bucket,"delta_calls",mean))
     fit=[x for x in live if x["fit_ok"]]
     obs=[s for s in steps if s["verified"]]
-    alignment=dict(reg=val(live,"registration_deg"),n=len(fit),angle=val(fit,"fit_rotation_deg"),
+    alignment=dict(reg=val(fit,"registration_deg"),n=len(fit),angle=val(fit,"fit_rotation_deg"),
          base_error=val(fit,"rms_xy_m"),relative_error=val(fit,"raw_delta_rms_xy_m"),fit_error=val(fit,"fit_rms_xy_m"),
          scale=val(fit,"fit_scale"),scale_delta=val(fit,"fit_residual_deg"),max_error=val(live,"max_error_m",max),
          median_error=val(live,"end_error_m"),switches=sum(r["gap_disagreement"] for r in live),
