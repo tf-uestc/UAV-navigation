@@ -74,7 +74,7 @@ class Telemetry:
 
 
 class Bridge:
-    def __init__(self, replay=False):
+    def __init__(self, replay=False, offset=1.):
         import rospy
         import tf2_ros
         from geometry_msgs.msg import PoseStamped
@@ -83,6 +83,7 @@ class Bridge:
         def pub(topic, kind):
             return rospy.Publisher(topic, kind, queue_size=2)
         self.replay = replay
+        self.offset = offset
         self.last = 0
         self.tf = tf2_ros.TransformBroadcaster()
         self.pose = pub("/uav/planning/camera_pose", PoseStamped)
@@ -111,6 +112,7 @@ class Bridge:
         if not np.allclose(r.T @ r, np.eye(3), atol=1e-6) or not math.isclose(np.linalg.det(r), 1., abs_tol=1e-6):
             raise Reject("invalid attitude")
         camera, axes = optical(p, r, 0)
+        camera += (self.offset-1.)*r[:, 0]
         t = rospy.Time(data.stamp//NS, data.stamp % NS)
         base, frame = "base_link", "airsim_front_optical"
         header = Header(stamp=t, frame_id=frame)
@@ -135,7 +137,7 @@ class Bridge:
             odom.pose.pose = pose(p, r).pose
             self.odom.publish(odom)
         self.tf.sendTransform([transform("map", base, p, r),
-                               transform(base, frame, *optical(np.zeros(3), np.eye(3), 0))])
+                               transform(base, frame, [self.offset, 0., 0.], optical(np.zeros(3), np.eye(3), 0)[1])])
         self.pose.publish(pose(camera, axes))
         self.depth.publish(Image(header=header, height=256, width=256, encoding="16UC1",
                                  step=512, data=mm.tobytes()))

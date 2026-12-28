@@ -1,0 +1,225 @@
+"""Own a single local renderer and, when requested, the pinned software-in-loop graph."""
+import copy
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import tempfile
+import time
+import math
+
+from navigation_core.settings import load
+from navigation_core.storage import write_json
+from tools.experiments.airsim_sitl.sitl_settings import convert
+from .sim import settings
+
+PORTS = load("continuous")["ports"]
+HERE = Path(__file__).resolve().parent
+PX4_REV = "b8c541dd7277ed735139d7d1bfb829d61fbe29fb"
+EGO_OFFSET = .15
+
+
+def profile(upstream, scene, pose, controller, ego=False):
+    if controller not in ("simpleflight", "px4_sitl") or ego and controller != "px4_sitl":
+        raise ValueError("invalid simulation profile")
+    if not all(math.isfinite(x) for x in [*pose.ned, pose.yaw]) or abs(pose.pitch)+abs(pose.roll) > .01:
+        raise ValueError("level simulation start required")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)/"base.json"
+        settings(upstream, scene, PORTS["rpc"], path)
+        cfg = json.loads(path.read_bytes())
+    if controller == "px4_sitl":
+        cfg = convert(cfg)
+    else:
+        cfg.update(ClockSpeed=1)
+    vehicle = cfg["Vehicles"]["Drone_1"]
+    # AirSim X,Y are measured from PlayerStart. Verify the world pose after simulated ascent.
+    vehicle.update(X=pose.ned[0], Y=pose.ned[1], Z=0, Yaw=math.degrees(pose.yaw))
+    if ego:
+        # Dedicated short-offset depth camera cannot enter the four-view policy observation.
+        # The stock forward camera leaves a 1 m blind gap at a stationary start.
+        cam = copy.deepcopy(vehicle["Cameras"]["0"])
+        cam["X"] = EGO_OFFSET
+        vehicle["Cameras"]["ego_depth"] = cam
+    return cfg
+
+
+def idle(px4=True):
+    for name, port in PORTS.items():
+        if not px4 and name != "rpc":
+            continue
+        kind = socket.SOCK_STREAM if name in ("rpc", "sim_tcp", "ros") else socket.SOCK_DGRAM
+        with socket.socket(type=kind) as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError as exc:
+                raise RuntimeError("busy simulator port %s (%s)" % (port, name)) from exc
+
+
+def established(local, remote=None):
+    for row in Path("/proc/net/tcp").read_text().splitlines()[1:]:
+        col = row.split()
+        if int(col[1].split(":")[1], 16) != local:
+            continue
+        if remote is None and col[3] == "0A":
+            return True
+        if (remote and col[3] == "01" and col[1].startswith("0100007F:")
+                and col[2] == "0100007F:%04X" % remote):
+            return True
+    return False
+
+
+def wait(predicate, seconds, check, label):
+    end = time.monotonic()+seconds
+    while time.monotonic() < end:
+        check()
+        if predicate():
+            return
+        time.sleep(.1)
+    raise TimeoutError(label)
+
+
+class Stack:
+    def __init__(self, a, start_pose, out):
+        self.args, self.pose, self.out = a, start_pose, out.resolve()
+        self.px4 = a.controller == "px4_sitl"
+        self.ego = a.motion == "ego"
+        self.procs = {}
+        self.tmp = None
+        self.running = False
+        self.env = {k: v for k, v in os.environ.items()
+                    if k in ("PATH", "HOME", "LANG", "PYTHONPATH", "LD_LIBRARY_PATH", "CMAKE_PREFIX_PATH")
+                    or k.startswith("ROS_")}
+        self.env.update(ROS_HOME=str(self.out/"ros"), ROS_LOG_DIR=str(self.out/"ros/log"),
+                        ROS_MASTER_URI="http://127.0.0.1:%d" % PORTS["ros"],
+                        ROS_IP="127.0.0.1", ROS_HOSTNAME="127.0.0.1",
+                        UAV_ODOM_TOPIC="/airsim/planning_odom", OPENBLAS_NUM_THREADS="1")
+
+    def start(self, name, cmd, cwd=None, env=None, user=None):
+        from benchmarks.common.worker import start
+        if name in self.procs:
+            raise RuntimeError("duplicate process")
+        proc = start(cmd, self.out/(name+".log"), cwd=cwd or self.out, env=env or self.env, user=user)
+        self.procs[name] = proc
+        with (self.out/"processes.jsonl").open("a") as f:
+            print(json.dumps(dict(role=name, pid=proc.pid,
+                                  ticks=Path("/proc/%d/stat" % proc.pid).read_text().rsplit(")", 1)[1].split()[19],
+                                  executable=Path(cmd[0]).name)), file=f)
+
+    def check(self):
+        for name, proc in list(self.procs.items()):
+            if proc.poll() is not None:
+                raise RuntimeError("owned simulator process exited: "+name)
+        if self.px4 and self.running and not tcp_link():
+            raise RuntimeError("lost loopback simulator link")
+
+    def stop(self, name):
+        proc = self.procs.pop(name, None)
+        if not proc or proc.poll() is not None:
+            return
+        for sig, delay in ((signal.SIGINT, 12), (signal.SIGTERM, 5), (signal.SIGKILL, 3)):
+            if proc.poll() is not None:
+                return
+            try:
+                os.killpg(proc.pid, sig)
+                proc.wait(timeout=delay)
+                return
+            except ProcessLookupError:
+                return
+            except subprocess.TimeoutExpired:
+                continue
+        raise TimeoutError("unreaped simulator process "+name)
+
+    def planner(self):
+        self.stop("planner")
+        self.start("planner", ["roslaunch", str(HERE/"planner.launch")])
+
+    def __enter__(self):
+        try:
+            self.boot()
+            return self
+        except BaseException:
+            self.__exit__()
+            raise
+
+    def boot(self):
+        import pwd
+        import platform
+        a = self.args
+        if platform.system() != "Linux" or platform.machine() != "x86_64":
+            raise RuntimeError("packaged renderer requires native x86_64 Linux")
+        idle(self.px4)
+        user = pwd.getpwnam(a.ue_user)
+        if not user.pw_uid or os.getuid() not in (0, user.pw_uid):
+            raise RuntimeError("run the scene as the configured non-root user")
+        exe = a.ue_bin.resolve(strict=True)
+        if not exe.is_file() or not os.access(exe, os.X_OK) or exe.suffix == ".sh":
+            raise RuntimeError("use the scene binary, not the upstream process manager")
+        if self.px4:
+            build = a.sitl_build.resolve(strict=True)
+            rev = subprocess.check_output(["git", "-C", str(build.parents[1]), "rev-parse", "HEAD"],
+                                          text=True).strip()
+            if build.name != "px4_sitl_default" or rev != PX4_REV or not (build/"bin/px4").is_file():
+                raise RuntimeError("build pinned PX4 v1.14.0 SITL first")
+            if subprocess.run(["pgrep", "-x", "px4|mavros_node|rosmaster|gzserver"],
+                              stdout=subprocess.DEVNULL).returncode != 1:
+                raise RuntimeError("dedicated idle simulation host required")
+            for k in ("ROS_MASTER_URI", "ROS_IP", "ROS_HOSTNAME", "ROS_HOME", "ROS_LOG_DIR"):
+                os.environ[k] = self.env[k]
+        cfg = profile(a.upstream, a.scene, self.pose, a.controller, self.ego)
+        write_json(self.out/"settings.json", cfg)
+        self.tmp = tempfile.TemporaryDirectory(prefix="uav-on-local-")
+        home = Path(self.tmp.name)
+        path = home/"settings.json"
+        write_json(path, cfg)
+        path.chmod(0o644)
+        if os.getuid() == 0:
+            os.chown(home, user.pw_uid, user.pw_gid)
+        env = dict(HOME=str(home), USER=user.pw_name, LOGNAME=user.pw_name,
+                   XDG_RUNTIME_DIR=str(home), TMPDIR=str(home), LANG="C.UTF-8", PATH="/usr/local/bin:/usr/bin:/bin")
+        self.start("ue", [str(exe), a.scene, "-RenderOffscreen", "-NoSound", "-NoVSync",
+                          "--settings="+str(path), "-UserDir="+str(home), "-abslog="+str(home/"UE.log")],
+                   exe.parents[3], env, user if os.getuid() == 0 else None)
+        if self.px4:
+            wait(lambda: established(4560), 120, self.check, "package did not open the PX4 TCP server")
+            root = self.out/"sitl"
+            root.mkdir()
+            self.start("px4", [str(build/"bin/px4"), "-i", "0", "-d", str(build/"etc")], root,
+                       dict(PATH=os.environ["PATH"], HOME=str(root), PX4_SIM_MODEL="none_iris",
+                            PX4_SYS_AUTOSTART="10016", PX4_SIM_HOST_ADDR="127.0.0.1"))
+            wait(tcp_link, 40, self.check, "missing loopback PX4 handshake")
+            self.start("mavros", ["roslaunch", "-p", str(PORTS["ros"]), str(HERE/"telemetry.launch")])
+            wait(lambda: established(PORTS["ros"]), 20, self.check, "private ROS master failed")
+        wait(lambda: established(PORTS["rpc"]), 120, self.check, "missing renderer RPC")
+        self.running = True
+        self.check()
+
+    def __exit__(self, *exc):
+        self.running = False
+        errors = []
+        for name in reversed(list(self.procs)):
+            try:
+                self.stop(name)
+            except Exception as err:
+                errors.append(str(err))
+        if self.tmp:
+            log = Path(self.tmp.name)/"UE.log"
+            if log.is_file() and not log.is_symlink():
+                with log.open("rb") as source:
+                    source.seek(max(0, log.stat().st_size-131072))
+                    (self.out/"ue-tail.log").write_bytes(source.read())
+            self.tmp.cleanup()
+        if errors:
+            raise RuntimeError(errors)
+
+
+def tcp_link():
+    # A listening socket alone is insufficient evidence of a PX4 simulator handshake.
+    for row in Path("/proc/net/tcp").read_text().splitlines()[1:]:
+        col = row.split()
+        if (col[3] == "01" and col[1].startswith("0100007F:") and
+                col[2] == "0100007F:%04X" % PORTS["sim_tcp"]):
+            return True
+    return False

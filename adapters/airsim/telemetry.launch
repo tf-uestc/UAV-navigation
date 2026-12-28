@@ -1,0 +1,9 @@
+<launch>
+  <!-- PX4's simulator API is owned by AirSim. MAVROS reads the distinct loopback GCS link. -->
+  <node pkg="mavros" type="mavros_node" name="mavros" required="true" output="screen">
+    <param name="fcu_url" value="udp://127.0.0.1:14550@127.0.0.1:18570"/>
+    <param name="gcs_url" value=""/>
+    <param name="target_system_id" value="1" type="int"/>
+    <rosparam param="plugin_whitelist">[sys_status, imu, local_position, sys_time]</rosparam>
+  </node>
+</launch>

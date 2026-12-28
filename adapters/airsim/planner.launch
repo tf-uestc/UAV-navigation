@@ -1,0 +1,18 @@
+<launch>
+  <!-- Independent local ENU map. Relaunch at rest only, with new map/goal session IDs. -->
+  <include file="$(find uav_vln_bringup)/launch/planner_verified.launch">
+    <arg name="with_camera_bridge" value="false"/>
+    <arg name="require_known_space" value="true"/>
+    <arg name="obstacle_inflation" value="0.35"/>
+    <arg name="speed_limit" value="0.65"/>
+    <arg name="accel_limit" value="0.65"/>
+    <arg name="map_min_z" value="-4.0"/>
+    <arg name="map_size_z" value="8.0"/>
+  </include>
+  <param name="/ego_planner_node/grid_map/fx" value="128.0"/>
+  <param name="/ego_planner_node/grid_map/fy" value="128.0"/>
+  <param name="/ego_planner_node/grid_map/cx" value="127.5"/>
+  <param name="/ego_planner_node/grid_map/cy" value="127.5"/>
+  <param name="/ego_planner_node/grid_map/virtual_ceil_height" value="3.8"/>
+  <param name="/ego_planner_node/grid_map/visualization_truncate_height" value="3.7"/>
+</launch>

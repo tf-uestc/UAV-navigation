@@ -1,0 +1,188 @@
+"""Local-map EGO binding. Consume original timed splines, never the visualization preview."""
+import copy
+import json
+import math
+import threading
+import time
+import uuid
+
+import numpy as np
+
+from navigation_core.bspline import BSpline
+from navigation_core.continuous import MOTION, NoPlan
+from navigation_core.trajectory import Sample, TimedTrajectory, TrajectoryBuffer
+from .ros_bridge import Bridge, Packet
+from .stack import EGO_OFFSET
+
+
+def trajectory(msg, yaw):
+    if msg.emergency_stop:
+        raise NoPlan("emergency_stop")
+    curve = BSpline([(p.x, p.y, p.z) for p in msg.pos_pts], msg.knots, msg.order)
+    if not .01 <= curve.duration <= 25:
+        raise NoPlan("spline_duration")
+    points = []
+    for t, p, v, a in curve.samples():
+        if (max(abs(p[0]), abs(p[1])) > 19 or abs(p[2]) > 3.5 or
+                math.hypot(*v) > .95 or math.hypot(*a) > 1.2):
+            raise NoPlan("spline_outside_limits")
+        points.append(Sample(tuple(p), tuple(v), yaw, t))
+    return TimedTrajectory(msg.mission_id, msg.goal_id, msg.planner_session_id,
+                           msg.traj_id, msg.start_time.to_sec(), tuple(points))
+
+
+class Planner:
+    def __init__(self, stack, telemetry, journal):
+        import rospy
+        from nav_msgs.msg import Odometry
+        from ego_planner.msg import Bspline
+        from std_msgs.msg import String
+        self.stack, self.telemetry, self.log = stack, telemetry, journal
+        self.ready = self.center = self.context = None
+        self.lock = threading.RLock()
+        self.player = TrajectoryBuffer()
+        self.seq, self.mission = 0, str(uuid.uuid4())
+        self.pending, self.abort = [], None
+        self.bridge = Bridge(offset=EGO_OFFSET)
+        self.odom = rospy.Publisher("/airsim/planning_odom", Odometry, queue_size=3)
+        self.request = rospy.Publisher("/uav/planning/request", String, queue_size=3)
+        self.cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=3)
+        self.subs = [
+            rospy.Subscriber("/mavros/local_position/odom", Odometry, self.relay, queue_size=5),
+            rospy.Subscriber("/uav/planning/readiness", String, self.readiness, queue_size=1),
+            rospy.Subscriber("/uav/planning/result", String, self.result, queue_size=20),
+            rospy.Subscriber("/uav/planning/trajectory", Bspline, self.spline, queue_size=5)]
+
+    def relay(self, msg):
+        center = self.center
+        if center is None or msg.header.frame_id != "map" or msg.child_frame_id != "base_link":
+            return
+        local = copy.deepcopy(msg)
+        p = local.pose.pose.position
+        p.x, p.y, p.z = np.array([p.x, p.y, p.z])-center
+        self.odom.publish(local)
+
+    def depth(self, stamp, body, attitude, ranges, rgb=None):
+        center = self.center
+        if center is not None:
+            self.bridge.publish(Packet(stamp, body-center, attitude, ranges, rgb))
+
+    def readiness(self, msg):
+        self.ready = (time.monotonic(), json.loads(msg.data))
+
+    def spline(self, msg):
+        with self.lock:
+            if self.context == (msg.mission_id, msg.goal_id, msg.planner_session_id):
+                if msg.emergency_stop:
+                    self.abort = "emergency_stop"
+                elif len(self.pending) < 8:
+                    self.pending.append(msg)
+                else:
+                    self.abort = "delivery_backlog"
+
+    def result(self, msg):
+        row = json.loads(msg.data)
+        with self.lock:
+            if (self.context and (row["mission_id"], row["goal_id"], row["planner_session_id"]) == self.context
+                    and row["gateway_session_id"] == self.gateway):
+                self.log("planner_status", status=row["status"], goal=self.seq, reason=row["reason"])
+                if row["status"] not in ("ACCEPTED", "PLANNING", "OK", "COMPLETED"):
+                    self.abort = row["reason"] or row["status"]
+
+    def prepared(self):
+        data = self.ready
+        return (data and time.monotonic()-data[0] < .55 and data[1]["ready"]
+                and self.request.get_num_connections() and self.cancel.get_num_connections())
+
+    def ensure(self, check, goal=None):
+        import rospy
+        start = self.telemetry.current()[0]
+        delta = np.array(goal if goal is not None else start)-start
+        if abs(delta[2]) > 3. or np.linalg.norm(delta) > MOTION["segment_m"]+.4:
+            raise NoPlan("outside_local_horizon")
+        if self.center is None or any(max(abs((p-self.center)[:2])) > 14 or abs(p[2]-self.center[2]) > 3
+                                      for p in [start, start+delta]):
+            if self.context:
+                raise RuntimeError("cannot shift an active map")
+            previous = self.ready[1]["gateway_session_id"] if self.ready else None
+            self.center, self.ready = None, None
+            self.stack.planner()
+            self.center = start.copy()
+            self.log("map_reset", local_origin=self.center.tolist())
+        else:
+            previous = None
+        timeout = time.monotonic()+15
+        while not self.prepared() or self.ready[1]["gateway_session_id"] == previous:
+            check()
+            if time.monotonic() > timeout:
+                raise NoPlan("map_not_ready")
+            time.sleep(.03)
+        if (rospy.get_param("/ego_planner_node/fsm/require_known_space", False) is not True or
+                rospy.get_param("/ego_planner_node/grid_map/obstacles_inflation", 0) < .35):
+            raise RuntimeError("missing known-space guard or inflation")
+        return self.ready[1]
+
+    def follow(self, goal, yaw, check, velocity):
+        import rospy
+        from std_msgs.msg import String
+        ready = self.ensure(check, goal)
+        self.seq += 1
+        self.gateway = ready["gateway_session_id"]
+        key = dict(schema_version=1, gateway_session_id=self.gateway, mission_id=self.mission)
+        local = np.array(goal)-self.center
+        with self.lock:
+            self.abort, self.pending = None, []
+            self.context = (self.mission, self.seq, ready["planner_session_id"])
+            self.player.begin(*self.context)
+        then = time.monotonic()
+        accepted = False
+        try:
+            self.request.publish(String(data=json.dumps(dict(key, goal=local.tolist(), goal_id=self.seq,
+                                                             frame_id="map"))))
+            while True:
+                check()
+                if (not self.prepared() or self.ready[1]["gateway_session_id"] != self.gateway or
+                        self.ready[1]["planner_session_id"] != self.context[-1]):
+                    raise NoPlan("stale_map_or_session")
+                p = self.telemetry.current()[0]-self.center
+                elapsed = time.monotonic()-then
+                if elapsed > (32. if accepted else MOTION["replan_s"]):
+                    raise NoPlan("tracking_timeout" if accepted else "planner_timeout")
+                now = rospy.Time.now().to_sec()
+                with self.lock:
+                    if self.abort:
+                        raise NoPlan(self.abort)
+                    for packet in self.pending:
+                        traj = trajectory(packet, yaw)
+                        if not -.35 < now-traj.start < .35 or not self.player.accept(traj, now):
+                            raise NoPlan("expired_or_retired_spline")
+                        if np.linalg.norm(np.array(traj.sample(now).position)-p) > .35:
+                            raise NoPlan("handover_jump")
+                        if accepted:
+                            self.log("replan", reason="ego_update")
+                        else:
+                            self.log("plan", ok=True, ms=elapsed*1000, goal=self.seq)
+                        accepted = True
+                        self.log("spline", goal=self.seq, trajectory=traj.traj_id, stamp=traj.start,
+                                 samples=[[v.t, *v.position] for v in traj.points])
+                    self.pending.clear()
+                    reference = self.player.sample(now)
+                if reference is None:
+                    time.sleep(.02)
+                    continue
+                if np.linalg.norm(local-p) <= MOTION["arrival_m"]:
+                    return
+                err = np.asarray(reference.position)-p
+                if np.linalg.norm(err) > MOTION["max_follow_error_m"]:
+                    raise NoPlan("tracking_divergence")
+                v = np.array(reference.velocity)+.9*err
+                velocity(v/max(1., np.linalg.norm(v)/MOTION["speed_mps"]))
+        except NoPlan as exc:
+            if not accepted:
+                self.log("plan", ok=False, ms=(time.monotonic()-then)*1000, reason=str(exc), goal=self.seq)
+            raise
+        finally:
+            with self.lock:
+                self.context = None
+                self.player.cancel()
+            self.cancel.publish(String(data=json.dumps(dict(key, through_goal_id=self.seq))))
