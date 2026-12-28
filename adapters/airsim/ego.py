@@ -98,16 +98,18 @@ class Planner:
         import rospy
         start = self.telemetry.current()[0]
         delta = np.array(goal if goal is not None else start)-start
-        if abs(delta[2]) > 3. or np.linalg.norm(delta) > MOTION["segment_m"]+.4:
+        if abs(delta[2]) > .9 or np.linalg.norm(delta) > MOTION["segment_m"]+.4:
             raise NoPlan("outside_local_horizon")
-        if self.center is None or any(max(abs((p-self.center)[:2])) > 14 or abs(p[2]-self.center[2]) > 3
+        if self.center is None or any(max(abs((p-self.center)[:2])) > 14 or not .51 <= p[2]-self.center[2] <= 2.39
                                       for p in [start, start+delta]):
             if self.context:
                 raise RuntimeError("cannot shift an active map")
             previous = self.ready[1]["gateway_session_id"] if self.ready else None
             self.center, self.ready = None, None
             self.stack.planner()
-            self.center = start.copy()
+            # Pinned managed EGO admits z in [0.5, 2.4]. Translate the entire local
+            # ENU frame, including rays, odometry and trajectory. Never clip a world goal.
+            self.center = start-np.array([0., 0., 1.45])
             self.log("map_reset", local_origin=self.center.tolist())
         else:
             previous = None

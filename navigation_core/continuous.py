@@ -46,6 +46,8 @@ def stage(start, end, remaining, horizon=None):
                 remaining, d, horizon if horizon is not None else math.inf)
     if d <= MOTION["arrival_m"]:
         return None
+    if abs(end[2]-start[2]) > .80:
+        reach = min(reach, d*.80/abs(end[2]-start[2]))
     if reach < MOTION["arrival_m"]:
         raise EndEpisode("distance_limit")
     return [float(a+(b-a)*reach/d) for a, b in zip(start, end)]

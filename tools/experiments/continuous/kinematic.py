@@ -112,7 +112,7 @@ def exercise(stack, out):
             raise AssertionError("wall crossing must be rejected")
         assert max(row[1] for row in path) < 4.05 and blocked in (
             "occupied_trajectory", "unknown_trajectory", "outside_known_map", "emergency_stop",
-            "planning_failed", "failed_to_generate_trajectory")
+            "planning_failed", "failed_to_generate_trajectory", "invalid_or_occupied_goal")
         result = dict(backend="AirSim EGO binding / synthetic kinematics", samples=len(path),
                       camera_offset_m=EGO_OFFSET, successful_goals=2, blocked=blocked,
                       last_position=(p-origin).tolist(), wall_x=4.4,
