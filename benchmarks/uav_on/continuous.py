@@ -11,6 +11,22 @@ from navigation_core.storage import write_json
 SPEC = load("continuous")
 
 
+def revision():
+    """Freeze navigation code, the launch graph, patches and simulation fixtures."""
+    from benchmarks.provenance import code_hash
+    root = Path(__file__).resolve().parents[2]
+    hashed = hashlib.sha256(code_hash().encode())
+    inputs = [root/"run.py", *sorted((root/"adapters/airsim").glob("*.launch"))]
+    for name in ("external/ego-planner", "tools/experiments/airsim_sitl",
+                 "tools/experiments/continuous", "ws/src/uav_vln_bringup"):
+        inputs.extend(sorted(f for f in (root/name).rglob("*") if f.suffix in
+                             (".patch", ".py", ".cpp", ".launch", ".yaml", ".msg")))
+    for f in inputs:
+        hashed.update(f.relative_to(root).as_posix().encode())
+        hashed.update(f.read_bytes().replace(b"\r\n", b"\n"))
+    return hashed.hexdigest()
+
+
 def configure(a):
     extras = (a.stage, a.episode, a.upstream, a.sitl_build, a.proposal_mode)
     pair = (a.motion, a.controller)
@@ -66,7 +82,6 @@ def plan(a):
 
 
 def launch(a):
-    from benchmarks.provenance import code_hash
     from .dataset import instruction
     from .continuous_score import evaluate
     from .session import trial
@@ -89,7 +104,7 @@ def launch(a):
     root.mkdir(parents=True, exist_ok=True)
     manifest = dict(scene=a.scene, episode=key, controller=a.controller, motion=a.motion,
                     stage=a.stage, proposal=a.proposal_mode, variant=variant, spec=SPEC, model=a.model,
-                    calls=a.call_limit, revision=code_hash(),
+                    calls=a.call_limit, revision=revision(),
                     task_hash=hashlib.sha256(json.dumps(task, sort_keys=True).encode()).hexdigest())
     lock = root/"manifest.json"
     if lock.exists():

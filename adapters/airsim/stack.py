@@ -105,6 +105,7 @@ class Stack:
         self.procs[name] = proc
         with (self.out/"processes.jsonl").open("a") as f:
             print(json.dumps(dict(role=name, pid=proc.pid,
+                                  user_dir=self.tmp.name if name == "ue" else None,
                                   ticks=Path("/proc/%d/stat" % proc.pid).read_text().rsplit(")", 1)[1].split()[19],
                                   executable=Path(cmd[0]).name)), file=f)
 

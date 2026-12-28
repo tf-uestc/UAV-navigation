@@ -16,7 +16,6 @@ from adapters.airsim.ros_bridge import Telemetry
 from adapters.airsim.stack import EGO_OFFSET, Stack, established, wait
 from navigation_core.continuous import Journal, NoPlan
 from navigation_core.storage import write_json
-from .resources import Monitor
 
 
 def run(out, climb=False):

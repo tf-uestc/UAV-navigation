@@ -93,9 +93,12 @@ def cleanup(path, execute):
         names = {Path(os.fsdecode(v)).name for v in cmd[:2]}
         if record["executable"] not in names:
             raise RuntimeError("PID no longer matches executable")
-        if (attempt.name not in os.readlink("/proc/%d/cwd" % pid)
-                and not any(str(attempt).encode() in v for v in cmd)
-                and not (record["role"] == "ue" and any(v.startswith(b"-UserDir=/tmp/uav-on-local-") for v in cmd))):
+        workdir = Path(os.readlink("/proc/%d/cwd" % pid))
+        owned = workdir == attempt or attempt in workdir.parents
+        if record["role"] == "ue":
+            owned = bool(record.get("user_dir") and
+                         ("-UserDir="+record["user_dir"]).encode() in cmd)
+        if not owned:
             raise RuntimeError("wrong attempt")
         print("owned group", record["role"], pid)
         if execute:

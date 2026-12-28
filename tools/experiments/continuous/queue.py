@@ -11,7 +11,7 @@ import time
 
 from adapters.airsim.sim import Pose, SimClient
 from adapters.airsim.stack import Stack
-from benchmarks.provenance import code_hash
+from benchmarks.uav_on.continuous import revision
 from benchmarks.uav_on.dataset import read_tasks, instruction, FLAGGED
 from benchmarks.uav_on.evaluator import evaluate, export
 from benchmarks.uav_on.continuous_score import aggregate, bounded
@@ -143,7 +143,7 @@ def dispatch(args, jobs):
             os.environ["VLM_API_KEY"] = Path(os.environ["UAV_ON_KEY_FILE"]).read_text().strip()
         if not args.allow_model or not os.environ.get("VLM_API_KEY"):
             raise ValueError("model experiments require --allow-model and a local credential")
-    manifest = dict(scene=args.scene, revision=code_hash(), model=args.model,
+    manifest = dict(scene=args.scene, revision=revision(), model=args.model,
                     config=CFG, arms=dict(ARMS, **EXTRA), binary=str(args.ue_bin.resolve()),
                     annotations=hashlib.sha256(json.dumps(read_tasks(args.data, args.scene),
                                                            sort_keys=True).encode()).hexdigest())
@@ -186,8 +186,6 @@ def dispatch(args, jobs):
                         proc.kill()
                         proc.wait()
         print(index+1, len(jobs), row["arm"], row["episode"], flush=True)
-        if paid:
-            write_json(args.out/(args.scene+"-"+args.phase+"-summary.json"), summary(args.out, jobs))
     if paid:
         write_json(args.out/(args.scene+"-"+args.phase+"-summary.json"), summary(args.out, jobs))
     lock.close()

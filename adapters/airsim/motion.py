@@ -28,6 +28,7 @@ class Motion:
             import rospy
             from .ros_bridge import Telemetry
             rospy.init_node("airsim_continuous", disable_signals=True)
+            wait(lambda: rospy.has_param("/mavros/fcu_url"), 15, stack.check, "missing MAVROS launch parameters")
             if rospy.get_param("/mavros/fcu_url", "") != "udp://127.0.0.1:14550@127.0.0.1:18570":
                 raise RuntimeError("unexpected telemetry endpoint")
             self.telemetry = Telemetry()
