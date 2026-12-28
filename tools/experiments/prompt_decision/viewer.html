@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;connect-src 'none';base-uri 'none'">
+<title>看不到目标，下一步去哪？｜CabinLake 配对实验</title>
+<style>
+:root{--bg:#f3f4ef;--ink:#152f38;--sub:#496068;--thin:#dce3df;--deep:#102f38;--mint:#98ecd0;--teal:#007a69;--amber:#a34d13;--blue:#395da3;--round:16px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.72 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{color:#fff;background:var(--deep);border-top:5px solid var(--mint)}.wrap{width:min(1160px,92vw);margin:auto}.hero{display:grid;grid-template-columns:1fr 270px;gap:42px;padding:36px 0 34px;align-items:center}
+.kicker{font-size:12px;letter-spacing:.15em;font-weight:bold;color:var(--teal)}header .kicker{color:var(--mint)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3.5vw,45px);line-height:1.37;margin:9px 0 10px;letter-spacing:-.025em}
+h2{font-size:23px;line-height:1.5;margin-bottom:6px}h3{font-size:17px;line-height:1.5;margin-bottom:6px}
+.hero p{color:#d2e5e6;max-width:690px}.hero small{color:#abd0cf}
+nav{background:#fff;border-bottom:1px solid var(--thin);position:sticky;top:0;z-index:8}nav .wrap,.switch{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button,select,input{background:white;color:var(--ink);font:inherit;font-size:14px;border:1px solid #c7d5d3;cursor:pointer;border-radius:8px;padding:7px 12px;max-width:100%}
+input{cursor:text}button:hover,select:hover{border-color:var(--teal)}button[aria-pressed=true]{color:white;background:var(--deep);border-color:var(--deep)}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px 15px}nav button[aria-pressed=true]{background:white;color:var(--teal);border-color:var(--teal);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e87b38;outline-offset:2px}
+main{padding:24px 0 44px}section[hidden]{display:none}.pane{background:white;border:1px solid var(--thin);border-radius:var(--round);padding:22px;margin-bottom:16px;min-width:0}
+.top,.row,.filter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.top{margin-bottom:17px}.filter{margin-bottom:14px;justify-content:flex-start}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.tile{border-radius:14px;background:white;border:1px solid var(--thin);padding:17px}.tile b{display:block;font:700 30px/1.45 system-ui;color:var(--ink)}
+small,.sub,.tile span{color:var(--sub);font-size:13px}.tile span{font-weight:bold}.lead{color:var(--sub);max-width:890px}.note{margin-top:15px;font-size:14px;background:#f0f6f4;border-left:3px solid #37a68b;padding:12px 16px;border-radius:0 9px 9px 0}
+.columns{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{padding:14px 16px;border:1px solid var(--thin);border-radius:12px;min-width:0}.smallgap{margin-top:10px}
+.num{font-weight:700;font-size:17px}.bet{display:inline-block;background:#e2f6ee;color:#006255;border-radius:6px;padding:2px 7px;font-size:13px;font-weight:700}
+.warn{color:var(--amber)}.good{color:var(--teal)}.line{border-top:1px solid var(--thin);margin:16px 0}
+.barrow{display:grid;grid-template-columns:99px 1fr 116px;gap:10px;align-items:center;margin:18px 0}.bar{height:24px;background:#eef1f0;display:flex;border-radius:5px;overflow:hidden}.bar i{height:100%;display:block;min-width:0}.right{text-align:right}.key{display:inline-flex;gap:6px;align-items:center;margin-right:14px;color:var(--sub);font-size:13px}.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.scroller{overflow:auto;border:1px solid #dfe6e3;border-radius:10px;margin:12px 0 5px;max-width:100%}table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;white-space:nowrap}
+th,td{padding:10px 13px;border-bottom:1px solid #e5ebe8}th{background:#ebf1f0;color:#28434b}th:first-child,td:first-child{text-align:left}tr:last-child td{border-bottom:none}tbody tr:hover{background:#f6f8f5}
+table.strip td:first-child,table.strip th:first-child{position:sticky;left:0;z-index:2;background:#fff;border-right:1px solid var(--thin)}table.strip th:first-child{background:#ebf1f0}
+pre{font:13px/1.75 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#e2f6ee;background:#132e36;border-radius:9px;padding:16px;max-width:100%}
+details{padding:11px 0;border-bottom:1px solid var(--thin)}summary{cursor:pointer;font-weight:700}details p{padding-top:8px}
+.caption{font-size:13px;color:var(--sub);margin:9px 0}.duo{display:grid;gap:18px;grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr)}.gallery{display:grid;grid-template-columns:1fr 1fr;gap:6px}.photo{aspect-ratio:1;position:relative;min-width:0;overflow:hidden;border-radius:9px;background:#eef2ee}.photo img{display:block;width:100%}.photo span{position:absolute;left:6px;top:6px;font-size:12px;background:#102f38da;color:white;padding:2px 7px;border-radius:6px}
+.photo em{display:block;position:absolute;border:2px solid #fdcf46;box-shadow:0 0 0 1px #263f41}
+.plot{position:relative;max-width:520px;margin:auto;overflow:hidden;aspect-ratio:1;background:#e9efed;border-radius:10px}.plot img,.plot svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.mini{font-size:12px;border:0;background:#ecf4f2;color:var(--teal);padding:3px 7px}.reason{padding:12px;background:#f6f7f3;border-radius:8px;font-size:14px;overflow-wrap:anywhere}.action{background:#f8f9f7;text-align:left;flex:1;padding:11px;border-radius:8px;min-width:105px}
+.action small{display:block}.action[aria-pressed=true] small{color:#d4ede9}.bands{font-size:14px}.bands>div{margin-bottom:9px}
+footer{border-top:1px solid var(--thin);color:var(--sub);font-size:13px;padding:15px 0 40px}
+@media(max-width:850px){.hero{grid-template-columns:1fr;gap:12px}.hero svg{display:none}.columns,.duo{grid-template-columns:1fr;gap:0}.tiles{grid-template-columns:1fr 1fr}.action{min-width:115px}.caseleft{margin-bottom:12px}}
+@media(max-width:600px){body{font-size:14px}.grid2{grid-template-columns:1fr}.hero{padding:25px 0}.wrap{width:94vw}.pane{padding:14px}.tiles{gap:8px}.tile{padding:11px}.tile b{font-size:22px}h2{font-size:20px}h3{font-size:16px}nav .wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:0}nav button{font-size:13px;padding:12px 0}.barrow{grid-template-columns:69px 1fr 74px;gap:5px;font-size:12px}.barrow strong{font-size:13px}.bar{height:19px}th,td{padding:9px}select,button{font-size:13px;padding:7px 9px}.top{margin-bottom:12px}.action{min-width:43%}main{padding-top:14px}.note{padding:10px}}
+@media print{nav,button,select{display:none}section[hidden]{display:block}.pane{break-inside:avoid}.scroller{overflow:visible}table{font-size:10px}th,td{padding:4px}}
+</style></head>
+<body><header><div class="wrap hero"><div><div class="kicker">UAV-ON　 /　CABINLAKE　·　单步决策研究</div>
+<h1>看不到目标，下一步去哪？</h1>
+<p>把无人机停在同一段历史记录里，给三个方案看同样的四张照片和地图。比较模型给出的选择，再独立检查路径和目标框。</p>
+<small>原始四视角作对照　·　真实百炼请求　·　没有新飞行回合</small></div>
+<svg viewBox="0 0 270 148" aria-label="观察点与三个候选方向示意图"><defs><pattern id="dot" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#477077"/></pattern></defs>
+<rect width="270" height="148" fill="url(#dot)"/><path d="M32 98L98 32L198 17M32 98L148 118L241 102" stroke="#8faeaa" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<path d="M32 98L91 79L141 39L224 49" stroke="#81e2c7" stroke-width="3" fill="none"/><path d="M24 112L38 85L45 109L35 103Z" fill="white"/>
+<g font-size="14" font-weight="bold" fill="white"><circle cx="198" cy="17" r="4"/><text x="208" y="21">A</text><circle cx="224" cy="49" r="6" fill="#81e2c7"/><text x="236" y="55" fill="#81e2c7">B</text><circle cx="241" cy="102" r="4"/><text x="250" y="106">C</text></g></svg></div></header>
+<nav><div class="wrap" id="nav"></div></nav>
+<main class="wrap"><section id="home"></section><section hidden id="design"></section><section hidden id="pairs"></section><section hidden id="cases"></section><section hidden id="audit"></section></main>
+<footer class="wrap" id="footer"></footer>
+<script id="packet" type="application/json">@@EMBED@@</script><script>
+'use strict'
+const P=JSON.parse(document.getElementById('packet').textContent), M=P.stats, arms=['A4','P1','P2','P3'],names=['原始四视角','纠错选点','状态决策','独立评分'], winner=M.order[0], num=x=>x==null?'—':Number(x).toFixed(1)
+const $=id=>document.getElementById(id), e=x=>String(x??'').replace(/[<>&"']/g,ch=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[ch]))
+const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—', rate=(n,d)=>d?n+'/'+d+' · '+pct(n,d):'—', diff=x=>(x>0?'+':'')+(x*100).toFixed(1)
+const modes={main:'未见任务 · 183',paired:'全部配对 · 200',extra:'同题补充 · 17',tune:'调参 · 30',persistent:'持续空选 · 10'}
+const tabs={home:'结论',design:'方案',pairs:'对照',cases:'案例',audit:'记录'}
+const colors=['#236c98','#098373','#b66726','#8e445d','#8a9688']
+const stateName={SELECT:'选点',CHECK:'复核',LOOK:'补看',HALT:'中断',AUTO:'程序补选'}
+const diag={invalid:'回复未通过',no_site:'无可用点',program_only:'程序补选',empty:'无候选点',model_look:'主动补看',uncertain:'证据不足',low_score:'评分低',no_depth:'深度不足',near:'投影 ≤5 m',offset:'投影偏差 5～10 m',far:'投影偏差 >10 m',supported:'首步有支持',unobserved:'缺少观测',inflation:'进入障碍余量区',corner:'拐角检查未过',budget:'动作不足',known:'通过',obstacle:'障碍',outside:'越界',no_translation:'没有平移',non_egress:'未脱离障碍区'}
+function caption(a){return a+' '+names[arms.indexOf(a)]}
+const table=(heads,rows)=>'<div class="scroller"><table class="strip"><thead><tr>'+heads.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(item=>'<td>'+item+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const card=(name,v,sub)=>'<div class="tile"><span>'+name+'</span><b>'+v+'</b><small>'+sub+'</small></div>'
+const opts=(obj,sel)=>Object.entries(obj).map(([key,name])=>'<option value="'+e(key)+'" '+(key===sel?'selected':'')+'>'+e(name)+'</option>').join('')
+const tip=x=>'<div class="note">'+x+'</div>', pane=(title,body)=>'<article class="pane"><h2>'+title+'</h2>'+body+'</article>'
+function keys(labels){return labels.map((v,i)=>'<span class="key"><i class="dot" style="background:'+colors[i]+'"></i>'+v+'</span>').join('')}
+function bars(group,fields,display,title){
+ return arms.map(a=>{const row=group[a];return '<div class="barrow"><b>'+a+' <small>'+['原始','纠错','状态','评分'][arms.indexOf(a)]+'</small></b><div class="bar">'+fields.map((f,i)=>'<i title="'+title[i]+' '+row[f]+'" style="width:'+100*row[f]/row.n+'%;background:'+colors[i]+'"></i>').join('')+'</div><div class="right">'+display(row)+'</div></div>'}).join('')
+}
+function openTab(id){
+ for(const k of Object.keys(tabs)){ $(k).hidden=k!==id;$('go-'+k).setAttribute('aria-pressed',k===id) }
+ window.scrollTo(0,0)
+}
+$('nav').innerHTML=Object.entries(tabs).map(([k,v])=>'<button id="go-'+k+'">'+v+'</button>').join('')
+for(const k of Object.keys(tabs))$('go-'+k).onclick=()=>openTab(k)
+function intervalPair(a,b,metric='evidence5'){
+ const line=M.paired.find(x=>x.metric===metric&&((x.reference===a&&x.arm===b)||(x.reference===b&&x.arm===a)))
+ if(!line) return null
+ return line.reference===b?line:{delta:-line.delta,low:-line.high,high:-line.low,more:line.less,less:line.more,tied:line.tied}
+}
+function home(){
+ const g=M.groups.main,b=g.A4,w=g[winner],dc=intervalPair(winner,'A4'), runner=intervalPair(winner,M.order[1])
+ const count=P.source.verified,cost=P.source.cost_units/1e7, labels=['首步通过','目标框投影 ≤5 m']
+ $('home').innerHTML='<div class="tiles">'+card('真实新请求',count+' 次',cost.toFixed(3)+' 元 · 全阶段用量估算')+card('主要对照','183 组','28 道题未用于调参')+card('同题补充','17 组','同题不同观测，单独标记')+card('调参状态','30 组','其中 10 组曾连续两次空选')+'</div>'+
+ '<div class="columns">'+pane('哪一组值得先上仿真？','<p class="lead">每组 183 个相同状态。蓝色是选点后第一步通过检查，绿色是请求复核的目标框投影接近标注。两类互斥。</p><div class="smallgap">'+keys(labels)+'</div>'+
+ bars(g,['first_supported','near5'],r=>'<strong>'+r.evidence5+'</strong> · '+pct(r.evidence5,r.n),labels)+
+ '<p class="sub">余下部分包括路径未通过、目标框欠缺支持、补看和中断。没有模拟后续飞行。</p>')+
+ pane('建议先验证 '+caption(winner),'<p>按预先冻结的规则，'+winner+' 有 <b>'+w.evidence5+'</b> 次提议获得支持，原策略为 <b>'+b.evidence5+'</b> 次。配对差 '+diff(dc.delta)+' 个百分点。'+(w.evidence5===g[M.order[1]].evidence5&&w.severe===g[M.order[1]].severe?'与 '+M.order[1]+' 的支持数和大偏差框数均持平，少用 '+(g[M.order[1]].calls-w.calls)+' 次请求，因此优先进入仿真。':'')+'</p>'+
+ tip('在 28 道未见任务上按题重采样，差值的 95% 区间为 ['+diff(dc.low)+', '+diff(dc.high)+'] 个百分点。'+(dc.low<=0&&dc.high>=0?'区间跨过零，无法确定优于原策略。':'该差异只针对这批离线单步提议。'))+
+ '<p class="caption">与备选方案 '+M.order[1]+' 的差值区间为 ['+diff(runner.low)+', '+diff(runner.high)+'] 个百分点。'+(runner.low<=0&&runner.high>=0?'暂时分不出明确胜负。':'')+'</p><div class="switch"><button id="showPairs">查看指标与区间</button><button id="showCase">回到 26 号任务</button></div>')+'</div>'+
+ pane('多给出提议，是否也更会选路？','<p>只比较四组都选择移动的 105 个相同状态，A4 有 41 次首步通过，P1 和 P3 各 36 次，P2 有 34 次。P3 相对 A4 新增 26 个有依据的提议，同时丢失 20 个。整体改善不能证明选路质量提升。</p>')+
+ pane('先看一个容易误判的结果','<p>为了修复空选，我们专门挑了原模型连续两次拒选的 10 个状态。同一个模型换用新提示词后，即使给出编号，也可能无法沿这条路前进。</p>'+
+ table(['方案','通过回复校验','建议移动','首步通过','请求复核','投影 ≤5 m','补看'],arms.map(a=>{const r=M.groups.persistent[a];return [caption(a),r.accepted,r.select,r.first_supported,r.check,r.near5,r.look]}))+
+ '<p class="caption">这些案例参与过调参。主测试集中已经没有原先因多候选空选触发重试的样本，不能用它估计新任务的拒选恢复率。</p>')+
+ pane('读表前先分清三个问题','<div class="grid2"><div><h3>模型说了什么</h3>首答是否有效，是否给了候选编号，有没有提出目标框。模型不一定要选择航点，也可以申请补看或复核。</div><div><h3>这一步能否执行</h3>用历史深度检查候选路径的第一段 5 米。复核目标框则需要深度可投影，且三维误差在设定范围内。</div></div>'+tip('最终能否找到目标并停下，需要新的飞行回合。这里没有新增在线成功率，也没有把一次补看算成成功。'))
+ $('showPairs').onclick=()=>openTab('pairs')
+ $('showCase').onclick=()=>{caseKey='26-004';routeId='';showCases();openTab('cases')}
+}
+function design(){
+ const steps=[['A4 · 原始四视角','使用当时的前、左、右、下四张图和地图。旧提示词允许填空，目标不可见和探索点留空容易混淆。重试沿用原文。'],
+ ['P1 · 纠错选点','明确区分看见目标和探索方向。只要有候选，就要求给出偏好。发现目标时保留备用编号，先请求复核。遇到具体错误仅重试一次。'],
+ ['P2 · 状态决策','模型选择 SELECT 前往候选、LOOK 申请新角度，或 CHECK 请求目标复核。后两种主动留空航点。无候选也可以正常回复。'],
+ ['P3 · 独立评分','要求逐点评分并另报偏好。程序选最高分，同分按编号。没有目标框且明确不确定或最高分低于 0.40 时补看，分数没有做概率校准。']]
+ $('design').innerHTML=pane('同一画面，四种处理方式','<div class="grid2">'+steps.map(([t,s])=>'<div class="card"><h3>'+t+'</h3>'+s+'</div>').join('')+'</div>'+tip('每次只向模型提供当前允许的指令、相机图、地图、位置和候选信息。真实目标位置、原成功标记、下一帧只允许留在评估端。'))+
+ pane('开发过程与冻结点','<p>先取 12 个空选状态试跑，再在同一组 30 个历史空选状态上比较两轮。第三版增加目标外观证据和字段约束。最后按预定规则冻结 '+e(P.version)+'。</p>'+
+ table(['轮次','方案','首答通过','重试次数','最终中断','框投影 ≤5 m','费用估算'],P.development.map(r=>[{pilot:'初试',tune:'第二版',refine:'第三版'}[r.phase],r.arm,r.first_pass+'/'+r.n,r.retries,r.invalid,r.supported,(r.paid_units/1e7).toFixed(4)]))+
+ '<p class="caption">各版本重复使用调参样本，不能把各行相加当成独立样本。模型回复会有随机性。</p>')+
+ pane('查看冻结后的 Prompt','<div class="switch"><label for="armPrompt">方案</label><select id="armPrompt">'+opts(Object.fromEntries(arms.slice(1).map(a=>[a,caption(a)])),winner)+'</select></div><p class="caption">展示三候选输入模板。真实请求使用各自的任务、位置、候选参数，随后附四张图及地图。</p><pre id="pr"></pre><details><summary>按错误类型纠错的文本</summary><pre id="fixText"></pre></details>')
+ const render=()=>{$('pr').textContent=P.prompts[$('armPrompt').value]}
+ $('armPrompt').onchange=render;render()
+ $('fixText').textContent=Object.entries(P.repairs).map(([k,v])=>k+'   '+v).join('\n\n')
+}
+let split='main',rad=5
+function secondary(){
+ const rows=t=>P.sensitivity[t].filter(x=>x.split===split)
+ const common=rows('shared-sites').filter(x=>x.cohort==='all_select')
+ const formats=rows('format-sensitivity')
+ const methods={semantic:'P3 评分',gain_per_cost:'增益 / 成本',shortest:'最短路程'}
+ const ranking=rows('ranking-check').filter(x=>x.restrict_to_supported==='0')
+ const data=rows('score-audit').filter(x=>x.bin==='uncertain'||x.bin==='certain')
+ const sum=k=>data.reduce((n,r)=>n+Number(r[k]),0)
+ const sub='<p class="caption">以下是看完结果后补做的检验。按已记录的状态比较，不改变正式结果或费用。</p>'
+ let html=''
+ if(common.length)html+=pane('补充检验 · 只看四组都要移动的状态',sub+
+ table(['方案','相同状态','首步通过','整段通过','首步重访','计划路程 m','潜在增益'],common.map(r=>[caption(r.arm),r.n,r.first,r.whole,r.revisit,num(r.length),num(r.gain)]))+
+ '<p class="caption">依赖所有方案的动作筛选了子集。它有助于拆分差异来源，不能代表全部状态。</p>')
+ if(formats.length)html+=pane('漏写地标字段会怎样？',sub+
+ table(['方案','仅漏地标','请求 · 原 → 假设','最终校验 · 原 → 假设','支持数 · 原 → 假设'],formats.map(r=>[r.arm,r.missing_only_landmarks,r.original_calls+' → '+r.illustrative_calls,r.original_accepted+' → '+r.illustrative_accepted,r.original_supported+' → '+r.illustrative_supported]))+
+ '<p class="caption">假设只将缺失的 landmarks 当作空列表，其他字段原样验证。只使用首答，不采纳被省去的重试。支持数固定 5 m。</p>')
+ if(ranking.length)html+=pane('P3 的语义分能替代路线检查吗？',sub+
+ table(['排序依据','P3 建议移动','首步通过','整段通过','首步重访','计划路程 m','潜在增益'],ranking.map(r=>[methods[r.method],r.n,r.first,r.whole,r.revisit,num(r.length),num(r.gain)]))+
+ '<p class="caption">在同一批 P3 移动提议中，用现有候选比较三种排序。增益 / 成本取增益除以路程加 0.75。没有用这些对照替换模型选点。</p>'+
+ (data.length?tip('在有候选且没有申请复核的 '+sum('n')+' 个状态中，最高分与模型另报的偏好一致 '+sum('raw_rank_agree')+' 次。语义分无法证明通行条件。'):''))
+ return html
+}
+function pairs(){
+ const g=M.groups[split], f='evidence'+rad,box='near'+rad
+ const barLabels=['移动首步通过','框投影误差 ≤'+rad+' m']
+ const stat=(title,heads,fields,cap)=>pane(title,table(['方案',...heads],arms.map(a=>{const r=g[a];return [caption(a),...fields.map(x=>typeof x==='string'?r[x]:x(r))]}))+'<p class="caption">'+cap+'</p>')
+ let comparison=''
+ if(split==='main'){
+   comparison=pane('配对差值 · 按任务重采样',table(['对照','增加','减少','持平','差值（百分点）','95% 区间','每题等权差值'],M.paired.filter(x=>x.metric===f).map(x=>[x.arm+' 减 '+x.reference,x.more,x.less,x.tied,diff(x.delta),'['+diff(x.low)+', '+diff(x.high)+']',diff(x.task_mean_delta)]))+
+   '<p class="caption">每行比较完全相同的观测。增加与减少分别是前者独有和后者独有的支持数。以整道任务为单位重采样 10,000 次，保留同一题各次观察的相关性。区间包含零时，差异方向尚不确定。</p>')
+ }
+ $('pairs').innerHTML='<div class="top"><div><h2>把每一步拆开看</h2><p class="sub">同一列的分母见表头或分数。仅阈值相关指标随半径切换。</p></div><div class="switch"><select aria-label="样本范围" id="which">'+opts(modes,split)+'</select><select aria-label="目标框投影误差阈值" id="radius">'+opts({3:'严格 · 3 m',5:'主口径 · 5 m',10:'宽松 · 10 m'},String(rad))+'</select></div></div>'+
+ pane('有依据的单步提议 · '+modes[split],keys(barLabels)+bars(g,['first_supported',box],r=>'<b>'+r[f]+'</b> · '+pct(r[f],r.n),barLabels)+
+ '<p class="caption">绿色只检验目标框经深度投影的三维位置。这里的 '+rad+' m 是离线误差阈值，和任务的 20 m 成功范围含义不同。</p>'+
+ (split==='main'?'':tip('当前是补充或开发口径。正式排序只使用未参与调参的 183 个状态。'))) +comparison+
+ stat('① 模型能否按要求回答',['首答校验','首答有效编号¹','最终有效编号¹','重试通过','最终校验','程序补选'],[r=>rate(r.first_ok,r.n),r=>rate(r.multi_first,r.multi),r=>rate(r.multi_last,r.multi),r=>rate(r.retry_ok,r.retried),r=>rate(r.accepted,r.n),'fallback'],'¹ 仅统计有多于一个候选点的状态，且整条回复须通过各自协议。状态决策可以主动不选。程序补选只记录历史解析器介入，可能同时有目标框。')+
+ stat('② 最后发出何种建议',['直接选点','评分选点','目标复核','补看','有候选仍补看','中断','仅程序选点'],['direct','ranked','check','look','look_nonempty','halt','auto'],'直接选点与独立评分分开。补看、复核只算提议，没有模拟它们的下一帧。中断包括有效回复后无站点及两次校验失败。')+
+ stat('③ 航点的第一步能否走',['建议移动','首步通过 / 移动','整段通过 / 移动','其他点可走','所有点受阻','首步重访 / 移动'],['select',r=>rate(r.first_supported,r.select),r=>rate(r.full_supported,r.select),'achievable_alternative','all_blocked',r=>rate(r.revisit_first,r.select)],'其他点可走只统计本次选点未通过、同一候选集合中存在另一个有支持的首步。没有给模型加分。首步重访指预计第一步终点在历史观测位置 2.5 m 内。')+
+ stat('④ 路径和探索价值',['计划路程 m ↓','潜在增益 ↑','首步增益 ↑','预计转向数 ↓','预计靠近目标 m ↑'],[r=>num(r.mean_length),r=>num(r.mean_gain),r=>pct(r.mean_first_gain,1),r=>num(r.mean_turns),r=>num(r.mean_progress_m)],'只在各自的移动提议上求均值。增益采用原候选生成器的未知射线采样计数，首步增益是预估的未知采样占比。预计靠近使用评分端标注，负值代表计划终点更远。')+
+ stat('⑤ 目标框可信度',['申请复核','深度有效','误差 ≤'+rad+' m','≤'+rad+' m / 复核','偏差 >10 m 或无深度','与旧复核同报 / 旧复核'],['check','projected_n',box,r=>rate(r[box],r.check),'severe',r=>rate(r.checked_verified,r.verified_n)],'旧复核器也会误判。没有人工可见性标签，不能把同报率当成识别召回率。位置误差受标注点和深度支持影响。')+
+ stat('⑥ 有效决策保持 · 固定 5 m',['同一有效编号','同一有效动作','仍有依据','原有依据丢失','新增有依据'],[r=>rate(r.preserve_id,r.old_id_n),r=>rate(r.keep_action,r.old_evidence_n),r=>rate(r.keep_evidence,r.old_evidence_n),'old_lost','new_evidence'],'同一有效动作要求保留原先通过的同一航点，或继续给出 5 m 内的复核框。仍有依据允许改选。')+
+ stat('⑦ 请求、时延和费用',['选点请求','总 Token','平均秒 / 状态','P95 秒','估算元'],['calls',r=>r.tokens.toLocaleString(),r=>r.mean_seconds.toFixed(2),r=>r.p95_s.toFixed(2),r=>r.cost_cny.toFixed(4)],'原始 A4 复用过去的选点回执，不重复计费。历史时延来自其他运行环境。只加总同一状态选点及纠错时间，不含独立核验和飞行。')
+ $('pairs').insertAdjacentHTML('beforeend',secondary())
+ $('which').onchange=ev=>{split=ev.target.value;pairs()}
+ $('radius').onchange=ev=>{rad=+ev.target.value;pairs()}
+}
+let caseKey='26-004', focusArm=winner, routeId=''
+function showCases(){
+ const x=P.examples[caseKey], d=x.decisions[focusArm], ids=Object.keys(x.options), o=x.options[routeId||d.chosen]
+ const select=opts(Object.fromEntries(Object.entries(P.examples).map(([k,s])=>[k,k+' · '+s.title])),caseKey)
+ let map='<div class="plot">'+(x.map?'<img alt="历史局部地图" src="'+x.map+'">':'')+'<svg viewBox="0 0 804 804" aria-label="以观察点为中心的历史候选路线">'
+ if(!x.map)map+='<g stroke="#c2d2ce" fill="none">'+[80,160,240,320].map(r=>'<circle cx="400" cy="400" r="'+r+'"/>').join('')+'</g>'
+ for(const [id,item] of Object.entries(x.options)){
+  const [u,v]=item.pos
+  const active=item===o
+  map+='<polyline points="'+item.path.map(pt=>pt.join(',')).join(' ')+'" fill="none" stroke="'+(active?'#065de8':'#799690')+'" stroke-width="'+(active?7:3)+'" stroke-dasharray="'+(active?'none':'10 8')+'"/>'
+  map+='<circle cx="'+u+'" cy="'+v+'" r="19" fill="'+(active?'#174ec0':'#1d3942')+'"/><text x="'+u+'" y="'+(v+9)+'" text-anchor="middle" font-weight="bold" font-size="25" fill="white">'+e(id)+'</text>'
+ }
+ if(o)map+='<path d="M400 400 L'+o.step.join(' ')+'" stroke="#ff9900" stroke-width="11"/><circle cx="'+o.step[0]+'" cy="'+o.step[1]+'" r="8" fill="#ff9900"/>'
+ map+='<circle cx="400" cy="400" r="10" fill="#00baa3" stroke="#163439" stroke-width="4"/></svg></div>'
+ let photos=x.photos?'<div class="gallery">'+x.photos.map((p,i)=>{
+   let overlay=''
+   if(d.box&&d.box.view===i){const [a,b,c,g]=d.box.box;overlay='<em style="left:'+a/10+'%;top:'+b/10+'%;width:'+(c-a)/10+'%;height:'+(g-b)/10+'%"></em>'}
+   return '<div class="photo"><img alt="历史相机 '+i+'" src="'+p+'"><span>'+['前视','左视','右视','下视'][i]+'</span>'+overlay+'</div>'
+ }).join('')+'</div><p class="caption">黄色框为当前方案报告的位置。没有目标框时只展示原图。</p>':tip('公开版提供路线与数值。原始视图和模型原话只保留在本机报告中。')
+ $('cases').innerHTML='<div class="top"><div><h2>回到决策发生的那一刻</h2><p class="sub">编号前两位为题号，后三位为观测步号，从 000 开始。</p></div><select id="pickCase" aria-label="选择案例">'+select+'</select></div>'+
+ '<div class="pane"><div class="row"><h2>'+e(x.subject)+' · '+e(x.title)+'</h2><span class="bet">'+modes[x.group]+'</span></div><div class="switch smallgap">'+arms.map(a=>{const r=x.decisions[a];return '<button class="action" data-arm="'+a+'" aria-pressed="'+(a===focusArm)+'">'+a+'　'+stateName[r.intent]+' '+e(r.chosen)+'<small>'+e(diag[r.verdict]||r.verdict)+'</small></button>'}).join('')+'</div>'+
+ '<div class="line"></div><div class="duo"><div class="caseleft">'+photos+
+ '<h3>'+caption(focusArm)+' 的回复</h3><div class="reason">'+(d.reason?e(d.reason)+'<br>':'')+
+ '<b>'+d.calls+' 次请求</b> · 最后报告的编号 '+e(d.site||'空')+' · '+(d.error==null?'无有效目标投影':'投影误差 '+num(d.error)+' m')+
+ (Object.keys(d.scores).length?'<br>独立评分　'+Object.entries(d.scores).map(([a,v])=>e(a)+' '+v).join('　'):'')+'</div></div>'+
+ '<div><div class="filter"><b>核对候选路径</b>'+ids.map(id=>'<button data-route="'+e(id)+'" aria-pressed="'+(x.options[id]===o)+'">'+e(id)+'</button>').join('')+'</div>'+map+
+ '<p class="caption">蓝线为选中路线，橙线为离散首步。点击编号可检查其他路径，模型输出保持不变。'+(x.map?'':'同心圆间距 10 米。')+'</p></div></div>'+
+ (ids.length?table(['候选','路径 m','潜在增益','首步','整段'],Object.entries(x.options).map(([k,v])=>[e(k),num(v.length),v.gain,diag[v.fr]||v.fr,diag[v.full]||v.full])):tip('此状态没有候选航点。此时申请补看或复核都不会计作有效选点。'))+
+ tip(caseKey==='26-004'?'这道题中三组都选了 A。第一步没有足够深度观测。切换到 C，第一步能通过，整段仍被拒绝。后续需要重新感知。':'这是原始历史前缀上的单次判断。地图路线与第一步为独立离线检查结果，没有采集新图。')+'</div>'
+ $('pickCase').onchange=ev=>{caseKey=ev.target.value;routeId='';showCases()}
+ document.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{focusArm=b.dataset.arm;routeId='';showCases()})
+ document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{routeId=b.dataset.route;showCases()})
+}
+function audit(){
+ const b=M.billing
+ const costs=table(['阶段','请求','输入 Token','缓存命中','输出 Token','上行 MB','估算元'],b.map(r=>[{pilot:'12 组初试',tune:'30 组第二版',refine:'30 组第三版',test:'正式配对'}[r.phase],r.n,r.input,r.cached,r.output,r.sent_mb.toFixed(2),r.cost_cny.toFixed(4)]))
+ $('audit').innerHTML=pane('请求与归档',costs+'<p class="caption">每百万 Token 采用输入 0.8 元、缓存命中 0.1 元、输出 2.7 元。按服务端回执估算，不含历史 A4 费用、折扣或赠额。上行只计算请求正文。</p>'+
+ '<details><summary>验证和隐私说明</summary><p>已复算原始 A4 的 391 个选点输入指纹。359 组观测中，2 组已经耗尽调用额度。357 个有回执的状态中，30 个发生首次多候选空选。实验将它们留在调参集。每次尝试先预留费用，再写独立回执，恢复时检查输入完全一致。</p>'+
+ '<p>三组共享冻结的 '+e(P.code)+'。新请求共 '+P.source.verified+' 次，不同输入指纹 '+P.source.unique_inputs+' 个。实验冻结时间 '+e(P.source.frozen_utc)+'，首条正式调用 '+e(P.source.test_first_utc)+'。</p></details>')+
+ pane('逐条查看最终提议','<div class="filter"><select id="pool" aria-label="记录范围">'+opts({all:'全部 230 个状态',...modes},'main')+'</select>'+
+ '<select id="effect" aria-label="比较方式">'+opts({all:'所有结果',new:'优先方案新增支持',lost:'优先方案丢失支持',disagree:'三个新方案意见不同',look:'包含补看',oldwin:'原任务成功'},'all')+'</select>'+
+ '<input type="search" id="search" placeholder="题号或步号，如 26-004" aria-label="按题号搜索"></div><div id="lines"></div>')
+ let page=0
+ function fill(){
+  const subset=$('pool').value,h=$('effect').value,w=4+arms.indexOf(winner)
+  const rows=P.ledger.filter(r=>(subset==='all'||r[1]===subset||(subset==='paired'&&r[1]!=='tune')||
+     (subset==='persistent'&&r[1]==='tune'&&r[4][2]==='invalid'))&&r[0].includes($('search').value.trim())&&
+     (h==='all'||h==='new'&&r[w][3]&&!r[4][3]||h==='lost'&&r[4][3]&&!r[w][3]||
+      h==='look'&&r.slice(4).some(x=>x[0]==='LOOK')||h==='oldwin'&&r[3]||
+      h==='disagree'&&new Set(r.slice(5).map(x=>x[0]+x[1])).size>1))
+  const start=page*12
+  $('lines').innerHTML='<div class="row"><b>共 '+rows.length+' 个状态</b><div class="switch"><button id="back" '+(page?'':'disabled')+'>上一页</button><small>'+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/12))+'</small><button id="next" '+(start+12>=rows.length?'disabled':'')+'>下一页</button></div></div>'+
+  table(['题号与步号','候选',...arms],rows.slice(start,start+12).map(r=>[(P.examples[r[0]]?'<button class="mini" data-open="'+r[0]+'">'+r[0]+' ↗</button>':r[0]),r[2],...r.slice(4).map(x=>'<b class="'+(x[3]?'good':'')+'">'+stateName[x[0]]+' '+e(x[1])+'</b><br><small>'+e(diag[x[2]]||x[2])+' · '+x[4]+' 次</small>')]))+
+  '<p class="caption">绿色表示提议通过相应的首步或 5 m 投影检查。带 ↗ 的记录可以打开案例。</p>'
+  $('back').onclick=()=>{page--;fill()};$('next').onclick=()=>{page++;fill()}
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{caseKey=b.dataset.open;routeId='';showCases();openTab('cases')})
+ }
+ for(const key of ['pool','effect','search'])$(key).oninput=()=>{page=0;fill()}
+ fill()
+}
+home();design();pairs();showCases();audit();openTab('home')
+$('footer').textContent='CabinLake  /  '+P.version+'  ·  '+P.code+'  ·  '+(P.private?'本机版，含原始仿真图与模型原话':'公开版，仅含图表与数字')+'  ·  离线可用'
+</script></body></html>
