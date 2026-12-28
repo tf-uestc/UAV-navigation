@@ -1,0 +1,16 @@
+scene,episode,arm,variant,motion,controller,stage
+UrbanJapan,0,A4-fixed,B0,discrete,simpleflight,mission
+UrbanJapan,0,A4-waypoint,B0,waypoint,simpleflight,mission
+UrbanJapan,0,A4-ego,B0,ego,px4_sitl,mission
+UrbanJapan,0,B9-fixed,B9,discrete,simpleflight,mission
+UrbanJapan,0,B9-ego,B9,ego,px4_sitl,mission
+UrbanJapan,1,A4-waypoint,B0,waypoint,simpleflight,mission
+UrbanJapan,1,A4-ego,B0,ego,px4_sitl,mission
+UrbanJapan,1,B9-fixed,B9,discrete,simpleflight,mission
+UrbanJapan,1,B9-ego,B9,ego,px4_sitl,mission
+UrbanJapan,1,A4-fixed,B0,discrete,simpleflight,mission
+UrbanJapan,2,A4-ego,B0,ego,px4_sitl,mission
+UrbanJapan,2,B9-fixed,B9,discrete,simpleflight,mission
+UrbanJapan,2,B9-ego,B9,ego,px4_sitl,mission
+UrbanJapan,2,A4-fixed,B0,discrete,simpleflight,mission
+UrbanJapan,2,A4-waypoint,B0,waypoint,simpleflight,mission

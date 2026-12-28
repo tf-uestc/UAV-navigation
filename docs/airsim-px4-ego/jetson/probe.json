@@ -1,0 +1,48 @@
+[
+  {
+    "front_frames": 359,
+    "finite_pixels": 11553783,
+    "max_range_error_m": 5.463683905304606e-06,
+    "max_origin_error_m": 1.7763568394002505e-15,
+    "max_rotation_error": 7.850462293418876e-16
+  },
+  {
+    "input": "repeated_front_frame",
+    "ready": true,
+    "frames": 38,
+    "depth_pixels": 30099,
+    "goal_sent": false
+  },
+  {
+    "input": "synthetic_wall",
+    "ready": true,
+    "frames": 66,
+    "samples": 63,
+    "end": [
+      1.496781641796236,
+      0.0,
+      1.5000000000000004
+    ],
+    "planner": "guarded EGO",
+    "executed": false
+  },
+  {
+    "input": "stationary_simulated_sensors",
+    "mavros_odom": 86,
+    "ego_ready": true,
+    "frames": 34,
+    "armed": false,
+    "goal_sent": false
+  },
+  {
+    "simulation": "none_iris",
+    "tcp_port": 4568,
+    "imu_frames": 1420,
+    "received_by_id": {
+      "76": 1,
+      "0": 1,
+      "93": 1405
+    },
+    "armed": false
+  }
+]

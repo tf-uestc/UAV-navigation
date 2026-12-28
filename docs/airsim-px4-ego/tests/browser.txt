@@ -1,0 +1,2 @@
+1366 OK, all tabs and sliders, no external requests or page errors
+390 OK, all tabs and sliders, no external requests or page errors

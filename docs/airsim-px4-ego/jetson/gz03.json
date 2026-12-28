@@ -1,0 +1,119 @@
+{
+  "passed": true,
+  "error": null,
+  "checks": [
+    {
+      "name": "live_fence_inside_map_and_ceiling",
+      "grid_bounds": [
+        [
+          -20.0,
+          20.0
+        ],
+        [
+          -20.0,
+          20.0
+        ],
+        [
+          -0.5,
+          2.5
+        ]
+      ],
+      "fence": {
+        "x_min": -6.0,
+        "x_max": 6.0,
+        "y_min": -4.0,
+        "y_max": 4.0,
+        "z_min": 1.1,
+        "z_max": 2.35
+      },
+      "grid_parameters": {
+        "frame_id": "map",
+        "pose_type": 1,
+        "resolution": 0.1,
+        "map_size_x": 40.0,
+        "map_size_y": 40.0,
+        "map_size_z": 3.5,
+        "local_update_range_x": 5.5,
+        "local_update_range_y": 5.5,
+        "local_update_range_z": 4.5,
+        "obstacles_inflation": 0.349,
+        "local_map_margin": 30,
+        "ground_height": -0.5,
+        "cx": 319.5,
+        "cy": 239.5,
+        "fx": 343.15907310693535,
+        "fy": 343.15907310693535,
+        "use_depth_filter": true,
+        "depth_filter_tolerance": 0.15,
+        "depth_filter_maxdist": 5.0,
+        "depth_filter_mindist": 0.2,
+        "depth_filter_margin": 1,
+        "k_depth_scaling_factor": 1000.0,
+        "skip_pixel": 2,
+        "p_hit": 0.65,
+        "p_miss": 0.35,
+        "p_min": 0.12,
+        "p_max": 0.9,
+        "p_occ": 0.8,
+        "min_ray_length": 0.1,
+        "max_ray_length": 4.5,
+        "virtual_ceil_height": 2.5,
+        "visualization_truncate_height": 2.4,
+        "show_occ_time": false,
+        "enable_independent_cloud": false
+      }
+    },
+    {
+      "name": "real_occupied_goal_rejected",
+      "blocked": [
+        0.75,
+        0.05000000074505806,
+        1.5499999523162842
+      ]
+    },
+    {
+      "name": "real_obstacle_bypassed",
+      "minimum_center_to_box_surface_m": 0.6792849732088245,
+      "lateral_excursion_m": 1.143903316174868,
+      "world_samples": 553
+    },
+    {
+      "name": "landed_disarmed"
+    },
+    {
+      "name": "physics_contact_stream_positive_control_and_no_iris_obstacle_contact",
+      "obstacle_model": "segmented_test_block",
+      "passed": true,
+      "positive_control_contacts": 18427,
+      "iris_obstacle_contacts": [],
+      "physics_messages": 39797,
+      "start_stamp": 5.712,
+      "end_stamp": 80.396,
+      "last_message_stamp": 80.396
+    }
+  ],
+  "final_armed": false,
+  "scenario": "static",
+  "stopped": true,
+  "logs_sha256": {
+    "trace.json": "c1c5f56d667132a65aaf99e2dfe47f36a7aea61464de3b2d0243c5cdf459a101",
+    "physics-contacts.json": "aac3e5089aaab2980fa888d59b7c3ccc0798f81d00acfe1ec501edf90c91f348",
+    "results.json": "a6083080fd8847543e1813dbac536ca90b5761369aafbc4c2bcdfa53a7cf4384"
+  },
+  "load": {
+    "cpu_pct": [
+      33.14,
+      48.48
+    ],
+    "gpu_pct": [
+      44.98,
+      60.0
+    ],
+    "ram_mib": [
+      3528.5,
+      3651
+    ]
+  },
+  "load_samples": 52,
+  "elapsed": 77.37
+}

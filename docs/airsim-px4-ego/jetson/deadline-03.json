@@ -1,0 +1,23 @@
+{
+  "case": "deadline",
+  "frames": 59,
+  "excluded": 0,
+  "ready_frames_or_plans": 0,
+  "observed": {
+    "/airsim/front/depth/camera_info": 59,
+    "/uav/planning/camera_pose": 59,
+    "/airsim/front/rgb/camera_info": 5,
+    "/uav/planning/depth": 59,
+    "/airsim/front/rgb/image_raw": 5,
+    "/airsim/front/points": 59
+  },
+  "elapsed_s": 3.72,
+  "execution": false,
+  "last_status": {
+    "schema_version": 1,
+    "mission_id": "guarded-replay",
+    "goal_id": 1,
+    "status": "FAILED",
+    "reason": "planning_deadline"
+  }
+}

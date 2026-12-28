@@ -1,0 +1,17 @@
+{
+  "input": "synthetic_rgbd_depth_only",
+  "software": "none_iris",
+  "instance": 0,
+  "sim_tcp": 4560,
+  "mavros_udp": [
+    14550,
+    18570
+  ],
+  "ros": 11331,
+  "mavros_odom": 111,
+  "depth_frames": 51,
+  "dropped": 0,
+  "ready": true,
+  "armed": false,
+  "goals": 0
+}

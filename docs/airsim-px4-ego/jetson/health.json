@@ -1,0 +1,1 @@
+{"checks": ["ROS", "EGO", "PX4", "UE", "MAVROS", "GPU", "template"], "ports": {"rpc": 41451, "sim_tcp": 4560, "air_control": 14540, "px4_api": 14580, "mavros": 14550, "px4_gcs": 18570, "ros": 11331}, "rendering": false}

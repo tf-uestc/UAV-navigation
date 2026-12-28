@@ -1,0 +1,16 @@
+{
+  "model": "NVIDIA Orin Nano Developer Kit",
+  "architecture": "aarch64",
+  "logical_cpus": 8,
+  "memory_MiB": 15503,
+  "L4T": "R35.5",
+  "system": "Ubuntu 20.04.6",
+  "python": "3.8.10",
+  "ros": "noetic",
+  "mavros": "1.20.1",
+  "gazebo": "11.15.1",
+  "px4": "v1.14.0",
+  "px4_revision": "b8c541dd7277ed735139d7d1bfb829d61fbe29fb",
+  "ego_revision": "bfda51284c8c1b476043255a8145ef925a3778a5",
+  "software_only": true
+}

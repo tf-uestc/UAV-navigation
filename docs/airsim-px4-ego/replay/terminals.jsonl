@@ -1,0 +1,66 @@
+{"episode": "1", "step": "step-003", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "1", "step": "step-003", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "1", "step": "step-003", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "11", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "11", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "11", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "13", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "13", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "13", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "18", "step": "step-004", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "18", "step": "step-004", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "18", "step": "step-004", "case": "abstention", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "21", "step": "step-007", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "21", "step": "step-007", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "21", "step": "step-007", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "23", "step": "step-008", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "23", "step": "step-008", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "23", "step": "step-008", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "24", "step": "step-007", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "24", "step": "step-007", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "24", "step": "step-007", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "26", "step": "step-004", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "26", "step": "step-004", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "26", "step": "step-004", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [232.30725866934924, -65.25084776608598, 7.200000047683716]}
+{"episode": "29", "step": "step-003", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "29", "step": "step-003", "case": "abstention", "variant": "B1", "intent": "visit", "reason": "known", "segment": [229.6614164170289, -71.8631067168689, 7.300000011920929]}
+{"episode": "29", "step": "step-003", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [229.6614164170289, -71.8631067168689, 7.300000011920929]}
+{"episode": "3", "step": "step-010", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "3", "step": "step-010", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "3", "step": "step-010", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [175.7456297424842, -149.38078919970036, 6.0]}
+{"episode": "33", "step": "step-003", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "33", "step": "step-003", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "33", "step": "step-003", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [-34.82802704848919, -171.45337562964704, 14.399999618530273]}
+{"episode": "34", "step": "step-001", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "34", "step": "step-001", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "34", "step": "step-001", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [-1.94218191132135, -194.36570105775485, 20.300000190734863]}
+{"episode": "35", "step": "step-005", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "35", "step": "step-005", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "35", "step": "step-005", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "36", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "36", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "36", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "37", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "37", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "37", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "40", "step": "step-007", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "40", "step": "step-007", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "40", "step": "step-007", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [48.298385619907606, -233.39554220924023, 17.699999809265137]}
+{"episode": "42", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "42", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "42", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "46", "step": "step-001", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "46", "step": "step-001", "case": "abstention", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "46", "step": "step-001", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [279.44004225073917, -50.53660680622309, 8.5]}
+{"episode": "47", "step": "step-002", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "47", "step": "step-002", "case": "abstention", "variant": "B1", "intent": "visit", "reason": "known", "segment": [199.02129482091075, -184.6463006356444, 6.700000047683716]}
+{"episode": "47", "step": "step-002", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [199.02129482091075, -184.6463006356444, 6.700000047683716]}
+{"episode": "49", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "49", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "49", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}
+{"episode": "7", "step": "step-000", "case": "abstention", "variant": "B0", "intent": "halt", "reason": "schema_failure", "segment": null}
+{"episode": "7", "step": "step-000", "case": "abstention", "variant": "B1", "intent": "visit", "reason": "known", "segment": [120.72971699962399, -18.049658217178663, 10.0]}
+{"episode": "7", "step": "step-000", "case": "abstention", "variant": "B9", "intent": "visit", "reason": "known", "segment": [120.72971699962399, -18.049658217178663, 10.0]}
+{"episode": "9", "step": "step-000", "case": "empty", "variant": "B0", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "9", "step": "step-000", "case": "empty", "variant": "B1", "intent": "halt", "reason": "no_site", "segment": null}
+{"episode": "9", "step": "step-000", "case": "empty", "variant": "B9", "intent": "look", "reason": "terminal_recovery", "segment": null}

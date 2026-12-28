@@ -1,0 +1,17 @@
+{
+  "case": "recorded",
+  "frames": 143,
+  "excluded": 216,
+  "ready_frames_or_plans": 134,
+  "observed": {
+    "/uav/planning/camera_pose": 143,
+    "/airsim/front/depth/camera_info": 143,
+    "/airsim/front/rgb/camera_info": 143,
+    "/uav/planning/depth": 143,
+    "/airsim/front/rgb/image_raw": 143,
+    "/airsim/front/points": 143
+  },
+  "elapsed_s": 13.34,
+  "execution": false,
+  "last_status": null
+}

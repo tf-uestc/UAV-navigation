@@ -1,0 +1,23 @@
+{
+  "adaptive": {
+    "status": [
+      "Ran 122 tests in 13.850s",
+      "OK"
+    ],
+    "sha256": "f5faa0650bb97a64dc6ec8e312868e64d045a4910b79fbfced85a96bfd7dff3c"
+  },
+  "uavon": {
+    "status": [
+      "Ran 39 tests in 30.534s",
+      "OK (skipped=3)"
+    ],
+    "sha256": "c8dd2472af29f3e6db07ffe5b337e759710f99cdc13f1795904f2cc75f27a0f3"
+  },
+  "new20": {
+    "status": [
+      "Ran 20 tests in 1.862s",
+      "OK"
+    ],
+    "sha256": "145fc7c8e7dac6b77eaea7103b11945d3315353942747fcd76a72ee19df5c20d"
+  }
+}

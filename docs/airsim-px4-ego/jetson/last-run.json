@@ -1,0 +1,150 @@
+{
+  "source": "8e13c413513e69558cb6c165f6a6474fd018297a",
+  "model": "NVIDIA Orin Nano Developer Kit",
+  "joint-02": {
+    "input": "synthetic_rgbd_depth_only",
+    "software": "none_iris",
+    "instance": 0,
+    "sim_tcp": 4560,
+    "mavros_udp": [
+      14550,
+      18570
+    ],
+    "ros": 11331,
+    "mavros_odom": 115,
+    "depth_frames": 49,
+    "dropped": 0,
+    "ready": true,
+    "armed": false,
+    "goals": 0,
+    "receipt_sha256": "9f8026ba7f83f9dbb8cfdb9bb06f811f101e1af669c02846e43fc53f1fe791fd"
+  },
+  "kinematic-03": {
+    "backend": "AirSim EGO binding / synthetic kinematics",
+    "samples": 440,
+    "map_sessions": 1,
+    "goals": [
+      [
+        1.5,
+        0.0,
+        0.0
+      ],
+      [
+        2.65,
+        0.15,
+        0.0
+      ]
+    ],
+    "camera_offset_m": 0.15,
+    "successful_goals": 2,
+    "blocked": "invalid_or_occupied_goal",
+    "occupied": "invalid_or_occupied_goal",
+    "obstacle_motion_m": 0.0,
+    "reobservations": 0,
+    "last_position": [
+      2.4889208401575758,
+      0.1317143042721085,
+      1.2434497875801753e-14
+    ],
+    "wall_x": 4.4,
+    "end_s": 11.39085679803975,
+    "airsim_rendered": false,
+    "controller_connected": false,
+    "receipt_sha256": "cc40ce4fa28c290ec858751db4f8e1f02d9b80d1d07c5ed65e800970b6762520"
+  },
+  "climb-05": {
+    "backend": "AirSim EGO binding / synthetic kinematics",
+    "samples": 1147,
+    "map_sessions": 2,
+    "goals": [
+      [
+        1.25,
+        0.0,
+        0.23
+      ],
+      [
+        2.25,
+        0.12,
+        0.6
+      ],
+      [
+        3.4,
+        0.16,
+        1.0
+      ]
+    ],
+    "camera_offset_m": 0.15,
+    "successful_goals": 3,
+    "blocked": "planner_timeout",
+    "occupied": "invalid_or_occupied_goal",
+    "obstacle_motion_m": 0.0,
+    "reobservations": 1,
+    "last_position": [
+      3.246863159234671,
+      0.15342033073442707,
+      0.9462005026116511
+    ],
+    "wall_x": 4.4,
+    "end_s": 29.83149150502868,
+    "airsim_rendered": false,
+    "controller_connected": false,
+    "receipt_sha256": "7e190c9cd34e99e1b241506a389a83435a7f1c03ea57a3a8e8bb11514d92c9ab"
+  },
+  "unit": [
+    "Ran 20 tests in 1.911s",
+    "OK"
+  ],
+  "fixture": [
+    {
+      "stage": "stationary",
+      "ok": true,
+      "velocity_steps": 0,
+      "final": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "result": {
+        "stage": "stationary",
+        "snapshots": 3,
+        "mavros": false,
+        "guarded_map": false,
+        "armed": false,
+        "scored": false
+      },
+      "rendered": false
+    },
+    {
+      "stage": "smoke",
+      "ok": true,
+      "velocity_steps": 30,
+      "final": [
+        1.0227971477544338,
+        6.262826265872548e-17,
+        -10.0
+      ],
+      "result": {
+        "stage": "smoke",
+        "scored": false,
+        "samples": 33,
+        "model_calls": 0,
+        "start_error_m": 0.0,
+        "yaw_error_deg": 0.0
+      },
+      "rendered": false
+    }
+  ],
+  "wire": {
+    "simulation": "none_iris",
+    "tcp_port": 4560,
+    "imu_frames": 1642,
+    "received_by_id": {
+      "76": 1,
+      "0": 1,
+      "93": 1628
+    },
+    "armed": false
+  },
+  "remaining": [],
+  "storage_free_mib": 19246
+}

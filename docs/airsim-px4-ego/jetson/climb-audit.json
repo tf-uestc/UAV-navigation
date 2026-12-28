@@ -1,0 +1,220 @@
+{
+  "climb-01": [
+    {
+      "event": "map_reset",
+      "s": 0.157976,
+      "local_origin": [
+        31.0,
+        -55.0,
+        8.55
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 4.111094,
+      "ok": true,
+      "ms": 22.336608031764627,
+      "goal": 1
+    },
+    {
+      "event": "plan",
+      "s": 7.198475,
+      "ok": true,
+      "ms": 41.11948300851509,
+      "goal": 2
+    },
+    {
+      "event": "map_reset",
+      "s": 11.112327,
+      "local_origin": [
+        33.085531018691945,
+        -54.898066733305605,
+        9.089665920751766
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 13.282118,
+      "ok": false,
+      "ms": 20.649584010243416,
+      "reason": "unknown_trajectory",
+      "goal": 3
+    }
+  ],
+  "climb-02": [
+    {
+      "event": "map_reset",
+      "s": 0.158267,
+      "local_origin": [
+        31.0,
+        -55.0,
+        8.55
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 4.204046,
+      "ok": true,
+      "ms": 20.896624017041177,
+      "goal": 1
+    },
+    {
+      "event": "plan",
+      "s": 7.26421,
+      "ok": true,
+      "ms": 20.59824299067259,
+      "goal": 2
+    },
+    {
+      "event": "map_reset",
+      "s": 11.284884,
+      "local_origin": [
+        33.10708664258609,
+        -54.89558013629609,
+        9.097859606585967
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 13.489436,
+      "ok": false,
+      "ms": 20.86644497467205,
+      "reason": "unknown_trajectory",
+      "goal": 3
+    }
+  ],
+  "climb-03": [
+    {
+      "event": "map_reset",
+      "s": 0.162053,
+      "local_origin": [
+        31.0,
+        -55.0,
+        8.55
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 4.17836,
+      "ok": true,
+      "ms": 20.973848004359752,
+      "goal": 1
+    },
+    {
+      "event": "plan",
+      "s": 7.285593,
+      "ok": true,
+      "ms": 21.019640960730612,
+      "goal": 2
+    },
+    {
+      "event": "map_reset",
+      "s": 11.354676,
+      "local_origin": [
+        33.101986907746046,
+        -54.89627769780825,
+        9.096110616381077
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 13.563488,
+      "ok": false,
+      "ms": 20.88350703706965,
+      "reason": "unknown_trajectory",
+      "goal": 3
+    },
+    {
+      "event": "replan",
+      "s": 13.56412,
+      "reason": "unknown_trajectory",
+      "action": "observe_new_bearings"
+    },
+    {
+      "event": "plan",
+      "s": 18.237904,
+      "ok": true,
+      "ms": 20.52201802143827,
+      "goal": 4
+    },
+    {
+      "event": "plan",
+      "s": 29.45879,
+      "ok": false,
+      "ms": 8017.679383978248,
+      "reason": "planner_timeout",
+      "goal": 5
+    }
+  ],
+  "climb-04": [
+    {
+      "event": "map_reset",
+      "s": 0.162562,
+      "local_origin": [
+        31.0,
+        -55.0,
+        8.55
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 4.207236,
+      "ok": true,
+      "ms": 21.492290019523352,
+      "goal": 1
+    },
+    {
+      "event": "plan",
+      "s": 7.26262,
+      "ok": true,
+      "ms": 20.927529025357217,
+      "goal": 2
+    },
+    {
+      "event": "map_reset",
+      "s": 11.295234,
+      "local_origin": [
+        33.0940747014077,
+        -54.89707402430502,
+        9.093130962523848
+      ]
+    },
+    {
+      "event": "plan",
+      "s": 13.500427,
+      "ok": false,
+      "ms": 21.17051399545744,
+      "reason": "unknown_trajectory",
+      "goal": 3
+    },
+    {
+      "event": "replan",
+      "s": 13.501061,
+      "reason": "unknown_trajectory",
+      "action": "observe_new_bearings"
+    },
+    {
+      "event": "plan",
+      "s": 18.20161,
+      "ok": true,
+      "ms": 41.15646495483816,
+      "goal": 4
+    },
+    {
+      "event": "plan",
+      "s": 21.440094,
+      "ok": false,
+      "ms": 21.367546054534614,
+      "reason": "invalid_or_occupied_goal",
+      "goal": 5
+    },
+    {
+      "event": "plan",
+      "s": 21.967478,
+      "ok": false,
+      "ms": 20.82077000522986,
+      "reason": "invalid_or_occupied_goal",
+      "goal": 6
+    }
+  ]
+}

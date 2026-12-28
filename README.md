@@ -1,5 +1,9 @@
 # UAV-navigation · 跨平台实验
 
+**AirSim 连续导航**　[先看架构和验证范围](docs/airsim-px4-ego/README.md)　[3080Ti 部署与实验](docs/airsim-px4-ego/deployment/AutoDL部署与实验.md)
+
+保留原离散入口。新增可变航点与 PX4 软件在环连续规划入口。Jetson 已验证传感器回放、静态遥测、合成轨迹跟踪和 Gazebo 回归。打包场景的真实渲染闭环待 x86-64 主机验证。
+
 **第二轮研究**　[两轮结果与完整消融](docs/adaptive/round2/results.md)　[复现说明](docs/adaptive/round2/reproduce.md)　[冻结的在线计划](docs/adaptive/next.md)
 
 新增 B10 抗扰重排和 B11 动作及收益约束，两者仅在离散接管时参与选路。四图条件下 44 个任务的 288 个可移动位置中，B10 重档通过率提高 9.55 个百分点，预计未知空间比例降低 3.32 个百分点。B11 重档提高 1.07 个百分点，在真实中断点保持 B9 的选择。在线主比较仍为 B9 对 B0。

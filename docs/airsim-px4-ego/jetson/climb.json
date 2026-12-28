@@ -1,0 +1,37 @@
+{
+  "backend": "AirSim EGO binding / synthetic kinematics",
+  "samples": 845,
+  "map_sessions": 2,
+  "goals": [
+    [
+      1.25,
+      0.0,
+      0.23
+    ],
+    [
+      2.25,
+      0.12,
+      0.6
+    ],
+    [
+      3.4,
+      0.16,
+      1.0
+    ]
+  ],
+  "camera_offset_m": 0.15,
+  "successful_goals": 3,
+  "blocked": "invalid_or_occupied_goal",
+  "occupied": "invalid_or_occupied_goal",
+  "obstacle_motion_m": 0.0,
+  "reobservations": 1,
+  "last_position": [
+    3.2427040099447026,
+    0.15308381805146354,
+    0.9446369968070041
+  ],
+  "wall_x": 4.4,
+  "end_s": 21.953727560990956,
+  "airsim_rendered": false,
+  "controller_connected": false
+}

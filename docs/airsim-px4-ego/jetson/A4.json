@@ -1,0 +1,26 @@
+{
+  "A4": {
+    "counts": {
+      "episodes": 51,
+      "observations": 359,
+      "matched_history": 896,
+      "depth_perspective": 896,
+      "camera_0": 359,
+      "finite": 58267321,
+      "masked": 37231219,
+      "cloud_stride8": 895485,
+      "camera_1": 359,
+      "camera_2": 359,
+      "camera_3": 359,
+      "nominal_only": 135,
+      "depth": 540
+    },
+    "maximum": {
+      "camera_m": 1.4210854715202004e-14,
+      "rotation_fro": 7.850462293418876e-16,
+      "trajectory_m": 0,
+      "trajectory_rad": 0,
+      "ray_m": 5.523185890865534e-06
+    }
+  }
+}

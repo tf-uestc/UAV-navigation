@@ -1,0 +1,7 @@
+scene,episode,arm,variant,motion,controller,stage
+CabinLake,0,A4-waypoint-px4,B0,waypoint,px4_sitl,mission
+CabinLake,0,B1-ego,B1,ego,px4_sitl,mission
+CabinLake,11,B1-ego,B1,ego,px4_sitl,mission
+CabinLake,11,A4-waypoint-px4,B0,waypoint,px4_sitl,mission
+CabinLake,18,A4-waypoint-px4,B0,waypoint,px4_sitl,mission
+CabinLake,18,B1-ego,B1,ego,px4_sitl,mission

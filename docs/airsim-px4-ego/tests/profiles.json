@@ -1,0 +1,56 @@
+{
+  "rendered": false,
+  "controller_connected": false,
+  "scenes": {
+    "CabinLake": {
+      "tasks": 51,
+      "profiles_checked": 153,
+      "start_height_m": [
+        6.3,
+        20.3
+      ],
+      "max_yaw_error_rad": 8.881784197001252e-16,
+      "profiles_sha256": "fc0dc80fe17fa29e04f8893fb6905830daa200e9de5f407e2746974826a10aee"
+    },
+    "BrushifyUrban": {
+      "tasks": 60,
+      "profiles_checked": 180,
+      "start_height_m": [
+        10.0,
+        10.0
+      ],
+      "max_yaw_error_rad": 8.881784197001252e-16,
+      "profiles_sha256": "c9a66d14ff6f41624bb8c6ae233dc26482b90399e49b404539af3ae0b49f64e1"
+    },
+    "WinterTown": {
+      "tasks": 79,
+      "profiles_checked": 237,
+      "start_height_m": [
+        10.0,
+        10.0
+      ],
+      "max_yaw_error_rad": 8.881784197001252e-16,
+      "profiles_sha256": "8d12c7090bd0578c9d51a029e567d962a3977025724c413912eaa3e5b0edd7a9"
+    },
+    "Venice": {
+      "tasks": 50,
+      "profiles_checked": 150,
+      "start_height_m": [
+        10.0,
+        10.0
+      ],
+      "max_yaw_error_rad": 8.881784197001252e-16,
+      "profiles_sha256": "7b6bc6534d1bfd27e43fc34bfae368059ee65ded9a4002a64c3a39f2a66e1212"
+    },
+    "UrbanJapan": {
+      "tasks": 55,
+      "profiles_checked": 165,
+      "start_height_m": [
+        6.4,
+        51.6
+      ],
+      "max_yaw_error_rad": 8.881784197001252e-16,
+      "profiles_sha256": "df072d01d7abcd8f986072f6a6d092f581facf1e34c00075c9de75afb0573ad7"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "host": "Windows",
+  "suites": {
+    "adaptive": {
+      "passed": 122,
+      "duration_s": 45.169,
+      "sha256": "cb01172f0a75230bb03a192b881a9b20de149437bdd6568e023aa4c55c1efb22"
+    },
+    "continuous": {
+      "passed": 20,
+      "duration_s": 4.209,
+      "sha256": "6e3e274f49e131f2ac02f97af1c950fdb71086a8a4f95463a703ac52bea862a2"
+    },
+    "localization": {
+      "passed": 25,
+      "duration_s": 0.731,
+      "sha256": "5c5103b4b7d6613642f6e5e9928ff53ab17bce8638f5ef7437ca41c4df18cdb2"
+    },
+    "offline": {
+      "passed": 179,
+      "duration_s": 8.741,
+      "sha256": "f8c92d5f93c53a01bdf530b8b95b2085716dd8802f4eef6e620ab3dfc895dd02"
+    },
+    "probe": {
+      "passed": 7,
+      "duration_s": 0.123,
+      "sha256": "41d85195e7beb9805ed18c02bab59db2124654f05d43634abfa6082c1060501e"
+    },
+    "refactor": {
+      "passed": 25,
+      "duration_s": 21.927,
+      "sha256": "bcb37c2ff15934dac41af3e88a9d7348bcc07f5b2a1e2d5b5204b36c19519f7d"
+    },
+    "uavon": {
+      "passed": 39,
+      "duration_s": 130.327,
+      "sha256": "1041a00e8a4dbbbb4777e0a6d86d45b498d7d58ed699c2ca76808adba3e940e3"
+    }
+  },
+  "passed": 417,
+  "failed": 0,
+  "skipped": 0,
+  "continuous_recheck": {
+    "passed": 20,
+    "duration_s": 3.564,
+    "sha256": "6ae99aee8707c183906c0043a796ba011a8516311017f61a91ec6ca92dd9eb97"
+  }
+}

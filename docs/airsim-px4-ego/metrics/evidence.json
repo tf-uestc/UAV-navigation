@@ -1,0 +1,248 @@
+{
+  "replay": {
+    "A4": {
+      "counts": {
+        "episodes": 51,
+        "observations": 359,
+        "matched_history": 896,
+        "depth_perspective": 896,
+        "camera_0": 359,
+        "finite": 58267321,
+        "masked": 37231219,
+        "cloud_stride8": 895485,
+        "camera_1": 359,
+        "camera_2": 359,
+        "camera_3": 359,
+        "nominal_only": 135,
+        "depth": 540
+      },
+      "maximum": {
+        "camera_m": 1.4210854715202004e-14,
+        "rotation_fro": 7.850462293418876e-16,
+        "trajectory_m": 0,
+        "trajectory_rad": 0,
+        "ray_m": 5.523185890865534e-06
+      }
+    },
+    "D4": {
+      "counts": {
+        "episodes": 51,
+        "observations": 404,
+        "matched_history": 944,
+        "depth_perspective": 944,
+        "camera_0": 404,
+        "finite": 65296059,
+        "masked": 42243322,
+        "cloud_stride8": 1002942,
+        "camera_1": 404,
+        "camera_2": 404,
+        "camera_3": 404,
+        "nominal_only": 168,
+        "depth": 672
+      },
+      "maximum": {
+        "camera_m": 7.105427357601002e-15,
+        "rotation_fro": 7.850462293418876e-16,
+        "trajectory_m": 0,
+        "trajectory_rad": 0,
+        "ray_m": 5.523185890865534e-06
+      }
+    },
+    "A4-90": {
+      "counts": {
+        "episodes": 51,
+        "observations": 254,
+        "matched_history": 1270,
+        "depth_perspective": 1270,
+        "camera_0": 254,
+        "finite": 48957544,
+        "masked": 35585830,
+        "cloud_stride8": 750738,
+        "camera_1": 508,
+        "camera_2": 254,
+        "camera_3": 254,
+        "empty": 1
+      },
+      "maximum": {
+        "camera_m": 5.684341886080802e-14,
+        "rotation_fro": 7.850462293418876e-16,
+        "trajectory_m": 0,
+        "trajectory_rad": 0,
+        "ray_m": 5.509742706522047e-06
+      }
+    },
+    "D4-90": {
+      "counts": {
+        "episodes": 51,
+        "observations": 264,
+        "matched_history": 1320,
+        "depth_perspective": 1320,
+        "camera_0": 264,
+        "finite": 50933054,
+        "masked": 37009993,
+        "cloud_stride8": 780572,
+        "camera_1": 528,
+        "camera_2": 264,
+        "camera_3": 264,
+        "empty": 3
+      },
+      "maximum": {
+        "camera_m": 5.684341886080802e-14,
+        "rotation_fro": 7.850462293418876e-16,
+        "trajectory_m": 0,
+        "trajectory_rad": 0,
+        "ray_m": 5.521684045106667e-06
+      }
+    }
+  },
+  "counts": {
+    "episodes": 204,
+    "observations": 1281,
+    "matched_history": 4430,
+    "depth_perspective": 4430,
+    "camera_0": 1281,
+    "finite": 223453978,
+    "masked": 152070364,
+    "cloud_stride8": 3429737,
+    "camera_1": 1799,
+    "camera_2": 1281,
+    "camera_3": 1281,
+    "nominal_only": 303,
+    "depth": 1212,
+    "empty": 4
+  },
+  "terminal": {
+    "B0/halt": 22,
+    "B1/halt": 19,
+    "B9/look": 13,
+    "B9/visit": 9,
+    "B1/visit": 3
+  },
+  "stable": {
+    "case": "wall",
+    "frames": 14932,
+    "excluded": 0,
+    "ready_frames_or_plans": 995,
+    "observed": {
+      "/uav/planning/camera_pose": 14932,
+      "/airsim/front/depth/camera_info": 14932,
+      "/airsim/front/rgb/camera_info": 1245,
+      "/uav/planning/depth": 14932,
+      "/airsim/front/rgb/image_raw": 1245,
+      "/airsim/front/points": 14932
+    },
+    "elapsed_s": 900.83,
+    "execution": false,
+    "last_status": {
+      "schema_version": 1,
+      "mission_id": "guarded-replay",
+      "goal_id": 996,
+      "status": "CANCELLED",
+      "reason": "ego_acknowledged"
+    },
+    "guard_rejection": "occupied_trajectory",
+    "cancellations": 995,
+    "request_to_ok_ms": [
+      17.08,
+      27.14,
+      49.46
+    ]
+  },
+  "resources": {
+    "n": 451,
+    "cpu_pct": {
+      "mean": 14.05,
+      "peak": 26.75
+    },
+    "gpu_pct": {
+      "mean": 48.04,
+      "peak": 76.0
+    },
+    "ram_mib": {
+      "mean": 3228.67,
+      "peak": 3236
+    }
+  },
+  "gazebo": [
+    {
+      "scenario": "straight",
+      "passed": true,
+      "disarmed": true,
+      "elapsed": 29.49,
+      "load": {
+        "cpu_pct": [
+          31.84,
+          47.37
+        ],
+        "gpu_pct": [
+          42.34,
+          53.4
+        ],
+        "ram_mib": [
+          3433.46,
+          3576
+        ]
+      }
+    },
+    {
+      "scenario": "static",
+      "passed": true,
+      "disarmed": true,
+      "elapsed": 77.37,
+      "load": {
+        "cpu_pct": [
+          33.14,
+          48.48
+        ],
+        "gpu_pct": [
+          44.98,
+          60.0
+        ],
+        "ram_mib": [
+          3528.5,
+          3651
+        ]
+      }
+    },
+    {
+      "scenario": "long",
+      "passed": true,
+      "disarmed": true,
+      "elapsed": 121.36,
+      "load": {
+        "cpu_pct": [
+          32.56,
+          48.29
+        ],
+        "gpu_pct": [
+          45.22,
+          59.5
+        ],
+        "ram_mib": [
+          3536.69,
+          3675
+        ]
+      }
+    },
+    {
+      "scenario": "blocked",
+      "passed": true,
+      "disarmed": true,
+      "elapsed": 63.42,
+      "load": {
+        "cpu_pct": [
+          31.86,
+          46.45
+        ],
+        "gpu_pct": [
+          49.07,
+          67.3
+        ],
+        "ram_mib": [
+          3528.91,
+          3648
+        ]
+      }
+    }
+  ]
+}
