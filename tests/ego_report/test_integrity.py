@@ -1,6 +1,8 @@
 """Small fixtures. No live account, external services or simulator access."""
 import hashlib
+import dis
 import io
+import inspect
 import json
 import os
 from pathlib import Path
@@ -17,9 +19,26 @@ from tools.experiments.ego_report.evidence import safe, push, description, unpac
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
 from tools.experiments.ego_support.ready import admission, extended
+from tools.experiments.ego_support import dispatch
+from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_dispatch_waits_for_previous_decrease(self):
+        self.assertFalse(dispatch.saturated(100.,3,2))
+        self.assertTrue(dispatch.saturated(99.,2,2))
+        self.assertFalse(dispatch.saturated(98.9,3,3))
+        self.assertTrue(dispatch.saturated(99.,3,3))
+
+    def test_dispatch_protocol_equivalence(self):
+        variant=inspect.getsource(dispatch.run)
+        restored=variant.replace("saturated(stats[\"cpu_pct\"],len(running),cap)",'stats["cpu_pct"]>=99')
+        restored=restored.replace(",\n           dispatcher_sha256=SHA,adapter_sha256=ready.SHA","")
+        self.assertEqual(restored,inspect.getsource(full.run))
+        for op in dis.get_instructions(full.run):
+            if op.opname=="LOAD_GLOBAL" and op.argval in vars(full):
+                self.assertIs(vars(full)[op.argval],vars(dispatch)[op.argval])
+
     def test_rotation_diagnostic(self):
         tr=[dict(ned=[0.,i,-2.],local_enu=[i,0.,2.]) for i in range(11)]
         reg=[dict(event="registered",transform=[[0,-1,0],[1,0,0],[0,0,1]],translation=[0,0,0])]
