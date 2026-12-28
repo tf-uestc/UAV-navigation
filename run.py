@@ -17,7 +17,7 @@ def parser():
     p.add_argument("--episode", help="single validation ID, same-host simulation only")
     p.add_argument("--upstream", type=Path, help="UAV_ON source checkout for template validation")
     p.add_argument("--sitl-build", type=Path, help="pinned Linux build/px4_sitl_default")
-    p.add_argument("--proposal-mode", choices=["legacy", "clarify", "scores"])
+    p.add_argument("--proposal-mode", choices=["legacy", "clarify", "scores", "P1-v3", "P3-v3"])
     p.add_argument("--check-only", action="store_true", help="read-only ROS topic audit on real platform")
     p.add_argument("--benchmark", choices=["uav_on"])
     p.add_argument("--policy", choices=POLICIES, default="A")

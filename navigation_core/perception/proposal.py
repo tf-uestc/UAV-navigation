@@ -92,10 +92,21 @@ def observe(folder, instruction, choices, memory, mode, verifier=None, experimen
     )
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     ids = {c["id"] for c in choices}
+    frozen = experiment in ("P1-v3", "P3-v3")
+    if frozen:
+        from navigation_core.perception import prompt_decision as study
+        if mode != "A" or task["landmark"] or len(views["frames"]) != 4 or verifier is None:
+            raise ValueError("frozen treatment requires the A4 sensor and verification pipeline")
+        arm, version = experiment.split("-")
+        context = dict(subject=task["subject"], location=current, candidates=choices_public)
+        fault = None
     for attempt in range(1, SETTINGS["attempts"] + 1):
         if experiment != "legacy":
-            from navigation_core.perception.candidate_scores import addition
-            content[0]["text"] = prompt + addition(experiment, ids, attempt > 1)
+            if frozen:
+                content[0]["text"] = study.prompt(context, arm, version, fault)
+            else:
+                from navigation_core.perception.candidate_scores import addition
+                content[0]["text"] = prompt + addition(experiment, ids, attempt > 1)
             payload = request(os.environ["VLM_MODEL"], [dict(role="user", content=content)],
                               SETTINGS["proposal_tokens"])
             digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
@@ -118,13 +129,30 @@ def observe(folder, instruction, choices, memory, mode, verifier=None, experimen
                 rec["error"] = type(e).__name__
             rec["seconds"] = round(time.monotonic() - start, 3)
             write_json(receipt, rec)
+        if frozen:
+            if rec.get("http") != 200 or not isinstance(rec.get("reply"), str):
+                raise RuntimeError("missing proposal receipt")
+            raw = study.unpack(rec["reply"])
+            fault = study.validate(raw, ids, arm)
+            if fault:
+                rec["invalid"] = fault
+                write_json(receipt, rec)
+                continue
         try:
-            decision = json.loads(rec["reply"])
+            decision = raw if frozen else json.loads(rec["reply"])
             if isinstance(decision, list) and len(decision) == 1:
                 decision = decision[0]
             if not isinstance(decision.get("landmarks"), list) or "target" not in decision:
                 raise ValueError("invalid observation schema")
-            if experiment != "legacy":
+            if frozen:
+                # Never accept extra model keys as policy flags. Keep the original
+                # reply in the receipt, including the optional backup viewpoint.
+                decision = {k: decision[k] for k in ("site", "target", "reason", "landmarks")}
+                decision["model_site"] = raw["site"]
+                decision["proposal"] = study.resolve(raw, ids, arm)
+                if arm == "P3":
+                    decision.update(scores=raw["scores"], uncertain=raw["uncertain"])
+            elif experiment != "legacy":
                 from navigation_core.perception.candidate_scores import select
                 select(decision, ids, experiment)
             target = project(folder, views, decision["target"])
@@ -133,6 +161,7 @@ def observe(folder, instruction, choices, memory, mode, verifier=None, experimen
             if ids and decision.get("site") not in ids:
                 if len(ids) == 1:
                     decision["site"] = next(iter(ids))
+                    decision["site_fallback"] = "only candidate"
                 elif decision["target"] is not None:
                     decision["site"] = choices[0]["id"]
                     decision["site_fallback"] = "geometry after provisional sighting"
@@ -196,8 +225,20 @@ def observe(folder, instruction, choices, memory, mode, verifier=None, experimen
                 verified = verifier.verify(
                     folder, views, instruction, proposal=decision["target"], landmarks=landmarks
                 )
+            if frozen:
+                route = decision["proposal"]
+                if route["intent"] == "CHECK" and not verified:
+                    # Verification rejected the report. Reapply the frozen
+                    # search rule, including uncertainty, to the backup.
+                    route = study.resolve(dict(raw, target=None), ids, arm)
+                    decision["backup"] = route
+                decision["site"] = route["site"]
+                decision["needs_look"] = route["intent"] == "LOOK" and not verified
             return decision, verified, items
         except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+            if frozen:
+                # A sensor / projection error is not a malformed VLM reply.
+                raise
             rec["invalid"] = str(exc)
             write_json(receipt, rec)
     raise RuntimeError("bounded cloud retries exhausted; see receipts")

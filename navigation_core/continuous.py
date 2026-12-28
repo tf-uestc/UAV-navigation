@@ -124,6 +124,16 @@ class Decisions:
         policy = self.policy
         index = len(policy.history)
         left = self.calls.limit-self.calls.used
+        if self.proposal in ("P1-v3", "P3-v3") and decision.get("needs_look") and not target:
+            if self.last_look+1 < index and self.looks < MOTION["look_limit"] and left >= 2:
+                self.last_look = index
+                self.looks += 1
+                self.agent.history.append(list(origin))
+                self.agent.belief.update(None, origin, index)
+                cause = decision.get("backup", decision["proposal"])["source"]
+                return dict(variant=self.agent.name, index=index, preferred=None,
+                            events=["prompt_look"], candidates=[], calls_left=left,
+                            action=dict(kind="look", reason=cause))
         result = self.agent.plan(origin, grid, sites, decision, target, policy.memory, 0, left)
         action = result["action"]
         if (self.agent.name == "B9" and action["kind"] == "halt" and action["reason"] == "no_site"
