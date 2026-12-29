@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>连续导航的三处修复 · UAV-ON 研究记录</title>
+<style>
+:root{--paper:#f3f5f3;--card:#fff;--ink:#172d34;--dim:#526369;--teal:#006e5e;--old:#b24b19;--ref:#355fbd;--line:#d7e0dd;--pale:#e3f3eb;--faint:#f5f8f7;--warn:#fff4de;--focus:#2063ad;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--paper:#0d191e;--card:#14242b;--ink:#edf5f5;--dim:#abbfc6;--teal:#6ddac0;--old:#ffae75;--ref:#92b4ff;--line:#364b51;--pale:#193d38;--faint:#1c3037;--warn:#423526;--focus:#9ec5ff;--on:#0f2828}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main,footer{width:min(1160px,94%);margin:auto}header{padding:26px 0 15px}.mast,.row,.actions,.legend,.line{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.mast,.line{justify-content:space-between}.mast{font-size:12px;color:var(--dim);letter-spacing:.06em}
+.mark{font-weight:750;color:var(--teal);display:flex;gap:10px;align-items:center;letter-spacing:.1em}
+.mark svg{width:29px;height:26px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3.5vw,42px);letter-spacing:-.04em;line-height:1.28;margin:19px 0 9px}
+h2{font-size:clamp(21px,2.3vw,27px);line-height:1.42;letter-spacing:-.02em}
+h3{font-size:17px;margin-bottom:7px;line-height:1.5}
+p+p{margin-top:9px}.lead{font-size:16px;color:var(--dim)}.muted,small,figcaption{color:var(--dim);font-size:13px}b{font-weight:650}
+button,select,input{font:inherit;color:inherit;accent-color:var(--teal)}
+button,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+button[aria-pressed=true]{background:var(--teal);color:var(--on);border-color:var(--teal)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:22px 0 16px}
+.kpis button{border-radius:13px;text-align:left;padding:16px 20px;display:grid;gap:4px}
+.kpis button span{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+.kpis span i{font-size:13px;font-style:normal;color:var(--dim);font-weight:400}
+.kpis strong{font:640 clamp(25px,2.65vw,34px)/1.35 "Segoe UI",sans-serif;letter-spacing:-.03em;color:var(--teal)}
+.kpis strong em{color:var(--old);font-style:normal}.kpis strong i{font-style:normal;font-weight:400;color:var(--dim);font-size:.68em;vertical-align:12%}
+.navline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 12px}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav button{border:0;background:none;font-size:15px;font-weight:600;padding:8px 16px}
+#save{font-size:13px;background:none;color:var(--teal);font-weight:600;border:0;padding-inline:0}
+section,.panel{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:clamp(17px,2.5vw,32px);min-width:0}
+section[hidden]{display:none}.desc{color:var(--dim);margin-top:6px;max-width:88ch}.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(270px,1fr);gap:26px;margin-top:22px}.split>*{min-width:0}
+.inset{background:var(--faint);padding:20px;border-radius:12px}.inset h3:not(:first-child){margin-top:20px}
+.good{color:var(--teal)}.old{color:var(--old)}.ref{color:var(--ref)}.tag{display:inline-block;background:var(--pale);color:var(--teal);border-radius:5px;padding:3px 8px;font-size:13px;font-weight:650}
+.notice{background:var(--warn);padding:12px 16px;border-radius:9px;font-size:14px;margin-top:17px}
+.scroll{overflow:auto;max-width:100%;overscroll-behavior-x:contain}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;text-align:right}
+td,th{padding:9px 10px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:none}
+th{background:var(--faint);font-weight:600;color:var(--dim);font-size:13px}td.good,td.old{font-weight:600}
+tr.highlight td{background:var(--pale)}.topspace{margin-top:22px}.line{margin:12px 0}
+.control{display:grid;gap:4px;font-size:13px;color:var(--dim)}.control select{font-size:15px;color:var(--ink)}
+.actions{margin:18px 0;gap:10px 16px}.actions label{font-size:14px}.actions select{max-width:100%}
+label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}output{font-weight:650;color:var(--teal)}
+input[type=range]{display:block;width:100%;margin:4px 0;cursor:pointer;min-height:22px}
+input[type=checkbox]{width:17px;height:17px;margin:0}.legend{font-size:13px;color:var(--dim);gap:8px 18px;margin-bottom:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;width:17px;height:0;border-top:3px solid currentColor}
+.legend .old i{border-top-style:dashed}.legend .ref i{border-top-style:dotted}
+figure{margin:16px 0 0;min-width:0}.plot{width:100%;min-width:0}.plot.small{max-width:610px;margin:0 auto}.plot svg{display:block;width:100%;overflow:visible}.plot text{font-size:12px;font-family:inherit;fill:var(--dim)}
+.plot .grid{stroke:var(--line);stroke-width:1}.plot .old{stroke:var(--old)}.plot .good{stroke:var(--teal)}.plot .ref{stroke:var(--ref)}
+.plot .ink{fill:var(--ink)}.plot .tr{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.range-label{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
+.readout{font-size:15px;background:var(--faint);border-radius:9px;padding:12px 16px;margin-top:15px}
+.tally{display:grid;gap:12px;margin:16px 0}.bar{height:10px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--teal);border-radius:inherit}.bar.extra span{background:var(--old)}
+.tally .line{margin:0;font-size:14px}.mini{font-size:13px}.mini td,.mini th{padding:7px}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:15px}summary{font-weight:600;cursor:pointer}details p{color:var(--dim);font-size:14px;margin-top:10px}
+footer{display:flex;justify-content:space-between;gap:14px;color:var(--dim);font-size:12px;padding:19px 0 29px;flex-wrap:wrap}code{font-family:Consolas,monospace;font-size:.94em}
+@media(max-width:900px){.split{grid-template-columns:1fr}.kpis{gap:9px}.kpis button{padding:13px}.kpis span i{display:none}nav button{padding-inline:13px}}
+@media(max-width:680px){main,footer{width:94%}header{padding-top:16px}.mast{gap:3px;font-size:11px}.mast>span:last-child{letter-spacing:0}.lead{font-size:14px}.kpis{grid-template-columns:1fr;margin:15px 0 8px;gap:7px}
+.kpis button{display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:center;padding:9px 13px;gap:0 7px}
+.kpis small{grid-column:1/-1;font-size:12px}.kpis strong{font-size:22px;text-align:right}.kpis span{font-size:14px}
+nav{justify-content:space-between;width:100%;gap:1px}nav button{padding:7px 8px;font-size:14px}#save{padding:0 4px;font-size:12px}
+.navline{gap:7px;margin:0 0 10px}.inset{padding:14px}.split{margin-top:17px;gap:18px}.desc,body{font-size:14px}
+td,th{padding:8px 7px;font-size:13px}.line{gap:6px}.actions{gap:8px 14px}label{font-size:13px}select{font-size:15px}
+h3{font-size:16px}.readout{font-size:14px}.kpis button span i{display:none}
+}
+@media(max-width:360px){nav button{padding:8px 5px;font-size:13px}.kpis strong{font-size:19px}.kpis button{padding-inline:10px}.mast{line-height:1.5}}
+@media print{main,footer{width:100%}.navline,.actions,button:not(.kpis button),input{display:none}section[hidden]{display:block}section{break-inside:avoid;margin-bottom:14px}.split{display:block}.scroll{overflow:visible}.kpis{grid-template-columns:repeat(3,1fr)}.kpis button{display:grid}.plot svg{max-height:280px}.inset{margin-top:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="mast"><span class="mark"><svg viewBox="0 0 34 28" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 23 13 7l7 12L30 4"/><circle cx="3" cy="23" r="2.4"/><circle cx="30" cy="4" r="2.4"/></g></svg> UAV-ON / CABINLAKE</span><span>技术验证　·　2026.12.29</span></div>
+<h1>连续导航的三处修复</h1>
+<p class="lead">接近航点后反复等待、短轨迹加速度超限，以及约 7.4° 的航向偏差。</p>
+<div class="kpis">
+<button data-open="brake"><span>制动后完成航段<i>查看边界 ↘</i></span><strong><em>1/9</em> <i>→</i> 8/9</strong><small>两轮一致，偏差过大时仍拒绝</small></button>
+<button data-open="accel"><span>加速度峰值<i>查看曲线 ↘</i></span><strong><em>2.77</em> <i>→</i> 0.77</strong><small>单位 m/s²，原上限 1.20 保持不变</small></button>
+<button data-open="yaw"><span>稳态航向偏差<i>查看航向 ↘</i></span><strong><em>7.35°</em> <i>→</i> 0.017°</strong><small>五个窗口的绝对偏差中位数</small></button>
+</div>
+<p class="muted"><b class="old">原版</b> → <b class="good">修复版</b>　数据来自历史记录复算和机载软件仿真。尚未在 AirSim 渲染场景复飞，不能推算任务成功率。</p>
+</header>
+<div class="navline">
+<nav aria-label="查看不同验证项目">
+<button type="button" data-open="brake" aria-pressed="true">制动</button>
+<button type="button" data-open="accel" aria-pressed="false">加速度</button>
+<button type="button" data-open="yaw" aria-pressed="false">航向</button>
+<button type="button" data-open="path" aria-pressed="false">轨迹</button>
+<button type="button" data-open="next" aria-pressed="false">复验</button>
+</nav>
+<button id="save" type="button">导出本页数据 ↓</button>
+</div>
+<noscript>请启用本地 JavaScript 查看交互图，也可阅读同目录的中文报告与 CSV 对照表。</noscript>
+<section id="brake">
+<h2>距离相同，处理方式为什么不同？</h2>
+<p class="desc">新发的 19 厘米请求低于 EGO 的最小距离，直接拒绝。若这一段已经跟踪、取得进展并停稳，离原终点还差 19 厘米，就可以结束该段。</p>
+<div class="split">
+<div>
+<h3>对同一条 1.2 米航段施加九档停稳偏差</h3>
+<div class="scroll"><table class="mini" id="brakeTable"><thead><tr><th>停稳残差</th><th>原版</th><th>修复版</th><th>再规划</th><th>最终残差</th></tr></thead><tbody></tbody></table></div>
+<p class="muted">单位为厘米。第二轮实测，第一轮结果分类相同。“再规划”只数新版首次跟踪后的追加请求。36.5 厘米超出保护范围。</p>
+</div>
+<aside class="inset">
+<h3>把停稳容差调到多少？</h3>
+<p class="muted">在 153 个历史回合中按原前缀逐条复算。拖动只改变统计，程序采用 25 厘米。</p>
+<div class="line"><label for="tolerance">停稳容差</label><output id="cm" for="tolerance"></output></div>
+<input type="range" min="0" max="11" value="7" id="tolerance">
+<div class="range-label"><span>18 厘米</span><span>35 厘米</span></div>
+<div class="tally" id="sensitivity" aria-live="polite"></div>
+<p class="muted" id="cost"></p>
+</aside>
+</div>
+<details><summary>三路并发是不是超时的主因？</summary>
+<p>单路也有超时。167 次超时都伴随离目标过近的反复尝试，原等待合计约 1,338 秒。三路的正常规划略慢，单靠这些观察无法排除调度影响。</p>
+<div class="actions"><label><input type="checkbox" id="stable">只看并发数稳定且远离冒烟的时间段</label></div>
+<div class="scroll"><table id="slots"><thead><tr><th>并发</th><th>请求</th><th>超时</th><th>占比</th><th>通过耗时中位数</th><th>第 95 百分位</th></tr></thead><tbody></tbody></table></div>
+</details>
+</section>
+<section id="accel" hidden>
+<h2>短段把加速和刹车的时间都算上了</h2>
+<p class="desc">旧版对短距离分配的初始时间少了一半。新版只修正规划器生成曲线时的时间估计，保留原有的速度和加速度上限。</p>
+<div class="actions">
+<label class="control">样本来源<select id="dataset"><option value="grid">距离扫描 · 136 组</option><option value="lengths">历史长度 · 72 组</option></select></label>
+<label class="control">初始轴向速度<select id="velocity"><option value="0">静止</option><option value="-0.05">−0.05 m/s</option><option value="0.05">+0.05 m/s</option></select></label>
+<label id="longLabel"><input type="checkbox" id="long">包含 1.2 和 2.4 米</label>
+</div>
+<div class="line"><h3>各请求距离下的加速度峰值</h3><span class="tag" id="passing"></span></div>
+<figure>
+<div class="legend"><span class="old"><i></i>原版</span><span class="good"><i></i>修复版</span><span class="ref"><i></i>上限 1.20 m/s²</span></div>
+<div class="plot" id="accChart"></div>
+<figcaption id="accNote"></figcaption>
+</figure>
+<div class="line"><label for="distance">选中请求长度</label><output for="distance" id="distValue"></output></div>
+<input id="distance" type="range" min="0" max="1" value="0">
+<div class="readout" aria-live="polite" id="selectedPair"></div>
+<details id="missed"><summary>旧版为什么放行了两条实际超限的样条？</summary><p>在按历史距离构造的 72 组里，旧版只放行 2 条，它们的峰值都在相邻的 50 毫秒采样时刻之间。统一复核后满足加速度限制的曲线是原版 0 条，修复版 72 条。</p><figure><div class="legend"><span class="old"><i></i>原样条的加速度</span><span class="ref"><i></i>上限</span><span>● 原检查时刻</span></div><div class="plot" id="detailChart"></div><figcaption>取 28.019 厘米、初速 +0.05 m/s。图中只显示制动段，0.95 秒采到 1.185 m/s²，约 0.942 秒的结点峰值却为 1.231 m/s²。原版全程采样最大值为 1.199 m/s²，新版曲线实际峰值为 0.554 m/s²。</figcaption></figure></details>
+<p class="notice">历史记录中有 71 次超限，受控扫描中也有 71 次超限，两个样本集彼此独立。旧日志没有保存被拒曲线，无法为历史每一条确认超限维度。</p>
+</section>
+<section id="yaw" hidden>
+<h2>用同一份传感器输入比较航向</h2>
+<p class="desc">旧版 PX4 地理查表约 15.12°，模拟器磁场约 7.75°。修复仅在 AirSim 独立 SITL 配置中按场景原点计算磁偏角。真实硬件不能套用此配置。</p>
+<div class="actions"><label><input type="checkbox" id="zoom">放大修复后的零点附近</label></div>
+<figure>
+<div class="legend"><span class="old" id="oldYaw"><i></i>原版稳态偏差</span><span class="good"><i></i>修复版稳态偏差</span><span class="ref"><i></i>联合测试样条方向偏差</span></div>
+<div class="plot" id="yawChart"></div>
+<figcaption>北、东、南、西，再回到北。偏差为测量朝向减参考朝向，顺时针为正。每个稳态窗口取 3 秒中位数。</figcaption>
+</figure>
+<div class="scroll topspace"><table id="angles"><thead><tr><th>参考航向</th><th>原版</th><th>修复版</th><th>请求长度</th><th>样条方向误差</th></tr></thead><tbody></tbody></table></div>
+<p class="readout" id="wire"></p>
+</section>
+<section id="path" hidden>
+<h2>位置是否应该随起始航向一起旋转？</h2>
+<div class="actions"><button data-route="track" aria-pressed="true">历史航迹重映射</button><button data-route="loop" aria-pressed="false">机载折返测试</button></div>
+<p id="pathIntro" class="desc"></p>
+<figure>
+<div id="pathLegend" class="legend"></div>
+<div class="plot" id="xy"></div>
+<figcaption>横轴为东向位移，纵轴为北向位移，单位为米。两轴等比例，历史轨迹的原点为起飞后开始记录的位置。轨迹按时间抽样显示。</figcaption>
+</figure>
+<div class="line"><label for="at">查看记录时刻</label><output for="at" id="time"></output></div>
+<input id="at" type="range" min="0" max="1" value="1">
+<div class="readout" id="position" aria-live="polite"></div>
+<p class="muted topspace" id="scope"></p>
+</section>
+<section id="next" hidden>
+<h2>下一次渲染仿真重点看哪八例？</h2>
+<p class="desc">先验证转向、短段与折返，全程不调用模型。通过后再按下表观察历史失败和原成功例。A4 使用原始提示词，P1 使用优化提示词和针对性纠错重试。编号仅用于定位旧记录。</p>
+<div class="scroll topspace"><table id="cases"><thead><tr><th>原回合</th><th>复验目的</th><th>原任务结果</th><th>原请求序号</th><th>当时残差</th><th>符合免发条件</th></tr></thead><tbody></tbody></table></div>
+<div class="split">
+<div class="inset"><h3>已完成</h3><p id="suites"></p><p>平飞和爬升中，四次指向墙体或墙后方的请求均被拒绝，拒绝后位移为 0 米。未知空间保护保留。</p></div>
+<div class="inset"><h3>尚待验证</h3><p>完整 AirSim 场景中的航向稳定性、起点、避免碰撞、模型决策和三路并发尚未复验。以上八例只用来检查故障，不能估计总体任务成功率。</p><p>启动条件和判据见同目录的《验证步骤》。</p></div>
+</div>
+</section>
+</main>
+<footer><span>UAV-ON · feat/ego-fix　／　基线 4f8289f</span><span>独立软件验证　·　未增加正式回合　·　VLM 调用 0 次</span></footer>
+<script id="evidence" type="application/json">__EVIDENCE__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), all=sel=>Array.from(document.querySelectorAll(sel)),
+      D=JSON.parse($("evidence").textContent), H=D.history, Y=D.heading, S=D.series,
+      fmt=(v,n=2)=>Number(v).toFixed(n), signed=v=>(v>0?"+":"")+fmt(v,4)+"°";
+const tr=(cells,cls="")=>'<tr class="'+cls+'">'+cells.map(c=>"<td>"+c+"</td>").join("")+"</tr>";
+const tbody=(id,rows)=>{$(id).querySelector("tbody").innerHTML=rows.join("")};
+const tint=(c,text)=>'<b class="'+c+'">'+text+'</b>';
+const outcomes={completed:"完成",planner_timeout:"超时",spline_outside_limits:"超限",arrival_drift:"拒绝"};
+const dirs=["北 0°","东 90°","南 180°","西 270°","北 0°"];
+let active="brake", route="track", pairs=[];
+function braking(){
+  tbody("brakeTable",D.drift.rows.map(r=>tr([fmt(100*r.first_hold_m,1),
+    tint(r.before_result==="completed"?"":"old",outcomes[r.before_result]),
+    tint(r.after_result==="completed"?"good":"",outcomes[r.after_result]),
+    r.after_local_goals-1,fmt(100*r.after_end_gap_m,1)],r.after_hysteresis?"highlight":"")));
+  const s=H.sensitivity[+$("tolerance").value];
+  $("cm").textContent=s.cm+" 厘米";
+  $("sensitivity").innerHTML=[["可免发的超时请求",s.timeout,167],["可免发的超限请求",s.limits,71],["也会省略的有效微调",s.accepted,14]]
+   .map(([label,n,max],i)=>'<div><div class="line"><span>'+label+'</span><b>'+n+' / '+max+'</b></div><div class="bar '+(i===2?"extra":"")+'"><span style="width:'+(100*n/max)+'%"></span></div></div>').join("");
+  $("cost").textContent="橙色为原本通过的微调，以历史 14 次为分母。绿色底纹对应修复版实际使用停稳容差的组别。免发次数不能换算为成功回合。";
+}
+function slots(){
+  tbody("slots",H.concurrency.filter(r=>r.stable===$("stable").checked).map(r=>tr([r.slots+" 路",r.n,r.timeout,fmt(100*r.timeout/r.n)+"%",fmt(r.median_ms,1)+" ms",fmt(r.p95_ms,1)+" ms"])));
+}
+function makePlot(id,title,height,limits){
+  const host=$(id), w=Math.max(210,host.clientWidth), h=height;
+  const [xmin,xmax,ymin,ymax]=limits;
+  const left=w<480?42:56, right=w-22, top=34, bottom=h-34;
+  const x=v=>left+(v-xmin)/(xmax-xmin)*(right-left), y=v=>bottom-(v-ymin)/(ymax-ymin)*(bottom-top);
+  let content="";
+  const add=s=>{content+=s};
+  function text(a,b,v,anchor="middle",cls=""){add('<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" class="'+cls+'">'+v+'</text>')}
+  function line(a,b,c,d,cls="grid",dash="",width=1){add('<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" class="'+cls+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'"/>')}
+  function dot(a,b,cls,rad=4,solid=true){
+    add('<circle cx="'+x(a)+'" cy="'+y(b)+'" r="'+rad+'" class="'+cls+'" stroke-width="1.7" fill="'+(solid?"currentColor":"var(--card)")+'"/>')
+  }
+  function path(pts,cls,width=2,dash="",opacity=1){
+    if(!pts.length)return;
+    let coords=pts.map(p=>fmt(x(p[0]),2)+","+fmt(y(p[1]),2)).join(" ");
+    add('<polyline points="'+coords+'" class="tr '+cls+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'" opacity="'+opacity+'"/>')
+  }
+  function axes(xticks,yticks,unit,xf=v=>v,yf=v=>v){
+    for(const t of yticks){line(left,y(t),right,y(t));text(left-9,y(t)+4,yf(t),"end")}
+    for(const t of xticks){line(x(t),top,x(t),bottom);text(x(t),bottom+22,xf(t))}
+    text(0,15,unit,"start","ink");
+  }
+  function done(){host.innerHTML='<svg role="img" aria-label="'+title+'" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><title>'+title+'</title>'+content+'</svg>'}
+  return {x,y,w,h,top,bottom,left,right,axes,line,dot,path,text,done};
+}
+function acceleration(reset=false){
+  const which=$("dataset").value, grid=which==="grid", long=grid&&$("long").checked;
+  $("longLabel").style.display=grid?"inline-flex":"none";
+  pairs=S[which].filter(r=>r[2]!==null&&r[1]===+$("velocity").value&&(long||r[0]<=.6)).sort((a,b)=>a[0]-b[0]);
+  const total=pairs.length, old=pairs.filter(r=>r[6]<=1.20).length;
+  $("passing").textContent="当前选项下放行 "+old+" / "+total+" → "+pairs.filter(r=>r[3]<=1.20).length+" / "+total;
+  $("distance").max=total-1;
+  if(reset)$("distance").value=pairs.findIndex(r=>r[0]>=(grid ? .31 : .28));
+  const p=makePlot("accChart","请求长度与加速度峰值",310,[20,long?240:60,0,3]);
+  const xt=long?(p.w<480?[20,80,160,240]:[20,40,80,120,160,200,240]):(p.w<480?[20,30,40,50,60]:[20,25,30,35,40,45,50,55,60]);
+  p.axes(xt,[0,.6,1.2,1.8,2.4,3],"峰值加速度 (m/s²)    /    请求长度 (cm)",q=>q,q=>fmt(q,1));
+  p.line(p.left,p.y(1.2),p.right,p.y(1.2),"ref","3 5",2);
+  if(!long){p.line(p.x(52),p.top,p.x(52),p.bottom,"ref","2 5");p.text(p.x(52)-5,p.top+12,"52 cm 分界","end")}
+  const sel=pairs[+$("distance").value];
+  p.line(p.x(sel[0]*100),p.top,p.x(sel[0]*100),p.bottom,"good","3 3");
+  for(let j=2;j<=3;j++){
+    let cls=j===2?"old":"good";
+    if(!long)p.path(pairs.map(r=>[100*r[0],r[j]]),cls,1.7,j===2?"5 4":"",.65);
+    for(const r of pairs)p.dot(100*r[0],r[j],cls,p.w<500?1.3:2.3,j===3);
+    p.dot(100*sel[0],sel[j],cls,5.6,false);
+  }
+  p.done();
+  $("distValue").textContent=fmt(100*sel[0],grid?1:3)+" cm";
+  $("selectedPair").innerHTML="结点峰值　"+tint("old",fmt(sel[2],3))+" → "+tint("good",fmt(sel[3],3))+" m/s²　 · 　曲线设计时长　"+fmt(sel[4],2)+" → "+fmt(sel[5],2)+" 秒"+(sel[2]>1.2&&sel[6]<=1.2?"。旧检查的 50 ms 采样漏掉峰值。":"");
+  $("accNote").textContent=grid?"只画出有曲线的组别。19 厘米的新请求被拒绝，没有曲线。放行数按各版实际检查统计，曲线显示按结点复算的峰值。":"历史上有 47 次超限符合免发条件。这里取其余 24 个估计长度并分别测三档初速度，只复用距离。";
+  if($("missed").open)detail();
+}
+function detail(){
+  const p=makePlot("detailChart","采样间超限，28.019 厘米旧版样条",258,[.85,1.05,0,1.4]);
+  p.axes([.85,.9,.95,1,1.05],[0,.4,.8,1.2],"加速度 (m/s²)    /    时间 (s)",q=>fmt(q,2));
+  p.line(p.left,p.y(1.2),p.right,p.y(1.2),"ref","4 5",1.8);
+  p.path(S.detail,"old",2.4);
+  for(const [t,v] of S.ticks)p.dot(t,v,"ink",4.7);
+  const pt=S.detail.reduce((best,r)=>best[1]>r[1]?best:r);
+  p.dot(...pt,"old",5,false);
+  p.text(p.x(pt[0])+7,p.y(pt[1])-12,"1.231","start","ink");
+  p.done();
+}
+function yaw(){
+  const zoom=$("zoom").checked;
+  $("oldYaw").style.display=zoom?"none":"inline-flex";
+  const p=makePlot("yawChart","五个稳态窗口偏差和规划方向误差",300,[-.32,4.32,zoom ? -.05 : -.6,zoom ? .02 : 8.1]);
+  p.axes([0,1,2,3,4],zoom?[-.05,-.04,-.03,-.02,-.01,0,.01,.02]:[0,2,4,6,8],"有符号角度偏差 (°)",q=>p.w<460?dirs[q].split(" ")[0]:dirs[q],v=>zoom?fmt(v,2):v);
+  p.line(p.left,p.y(0),p.right,p.y(0),"ref","3 4");
+  for(let [name,col,offset] of [["old_signed_deg","old",0],["new_signed_deg","good",-.063],["plan_deg","ref",.063]]){
+    if(zoom&&col==="old")continue;
+    const x=Y.rows.map((r,i)=>[i+offset,r[name]]);
+    p.path(x,col,1.9,col==="old"?"7 4":col==="ref"?"2 5":"");
+    x.forEach(r=>p.dot(...r,col,4,col==="good"));
+  }
+  if(!zoom&&p.w>420){
+    p.text(p.left+8,p.y(6.4),"原版约 +7.35°","start","ink");
+    p.text(p.left+8,p.y(.82),"修复后贴近 0°","start","ink");
+  }
+  p.done();
+  tbody("angles",Y.rows.map((r,i)=>tr([dirs[i],tint("old",signed(r.old_signed_deg)),tint("good",signed(r.new_signed_deg)),fmt(r.requested_m)+" m",signed(r.plan_deg)])));
+  $("wire").textContent="三轮软件在环测试各输入 15,000 帧。修复后稳态最大绝对误差 "+fmt(Y.new.max_abs_deg,4)+"°，联合规划最大方向误差 "+fmt(Y.peak_plan_deg,4)+"°。五次规划均在下发运动前结束，SITL 全程未解锁。";
+}
+function trajectory(reset=false){
+  const past=route==="track", data=S[route], loop=D.motion.loop;
+  $("xy").classList.toggle("small",!past);
+  $("at").max=data.length-1;
+  if(reset)$("at").value=data.length-1;
+  let index=+$("at").value, r=data[index];
+  $("time").textContent=fmt(r[0],1)+" / "+fmt(data.at(-1)[0],1)+" 秒";
+  $("pathIntro").textContent=past?"P1-48 的原位置误差接近 130 个移动回合的中位数。沿用同一条里程计记录，只改坐标对齐方法。新映射与实测位置接近重合。":"真实 EGO 接入有 0.20 秒速度响应时间常数的合成运动模型。航段包含短程、裁切、直角转向与返回。";
+  $("pathLegend").innerHTML=past?'<span class="ref"><i></i>模拟器实测</span><span class="old"><i></i>原位置映射</span><span class="good"><i></i>仅平移</span>':'<span class="ref"><i></i>预设航段</span><span class="good"><i></i>合成运动记录</span>';
+  const width=$("xy").clientWidth, inner=width-(width<480?42:56)-22;
+  const x1=past?-44:-.34, x2=past?7:3.49, centre=past?4.5:1, scale=inner/(x2-x1);
+  const height=Math.max(116,Math.round(scale*(past?12:2.6))), span=height/scale/2;
+  const p=makePlot("xy",past?"历史轨迹位置重映射":"合成运动折返",height+68,[x1,x2,centre-span,centre+span]);
+  const xTicks=past?(width<430?[-40,-20,0]:[-40,-30,-20,-10,0]):[0,1,2,3];
+  const yTicks=past?(scale<6?[0,8]:[0,4,8]):[0,1,2];
+  p.axes(xTicks,yTicks,"北向 ↑   /   东向 →    (m)");
+  let xy=(i,end)=>data.slice(0,end).map(a=>[a[i],a[i+1]]);
+  const layers=past?[[1,"ref","2 5",4.8],[3,"old","7 5",2.4],[5,"good","",2.3]]:[[1,"good","",2.6]];
+  if(!past){
+    p.path([[0,0],...loop.corners],"ref",1.9,"3 5");
+    loop.corners.forEach(c=>p.dot(...c,"ref",3.8,false));
+  }
+  for(const [k,cls,dash,stroke] of layers){
+    p.path(xy(k,data.length),cls,stroke,dash,.19);
+    p.path(xy(k,index+1),cls,stroke,dash);
+    p.dot(r[k],r[k+1],cls,cls==="ref"?5.5:3.9,cls!=="ref");
+  }
+  p.done();
+  if(past){
+    let error=k=>fmt(Math.hypot(r[1]-r[k],r[2]-r[k+1]),3);
+    $("position").innerHTML="此刻的水平位置误差　"+tint("old",error(3)+" m")+" → "+tint("good",error(5)+" m");
+    $("scope").textContent="最大位移至少 5 米的 130 回合，按回合计算水平位置均方根误差，其中位数从 2.805 米降至 0.083 米。历史世界位置仅供事后核对。";
+  }else{
+    $("position").innerHTML="离原点 "+tint("good",fmt(Math.hypot(r[1],r[2]),3)+" m")+"　·　当前速度 "+fmt(Math.hypot(r[3],r[4]),3)+" m/s";
+    $("scope").textContent=loop.observations+" 条运动记录中抽样显示 "+data.length+" 条。共 "+loop.corners.length+" 个航段，"+loop.successful_plans+" 条轨迹通过检查。转回初始朝向后的闭合误差 "+fmt(100*loop.closure_m,2)+" 厘米。";
+  }
+}
+function next(){
+  tbody("cases",D.cases.map(q=>tr([q.job,q.focus,q.old_task_success?tint("good","成功"):"失败",q.old_request??"—",q.initial_gap_cm===null?"—":fmt(q.initial_gap_cm)+" cm",q.would_settle===null?"—":q.would_settle?"是":"否"])));
+  $("suites").textContent="Windows 本地 "+D.suites.length+" 个套件，共 "+D.unit_count+" 项测试通过，0 跳过。153 回合的 "+H.requests.toLocaleString("zh-CN")+" 次历史局部规划已逐条核对。";
+}
+function exportRows(){
+  let header,rows;
+  if(active==="accel"){
+    header=["距离_m","初速度_mps","原峰值_mps2","新峰值_mps2","原时长_s","新时长_s","原采样峰值_mps2","新采样峰值_mps2"];
+    rows=pairs;
+  }else if(active==="path"){
+    header=route==="loop"?["t_s","x_m","y_m","vx_mps","vy_mps"]:["t_s","模拟器东_m","模拟器北_m","原东_m","原北_m","仅平移东_m","仅平移北_m"];
+    rows=S[route];
+  }else{
+    const items=active==="brake"?D.drift.rows:active==="yaw"?Y.rows:D.cases;
+    header=Object.keys(items[0]);rows=items.map(r=>header.map(k=>r[k]));
+  }
+  const csv=[header,...rows].map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.download="ego-fix-"+(active==="path"?route:active)+".csv";link.href=url;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+const panels={brake:()=>{braking();slots()}, accel:acceleration, yaw, path:trajectory, next};
+function openPanel(key,reset=false){
+  active=Object.hasOwn(panels,key)?key:"brake";
+  all("main>section").forEach(s=>s.hidden=s.id!==active);
+  all("nav button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.open===active)));
+  panels[active](reset);
+}
+all("[data-open]").forEach(b=>b.onclick=()=>{
+  const key=b.dataset.open;
+  openPanel(key,key!==active);
+  if(location.hash!=="#"+key)history.replaceState(null,"","#"+key);
+  if(b.closest(".kpis"))document.querySelector(".navline").scrollIntoView({block:"start"});
+});
+all("[data-route]").forEach(b=>b.onclick=()=>{
+  route=b.dataset.route;
+  all("[data-route]").forEach(n=>n.setAttribute("aria-pressed",String(n.dataset.route===route)));
+  trajectory(true);
+});
+$("tolerance").oninput=braking;
+$("stable").onchange=slots;
+for(const id of ["dataset","velocity","long"])$(id).onchange=()=>acceleration(true);
+$("distance").oninput=()=>acceleration(false);
+$("missed").ontoggle=()=>{if($("missed").open&&active==="accel")detail()};
+$("zoom").onchange=yaw;
+$("at").oninput=()=>trajectory(false);
+$("save").onclick=exportRows;
+window.addEventListener("hashchange",()=>openPanel(location.hash.slice(1),true));
+let pending;
+window.addEventListener("resize",()=>{cancelAnimationFrame(pending);pending=requestAnimationFrame(()=>panels[active](false))});
+window.addEventListener("beforeprint",()=>{all("main>section").forEach(s=>s.hidden=false);Object.values(panels).forEach(f=>f(false))});
+window.addEventListener("afterprint",()=>openPanel(active));
+openPanel(location.hash.slice(1),true);
+</script>
+</body>
+</html>

@@ -1,5 +1,9 @@
 # UAV-navigation · 跨平台实验
 
+**连续导航修复验证**　[中文结论](docs/ego-fix/README.md)　[交互图表](docs/ego-fix/index.html)　[实验对照](docs/ego-fix/comparison.csv)　[复验步骤](docs/ego-fix/验证步骤.md)
+
+本分支处理制动后重复规划、短轨迹加速度超限和约 7.4° 的航向偏差。验证覆盖历史记录、机载 EGO 和 PX4 软件在环。修复版在 CabinLake 的完整渲染任务成功率仍待实测。
+
 **VLM 选点研究**　[从原始 A4 看起](docs/prompt-decision/README.md)　[综合报告](docs/prompt-decision/reports/综合研究报告.md)　[交互图表](docs/prompt-decision/reports/index.html)　[推荐 Prompt](docs/prompt-decision/prompts/推荐Prompt.md)
 
 在同一批 183 个未参与调参的历史状态上，原始 A4 有 57 次提议得到几何或目标投影支持，P1、P2、P3 分别为 63、61、63 次。P3 优先进入后续仿真。差值区间均含零，原有飞行入口和默认策略保持不变。

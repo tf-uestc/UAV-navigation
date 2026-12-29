@@ -26,7 +26,7 @@ def require(ok, message):
 
 def table(path, rows):
     with path.open("w", newline="", encoding="utf-8-sig") as stream:
-        w = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        w = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
@@ -428,12 +428,22 @@ def series(target, jetson):
              if r["event"]=="bench_curve" and r["distance"]==.28019 and r["vx"]==.05]
     curve = BSpline(case["xyz"],case["knots"],case["degree"])
     acc = curve.derivative().derivative()
+    def entire_spline(source):
+        row, = [r for r in readlog(jetson/source/"events.jsonl") if r["event"]=="bench_curve"
+                and r["distance"]==.28019 and r["vx"]==.05]
+        c = BSpline(row["xyz"],row["knots"],row["degree"])
+        a = c.derivative().derivative()
+        times = sorted(set([float(t) for t in np.linspace(0,c.duration,301)] +
+                           [t-c.begin for t in c.knots if c.begin<=t<=c.end]))
+        return dict(line=[[round(t,8),round(math.hypot(*a.evaluate(t)),8)] for t in times],
+                    sampled=[[round(t,8),round(math.hypot(*v),8)] for t,_,_,v in c.samples()])
+    curve_pair = [entire_spline(x) for x in ("lengths-baseline-01","lengths-src-01")]
     points = sorted(set([i/1000. for i in range(850,1051,2)] +
                         [k-curve.begin for k in curve.knots if .85<=k-curve.begin<=1.05]))
     detail = [[round(t,8),round(math.hypot(*acc.evaluate(t)),8)] for t in points]
     ticks = [[round(t,8),round(math.hypot(*a),8)] for t,_,_,a in curve.samples() if .85<=t<=1.05]
     return dict(grid=columns(target/"grid.csv",geom), lengths=columns(target/"lengths.csv",geom),
-                detail=detail, ticks=ticks,
+                detail=detail, ticks=ticks, curve_pair=curve_pair,
                 track=columns(target/"example.csv",["s","x","y","old_x","old_y","new_x","new_y"]),
                 loop=columns(jetson/"loop-02"/"motion.csv",["t","x","y","vx","vy"],4))
 

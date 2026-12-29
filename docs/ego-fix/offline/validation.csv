@@ -1,0 +1,9 @@
+﻿job,focus,old_task_success,old_request,original,initial_gap_cm,would_settle
+A4-12,近点重复超时,0,70,planner_timeout,18.15,1
+A4-10,停稳后重复超限,0,40,spline_outside_limits,24.76,1
+A4-39,仍需规划的短段,0,25,spline_outside_limits,26.82,0
+A4-24,未知空间保护,0,32,unknown_trajectory,187.48,0
+P1-48,长距离坐标对齐,0,28,planner_timeout,21.26,1
+P1-02,原成功的微调,1,19,ok,22.98,1
+P1-30,原成功的末段微调,1,10,ok,23.34,1
+A4-31,原成功的短任务,1,,,,
