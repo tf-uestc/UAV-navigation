@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPTS=Path(__file__).resolve().parents[2]/"tools/experiments/pano90"
 sys.path.insert(0,str(SCRIPTS))
@@ -60,9 +61,15 @@ class AuditTests(unittest.TestCase):
             root=Path(d)
             rows=[dict(slot="1",duration=str(t),n="1",ended="9",state="COMPLETED") for t in [4,1,1,3]]
             table(root/"attempts.csv",rows)
-            append(root/"events.jsonl",event="session",capacity=3)
-            append(root/"events.jsonl",event="end")
+            # Two consecutive wall-clock reads can be identical on Windows.
+            # The four one-worker attempts occupy 9 s in this synthetic log.
+            with patch("benchmarks.common.state.time") as clock:
+                clock.time.side_effect=(0.,9.)
+                append(root/"events.jsonl",event="session",capacity=3)
+                append(root/"events.jsonl",event="end")
             info,_=dispatch(root,rows,1.14)
+            self.assertEqual(info["dispatch_s"],9.)
+            self.assertEqual(info["per_hour"],1600.)
             self.assertEqual(info["projected_batch_s"],7)
             self.assertEqual(info["projected_dynamic_s"],4)
             self.assertAlmostEqual(info["projected_saving_cny"],3*1.14/3600)
