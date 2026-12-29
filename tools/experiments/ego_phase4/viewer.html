@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CabinLake ｜ 连续导航对照</title><style>__STYLE__</style>
+</head><body>
+<header><div class="wrap mast"><a class="brand" href="#top"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1 28 8v14l-13 7L2 22V8Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m7 18 7-12 9 16-9-5-7 3Z" fill="currentColor"/></svg><strong>CabinLake</strong><span>连续导航实验</span></a>
+<nav><a href="#overview">总览</a><a href="#matrix">逐题</a><a href="#routes">轨迹</a><a href="#diagnosis">机制</a><a href="#method">口径</a></nav></div></header>
+<main class="wrap" id="top">
+<div class="intro">
+<div class="kicker" id="eyebrow"></div><h1 id="heading"></h1><p id="subtitle"></p>
+</div>
+<section id="overview">
+<div id="scopes" class="tabs" aria-label="切换样本"></div>
+<p id="scopeNote" class="muted"></p>
+<div class="bar" id="compare">
+<label>左侧方案<select id="left" aria-label="左侧方案"></select></label>
+<span class="versus">与</span>
+<label>右侧方案<select id="right" aria-label="右侧方案"></select></label>
+<button id="swap" class="quiet" type="button">交换左右</button><span class="stretch"></span>
+<button type="button" id="download">导出逐题 CSV</button>
+</div>
+<div id="score"></div><div class="card bridge" id="bridge"></div>
+<details class="card"><summary>展开路径、规划、探索与模型调用明细</summary><div id="more" class="scroll"></div></details>
+</section>
+<section id="matrix"><div class="title"><div><div class="kicker">01　逐题比较</div><h2>哪些任务改变了结果</h2></div>
+<div class="switch"><label>显示<select id="filter"><option value="all">全部题目</option><option value="change">只有一方成功</option><option value="both">双方成功</option><option value="neither">双方失败</option><option value="inside">进圈后失败</option><option value="plan">规划终止</option><option value="relief">省略地标后通过</option></select></label></div></div>
+<div class="card"><div class="legend"><span><i class="left"></i>左侧独赢</span><span><i class="right"></i>右侧独赢</span><span><i class="both"></i>双方成功</span><span><i class="neither"></i>双方失败</span><span id="count"></span></div><div id="cells" class="cells"></div><p class="muted">点击编号查看同一题的两条轨迹。编号沿用验证集，从 00 开始。</p><details><summary>逐题数据表</summary><div id="episodes" class="scroll"></div></details></div>
+</section>
+<section id="routes"><div class="title"><div><div class="kicker">02　航迹复盘</div><h2 id="routeTitle">轨迹与决策</h2></div>
+<div class="actions"><button type="button" id="prev" aria-label="上一题" class="quiet">←</button><select id="task" aria-label="任务"></select><button type="button" id="next" aria-label="下一题" class="quiet">→</button></div></div>
+<div id="cases"></div>
+<div class="route card">
+<div class="chart"><div class="legend" id="trackLegend"></div><div id="plot"></div>
+<div class="timeline"><button type="button" id="play" class="quiet">播放</button><input type="range" min="0" max="1" step="0.1" id="time" aria-label="两次飞行各自起点后的秒数"><output id="timeLabel" for="time"></output></div>
+<label class="check"><input type="checkbox" id="est">叠加里程计估计轨迹</label></div>
+<div class="readout" id="readout"></div>
+</div>
+<div id="height" class="card"></div>
+<div id="photos"></div>
+<details class="card" id="decisions" open><summary>观察点与实际动作</summary><p class="muted">点选一行，将时间移到该次拍照。候选点编号只在当次观察中有效。航迹根据真实采样压缩绘制，评分按未压缩轨迹复核。</p><div class="scroll" id="decisionTable"></div></details>
+</section>
+<section id="diagnosis"><div class="title"><div><div class="kicker">03　机制检查</div><h2>省略地标字段会改变什么</h2></div></div>
+<div class="card" id="schema"></div>
+<div class="title"><div><h2>未完成的原因</h2></div></div><div class="card" id="fates"></div>
+<div class="card" id="lidar"></div></section>
+<section id="method"><div class="title"><div><div class="kicker">04　评测口径</div><h2>如何读这组数据</h2></div></div>
+<div class="card" id="earlier"></div>
+<div class="card prose"><h3>评分、轨迹与证据</h3>
+<dl><dt>成功率 SR ↑</dt><dd>按协议在预算内主动停止，且终点距真实目标不超过 20 米。提前碰撞、超限或未主动停下均计为失败。20 米只用于评测。</dd>
+<dt>进入率 OSR ↑</dt><dd>轨迹曾进入 20 米范围的比例，包括起点已在范围内的任务。只进入范围也可能在复核、接近或停止时失败。</dd>
+<dt>路径效率 SPL ↑</dt><dd>失败记零。成功按参考路径长度除以真实飞行长度计分，单题上限为 1。平均路径短可能来自提前终止，应结合成功数看。</dd>
+<dt>规划与探索</dt><dd>规划通过率按规划请求计数，规划终止按回合计数。重复访问以水平距离 2.5 米为阈值。覆盖增益为首帧之后新增观察面积除以飞行里程。</dd>
+<dt>模型返回与执行</dt><dd>首答选点率只统计有候选点且发起选点请求的观察。评分重排、补看、目标复核和模型直接选点分别统计。费用来自回执用量和沿用单价，未计分的中断单独核账。</dd>
+<dt>证据边界</dt><dd>三维真值仅用于评分与事后分析。每种配置每题一次，受初始观测、模型采样和运行时序影响。旧 15 题按规划困难筛选，两批校验口径有差异，合计成绩用于描述覆盖表现。</dd></dl>
+<div id="audit"></div></div>
+</section>
+</main><footer class="wrap">UAV-ON　/　AirSim · PX4 SITL · MAVROS · EGO-Planner<span>本地离线报告</span></footer>
+<script id="records" type="application/json">__DATA__</script><script>__SOURCE__</script></body></html>
