@@ -130,6 +130,11 @@ function diagnosis(){
   const freq=Object.entries(info.planner).slice(0,5).map(([k,v])=>(D.causes[k]||k)+' '+v+' 次')
   if(freq.length)failMessage.push('局部规划中止中，最常出现的终止细节为'+freq.join('、')+'。')
   inject('failureText',paragraph(failMessage))
+  $('impactPanel').hidden=!D.contacts.length
+  inject('impactTable',table(['回合','碰撞秒数','末次动作','接管次数','距上次观测 s','最近距目标 m','路径 m','末段最大偏离 cm'],
+    D.contacts.map(q=>[esc(q.job_id),fmt(q.sample_s),esc(D.sources[q.source]||q.source),q.triggered,
+      fmt(q.last_survey_delay_s),fmt(q.closest_m),fmt(q.path_m),q.usable?fmt(100*q.max_m):'—'])))
+  inject('impactChart',D.plots.collisions||'')
   inject('fieldTable',table(['方案','无效回执','仅补空地标即合格','其中写出候选','其中带目标框','两次都仅漏地标的观测'],
     info.contracts.map(q=>[f(q.arm),q.n,q.only_landmarks,q.named,q.target,q.double])))
   inject('firstTable',table(['子集','方案','首次有效选点','首次双空','纠错','派发候选','派发且移动','几何回退','接近目标','补看'],

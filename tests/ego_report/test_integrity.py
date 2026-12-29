@@ -19,7 +19,7 @@ from tools.experiments.ego_report.coverage import compute, pack
 from tools.experiments.ego_report.stats import exact, bootstrap, holm, paired, wilson
 from tools.experiments.ego_report.evidence import safe, push, description, unpack, sources, sha
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries, rejected_fields
-from tools.experiments.ego_report.framecheck import measure
+from tools.experiments.ego_report.framecheck import measure, collision_window
 from tools.experiments.ego_report.breakdown import decompose, overlap, planning_actions, first_observations
 from tools.experiments.ego_report.audit import screen_prompt, verify_setup, interrupted_bills
 from benchmarks.uav_on.wallet import MODEL
@@ -33,6 +33,18 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_local_collision_geometry_not_clock_synchronization(self):
+        obs=[dict(collision=i==30,s=.1*i,local_enu=[2.+i/10,3.03,4.04]) for i in range(31)]
+        e=[dict(event="map_reset",s=1.,local_origin=[2.,3.,4.]),
+           dict(event="spline",s=2.,samples=[[0,0,0,0],[1,3,0,0]]),dict(event="finished",s=6.)]
+        summary=collision_window(e,obs)
+        self.assertTrue(summary["usable"])
+        self.assertAlmostEqual(summary["max_m"],.05)
+        self.assertAlmostEqual(summary["median_m"],.05)
+        self.assertFalse(collision_window(e[:-1]+[dict(event="local_goal",s=5.),e[-1]],obs)["usable"])
+        self.assertFalse(collision_window(e[:-1]+[dict(event="finished",s=4.)],obs)["usable"])
+        self.assertFalse(collision_window(e,obs[:-1]))
+
     def test_field_diagnostic_only_counts_one_auxiliary_omission(self):
         obj=dict(site="A",target=dict(view=0,box=[50,80,90,120]),reason="round")
         rec=dict(experiment="P1-v3",reply=json.dumps(obj),invalid="schema")

@@ -246,6 +246,19 @@ def failure_notes(d,ins,p):
             "等待超时表示最后一段局部规划在规定时间内未收到可执行的首条样条。此前向同一航点飞行的其他段可能已经成功。穿过未知区表示规划轨迹没有通过已知空间检查。"
             "样条超限涵盖局部位置、速度和加速度的检查。这些记录不能单独确定是算力、地图还是航点造成中止。"
             "各类动作在不同情形下触发，比例适合排查故障，不宜据此比较动作优劣。详见[分组明细](summary/planning_actions.csv)。"])
+    if d["contacts"]:
+        fig.extend(["### 碰撞前的最后三秒",
+            table(["回合","碰撞时刻 s","末次动作","接管次数","距末次任务观测 s","最近距目标 m","路径 m","末段最大偏离 cm"],
+                 [[q["job_id"],show(q["sample_s"]),SOURCES.get(q["source"],q["source"]),q["triggered"],
+                   show(q["last_survey_delay_s"]),show(q["closest_m"]),show(q["path_m"]),
+                   show(100*q["max_m"]) if q["usable"] else "—"] for q in d["contacts"]]),
+            "AirSim 碰撞标记首次出现即终止。任务相机按决策轮次观测，和连续供给局部地图的规划深度相机各自工作。"
+            "表中的观测间隔不代表避障断流时长。所有碰撞都保留在失败分母中。[逐条碰撞核对](summary/collisions.csv)。"])
+        if any(q["usable"] for q in d["contacts"]):
+            fig.extend(["![碰撞前里程计与规划折线的三维距离](plots/collisions.svg)",
+                "用最近一次地图重置的局部原点将 EGO 样条采样点还原到里程计坐标。要求最后一条样条在结束事件前至少 3.25 秒收到，其后没有切换目标、主观测或重置地图。"
+                "对最后 3 秒内的每个里程计位置计算到样条采样折线的最短三维距离。没有将仿真时钟与 ROS 的时间戳直接相减。",
+                "位置靠近规划曲线也可能碰撞。上述检查没有估计同时刻跟踪误差或机体净空。档案只记录了碰撞标志，缺少接触对象和接触点，无法区分地图漏检、机体包络、坐标偏差等可能原因。"])
     if points["n"]:
         fig.extend(["### 相对位移与航向注册",*[z for z in p["story"]["readout"] if "拟合角" in z],
           "![同一轨迹在两种坐标处理下的实测误差](plots/alignment.svg)",
@@ -262,7 +275,7 @@ def failure_notes(d,ins,p):
 def casebook(d,selection):
     rows={(r["episode"],r["arm"]):r for r in d["rows"]}
     text=["## 7　典型任务回放",
-          "第 29、4、16、11、23、22、25、45 题在第一阶段核查时选取。第 3、39 题来自第二阶段，分别展示实际回退和未触发时的差异。其余例子按触发、胜负变化和最近距离等规则选取，已出现的题号只展示一次。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
+          "第 29、4、16、11、23、22、25、45 题在第一阶段核查时选取。第二阶段选取第 3、39 题展示实际回退和未触发时的差异，第 28、41 题用于核查碰撞。其余例子按触发、胜负变化和最近距离等规则选取，已出现的题号只展示一次。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
     for c in selection:
         ep=c["episode"]
         sub=d["subjects"][str(ep)]
@@ -308,9 +321,9 @@ def record(d,ins,p,out):
        "第 22 题正下方为斜屋面，未解锁放置不稳。根据历史起点下视深度，在北侧 2.25 米处从屋脊起飞，升到指定高度后按里程计归位。第 41 题在斜岩上起飞后，首次三组航向检查均失败。改为在地图注册前单次测量仿真机自身相对规定起点的偏移，用本地里程计归位。上述题目仍要通过相同的位置、朝向和碰撞检查。同一题的各组采用相同的起点归位规则，计分轨迹不作事后纠偏。并发统计按正式队列中的尝试计算，少数无模型联调同时占用过空闲槽位。",
        "第 48 题在解锁前无法稳定静置，在起点南侧 0.8 米、东侧 2.4 米找到平整的模拟起飞面。第 6 题在岩石旁静置不稳，改从起点东侧 0.7 米处升空。两者都在登记前按里程计归位。历史深度仅用于这些启动准备，未注入在线地图或模型请求。",
        "初始化调整发生在计分开始前。封存的飞行程序标识为 `"+d["audit"]["revision"]+"`。启动和调度辅助代码另记版本。已完成的有效失败从不因得分低而重跑。"])
-    if (out/"audit/shutdown.json").is_file():
-        shutdown=read(out/"audit/shutdown.json")
-        text.append(shutdown["summary"])
+    if (out/"audit/instance.json").is_file():
+        instance=read(out/"audit/instance.json")
+        text.append(instance["summary"])
     return text
 
 
@@ -344,14 +357,14 @@ def build(out,preview=False,public=None):
     if public:
         (public/"plots").mkdir(exist_ok=True)
         (public/"summary").mkdir(exist_ok=True)
-        for name in ["outcomes","paired","slots","failures","alignment","screening",*(f"case-{v['episode']:02d}" for v in cases)]:
+        for name in ["outcomes","paired","slots","failures","alignment","screening","collisions",*(f"case-{v['episode']:02d}" for v in cases)]:
             src=dest/"plots"/(name+".svg")
             if src.exists():
                 shutil.copyfile(src,public/"plots"/src.name)
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
                      "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions",
-                     "first_observations","screening","response_fields"):
+                     "first_observations","screening","response_fields","collisions"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)

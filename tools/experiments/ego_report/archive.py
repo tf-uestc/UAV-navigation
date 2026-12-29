@@ -20,16 +20,16 @@ FIXED = (
     "阅读指南.md", "综合研究报告.md", "交互式报告.html", "status/progress.md",
     "protocol/ego-plan.csv", "protocol/launch-surfaces.csv", "protocol/实验协议.md",
     "protocol/复现说明.md", "audit/clearance.json", "audit/frozen.json",
-    "audit/smoke-proof.json", "audit/release-scan.json", "audit/shutdown.json",
+    "audit/smoke-proof.json", "audit/release-scan.json", "audit/instance.json",
     "audit/verification.json", "bundles/checkpoint.json", "bundles/checkpoint.tar.xz",
     "bundles/masks.xz", "bundles/parts.json",
 )
 TABLES = ("groups historical trials observations plans alignment contrasts pairs strata failures "
           "attempts invoices capacity action_sources candidate_counts decomposition efficiency "
           "entry_pairs interventions prior_outcomes semantic_scores overlap planning_actions first_observations "
-          "screening validation_errors response_fields").split()
+          "screening validation_errors response_fields collisions").split()
 JSONS = "validation dataset costs insights cases".split()
-PLOTS = ("outcomes", "paired", "slots", "failures", "alignment", "screening")
+PLOTS = ("outcomes", "paired", "slots", "failures", "alignment", "screening", "collisions")
 CATALOG = "SHA256SUMS.txt"
 VAR = re.compile(r"bundles/(part-[0-9]{3}|case[0-9]{2})\.tar\.xz|plots/case-[0-9]{2}\.svg")
 BASIC = frozenset(FIXED) | {"summary/"+f+".csv" for f in TABLES} | {

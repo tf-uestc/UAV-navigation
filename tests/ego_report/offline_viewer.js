@@ -117,6 +117,11 @@ async function main(){
               assert((await screening.locator('g title').count())>=32)
               await screening.screenshot({path:path.join(output,'screening.png')})
             }else assert(!root.complete)
+            const impact=page.locator('#impactChart svg')
+            if(await impact.count()){
+              assert((await impact.locator('polyline').count())>=2)
+              await impact.screenshot({path:path.join(output,'impact.png')})
+            }else assert(!root.complete)
           }
         }
         if(id==='evidence')assert((await page.locator('#audit').textContent()).includes('SHA-256'))

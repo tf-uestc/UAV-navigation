@@ -4,6 +4,47 @@ import math
 import numpy as np
 
 
+def collision_window(events,trace):
+    """Spatial consistency only, in the estimator frame. Do not align clocks.
+
+    Compare the local odometry to straight segments connecting the logged EGO
+    samples. This does not estimate obstacle clearance, or error relative to a
+    time-synchronized control reference. The last spline may be unavailable.
+    """
+    if not trace[-1]["collision"]:
+        return {}
+    tail=trace[-1]["s"]
+    out=dict(usable=False,sample_s=tail)
+    i=next((j for j in reversed(range(len(events))) if events[j]["event"]=="spline"),None)
+    if i is None:
+        return out
+    last=events[i]
+    start=next((v for v in reversed(events[:i]) if v["event"]=="map_reset"),None)
+    end=next(v["s"] for v in events if v["event"]=="finished")
+    age=end-last["s"]
+    out.update(spline_age_s=age)
+    if (not start or age<3.25 or any(v["event"] in ("map_reset","decision","local_goal","survey")
+                                    for v in events[i+1:])):
+        return out
+    q=np.asarray(last["samples"],dtype=float)
+    require_points=q.ndim==2 and q.shape[1]==4 and len(q)>1 and np.isfinite(q).all()
+    if not require_points:
+        raise ValueError("invalid logged spline")
+    path=q[:,1:]+np.array(start["local_origin"])
+    window=[r for r in trace if r["s"]>=tail-3.]
+    if len(window)<2 or window[-1]["s"]-window[0]["s"]<2.5:
+        return out
+    local=np.array([r["local_enu"] for r in window])
+    v=path[1:]-path[:-1]
+    delta=local[:,None,:]-path[:-1]
+    u=np.clip((delta*v).sum(axis=2)/np.maximum((v*v).sum(axis=1),1.e-14),0,1)
+    distance=np.linalg.norm(delta-u[:,:,None]*v,axis=2).min(axis=1)
+    out.update(usable=True,samples=len(window),last_m=float(distance[-1]),
+        max_m=float(distance.max()),median_m=float(np.median(distance)),
+        last_three_s=[[r["s"]-tail,float(d)] for r,d in zip(window,distance)])
+    return out
+
+
 def _fit(a,b):
     """Fit yaw from moving XY positions, anchored at sample 0. No target labels."""
     da=(a[:,0]-a[0,0])+1j*(a[:,1]-a[0,1])
