@@ -3,7 +3,8 @@ import unittest
 
 from tools.experiments.ego_phase3 import cohort, measures
 from tools.experiments.ego_phase3.verify import check_sensors
-from tools.experiments.ego_phase3.first_view import initial, compare
+from tools.experiments.ego_phase3.first_view import initial, compare, first_observations
+from tools.experiments.ego_phase3.cases import frame_requests
 
 
 class TestReadout(unittest.TestCase):
@@ -26,6 +27,23 @@ class TestReadout(unittest.TestCase):
         target=initial(dict(step,source="approach",site=None),[[14,3,4]])
         self.assertEqual(target["action"],"approach")
         self.assertFalse(target["compared"])
+
+    def test_identical_proposal_and_different_verification(self):
+        step=dict(telemetry=[1,3,4],x=1,y=3,job_id="F1-46",episode=46,arm="F1",
+                  source="direct",action="visit",site="A",model_site="A",first_site="A",scores=None,
+                  issued=1,step="step-000",net_progress_m=-3.,verified=0,view=None,proposal_target=0,
+                  options=[dict(id="A",x=-2,y=3,gain=5,path_m=4.)],capture_s=1.,d0_m=13.)
+        review=dict(step,job_id="L1-46",arm="L1",source="approach",site=None,verified=1,view=0)
+        result=first_observations([step,review],{"46":{"target":[[14,3,4]]}})
+        comparison,=result["actions"]
+        self.assertEqual(comparison["verified_changed"],1)
+        self.assertEqual(comparison["model_a"],comparison["model_b"])
+        self.assertEqual(comparison["relation"],"different_action")
+        self.assertIsNone(comparison["site_b"])
+        late=dict(step,step="step-001",verified=1,view=2)
+        frames=frame_requests({"steps":[step,review,late]},[dict(episode=46,a="F1",b="L1")])
+        self.assertEqual([x["request"] for x in frames],["F1-46/000/0","L1-46/000/0"])
+        self.assertEqual([x["verified"] for x in frames],[False,True])
 
     def test_same_leg_recovery_not_next_waypoint(self):
         trace=[dict(s=0.,sim_ns=1000,ned=[1,2,3]),dict(s=1.,sim_ns=800001000,ned=[2,3,4])]

@@ -40,7 +40,7 @@ def choose(data):
     earlier=expand([("P1","F1"),("P3","F3")])
     prompts=expand([("F1","F3"),("L1","L3")])
     out=[]
-    selected={25}  # First task in the frozen queue, examined when all four hit distance_limit.
+    selected={25,46}  # First two tasks in the frozen queue. Use their first decision as a matched example.
     def pick(title,options,condition,score):
         options=[(a,b) for a,b in options if a["episode"] not in selected and condition(a,b)]
         if not options:
@@ -64,7 +64,9 @@ def choose(data):
         pick("探索距离差异",same,lambda a,b:True,lambda a,b:abs(a["path_m"]-b["path_m"]))
     anchor=dict(episode=25,topic="首选与探索方向",a="F1",b="L1",
                 text="四组在第一个观察点都选了探索增益最高的 A。到第二次主观察时，均比起点离目标远约 5 米。四组都用完里程，未曾进入范围。")
-    return out[:5]+[anchor]
+    review=dict(episode=46,topic="相同提议，不同复核",a="F1",b="L1",
+                text="四组首次提议都选了 A，都未报告篷布。只有 P1 加雷达组的独立复核在前视图中检出篷布，控制器随后改为接近目标，最终在距目标 10.82 米处成功停止。其余三组飞向探索点 A。模型没有看到点云，不能把这次复核差异解释成雷达识别了目标。")
+    return [review]+out[:4]+[anchor]
 
 
 def frame_requests(data,cases):
@@ -80,11 +82,17 @@ def frame_requests(data,cases):
             if not groups[job]:
                 continue
             ready=[x for x in groups[job] if x["verified"] and x.get("view") in range(4)]
-            step=(ready or groups[job])[-1]
-            view=int(step["view"]) if ready else 0
+            aligned=case["episode"] in (25,46)
+            if aligned:
+                step=next(x for x in groups[job] if x["step"]=="step-000")
+                view=0 if case["episode"]==46 else 2
+            else:
+                step=(ready or groups[job])[-1]
+                view=int(step["view"]) if ready else 0
             req="%s/%s/%d"%(job,step["step"].split("-")[1],view)
             selected.append(dict(request=req,job=job,episode=case["episode"],arm=k,view=view,
-                                 step=step["step"],when=step["capture_s"],verified=bool(ready),
+                                 step=step["step"],when=step["capture_s"],aligned=aligned,
+                                 verified=bool(step["verified"] and step.get("view")==view),
                                  distance=step["d0_m"],action=step["action"]))
     require(1<=len(selected)<=12 and len({s["request"] for s in selected})==len(selected),
             "frame count or duplicates")

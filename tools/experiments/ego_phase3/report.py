@@ -170,8 +170,8 @@ def report(d,discussion,public):
                lambda x:[x[k] for k in ("n","exists_closer","compared","highest_gain","chosen_closer","chosen_farther","candidate_gap")],HEADS),
            "为减少候选变化带来的混淆，还筛选了两组都派发候选、候选编号完全相同且对应相对位置相差不超过 0.75 米的题目。"+
            "。".join(f'{q["a"]} 与 {q["b"]} 首次同选 {q["same"]}/{q["applicable"]} 题'for q in d["initial"]["paired"])+"。",
-           table(["对照","成功状态翻转","首次动作类别不同","翻转且首次已分歧"],[
-               [q["a"]+" → "+q["b"],ids(q["flipped"]),ids(q["action_changed"]),ids(q["flipped_and_changed"])]
+           table(["对照","成功状态翻转","首次目标确认不同","首次动作类别不同","翻转且首次已分歧"],[
+               [q["a"]+" → "+q["b"],ids(q["flipped"]),ids(q["verification_changed"]),ids(q["action_changed"]),ids(q["flipped_and_changed"])]
                for q in d["initial"]["paired"]]),
            f'首次分歧包括两组派发了不同类别的动作，或在可比的候选集上派发了不同选点。接近已核实的目标与前往探索点分别计数。两组若都选择探索但候选布局不同，就无法按编号判断。未发现首次分歧也不表示整条路线相同。详见[首次动作配对]({tables}/first_actions.csv)。',
            f'第 25 题中，四组第一次都选了探索增益最高的 A 点。按位置估算，A 点会远离目标约 5.2 米，C 点会靠近约 4.9 米。四条轨迹在下一次主要观察时均已远离目标约 5 米。绕行有时是必要的，不能据此认定改选 C 就会成功。详见[首帧对照]({tables}/first_view.csv)。',
@@ -188,7 +188,7 @@ def report(d,discussion,public):
            table(["编号","目标",*ORDER],[[f"[#{i:02d}](plots/case-{i:02d}.svg)",NAMES[i],
                   *[label(next(r for r in rows if r["episode"]==i and r["arm"]==k)) for k in ORDER]]
                   for i in sorted(map(int,d["subjects"]))]),
-           "除保留队列中最先完成四组的第 25 题外，典型案例按同题增益、同题损失、碰撞、历史修复、拒绝下降但未成功及提示差异等现象依次筛选，每题最多一次。案例用于解释，统计保留全部样本。下图按每题统一比例展示，红叉是未知空间拒绝时的近似观察位置。"]
+           "保留队列中最早的两题，分别说明初选一致时的目标复核分歧及探索方向。其他案例依次查找同题增益、同题损失、碰撞、历史修复、拒绝下降但未成功及提示差异等现象，最多再取四题，每题展示一次。案例用于解释，统计保留全部样本。下图按每题统一比例展示，红叉是未知空间拒绝时的近似观察位置。"]
     for e in choose(d):
         i=e["episode"]
         parts.extend([f'### #{i:02d} {NAMES[i]} · {e["topic"]}',e["text"],

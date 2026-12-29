@@ -27,7 +27,8 @@ PUBLIC_FIELDS=("job_id","period","episode","name","arm","profile","prompt","sr",
     "model_move","score_move","geometric_move","added_m2","vlm_calls","cost_cny","rebuilt_prompts",
     "rebuilt_repairs","max_gap_s","first_entry_s","proposal_calls","verifier_calls")
 STEP_FIELDS=("job_id","episode","step","arm","capture_s","telemetry","n_choices","model_site","scores",
-             "source","site","retry","plans","step_distance_m","net_progress_m")
+             "source","site","retry","plans","step_distance_m","net_progress_m","verified","issued",
+             "first_site","proposal_target","proposal_calls","view")
 
 
 def pick(x,fields):
@@ -75,6 +76,13 @@ def check_data(root,d):
     require(len(egg)==4 and all(r["choice"]=="A" and r["highest_gain"] and -5.4<r["chosen_m"]<-5.0 and
             -5.4<r["actual_m"]<-5.0 and any(x["site"]=="C" and 4.8<x["delta_m"]<5.0 for x in r["choices"])
             for r in egg),"initial-view example must match measured outcomes")
+    tarp=[r for r in d["initial"]["trials"] if r["episode"]==46]
+    require(len(tarp)==4 and all(r["first_site"]==r["model_site"]=="A" and not r["proposal_target"] and
+            ((r["verified"] and r["verified_view"]==0 and r["action"]=="approach")
+             if r["arm"]=="L1" else (not r["verified"] and r["choice"]=="A")) for r in tarp)
+            and [r["arm"] for r in d["rows"] if r["period"]==3 and r["episode"]==46 and r["sr"]]==["L1"]
+            and round(next(r["dts"] for r in d["rows"] if r["job_id"]=="L1-46"),2)==10.82,
+            "first independent target confirmation does not match the paired example")
 
 
 def save(root,public=None):

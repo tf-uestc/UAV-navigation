@@ -100,8 +100,8 @@ function diagnosis(){
  const columns=(keys,headers,build)=>table(headers,keys.map(k=>[arm(k),...build(G[k])]));
  $('initialTable').innerHTML=table(['方案','主观察','有靠近候选','派发候选','选最大增益','选靠近方向','选远离方向','有近选远'],
    ['F1','L1','F3','L3'].map(k=>{const r=data.initial[k];return [arm(k),r.n,r.exists_closer,r.compared,r.highest_gain,r.chosen_closer,r.chosen_farther,r.candidate_gap]}));
- $('matchTable').innerHTML=table(['对照','首次同选 / 可比较','终局成败翻转','翻转且首次已分歧','对应题号'],
-   data.agreement.map(x=>[x.a+' → '+x.b,x.same+' / '+x.applicable,x.flipped.length,x.flipped_and_changed.length,
+ $('matchTable').innerHTML=table(['对照','首次同选 / 可比较','首次目标确认不同','终局成败翻转','翻转且首次已分歧','分歧翻转题号'],
+   data.agreement.map(x=>[x.a+' → '+x.b,x.same+' / '+x.applicable,x.verification_changed.length,x.flipped.length,x.flipped_and_changed.length,
     x.flipped_and_changed.map(i=>'<button class="link" data-task="'+i+'" data-a="'+x.a+'" data-b="'+x.b+'">#'+number(i)+'</button>').join(' ')||'—']));
  const codes=[['success','成功','#007868'],['planner','规划中止','#376f9f'],['limit','超限','#986221'],
               ['collision','碰撞','#b33338'],['wrong_stop','区外停止','#925487'],['other','其他','#687887']];

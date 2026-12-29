@@ -30,6 +30,9 @@ def initial(step,targets):
     return dict(job_id=step["job_id"],arm=step["arm"],episode=step["episode"],source=step["source"],
                 step=step["step"],num=len(choices),action=("approach" if step["source"]=="approach"
                                                         else step["action"]),first_d_m=original,
+                first_site=step.get("first_site"),model_site=step["model_site"],
+                proposal_target=step.get("proposal_target"),verified=step.get("verified"),
+                verified_view=step.get("view") if step.get("verified") else None,
                 issued=step["issued"],compared=int(bool(chosen)),choice=chosen["site"] if chosen else None,
                 highest_gain=int(bool(chosen) and chosen["gain"]==gain),assigned=bool(valid),
                 best_m=best,chosen_m=chosen["delta_m"] if chosen else None,
@@ -85,6 +88,9 @@ def first_observations(steps,subjects,rows=None):
             changed=relation in ("different_action","different_site")
             delta=outcomes[i,b]-outcomes[i,a] if (i,b)in outcomes and (i,a)in outcomes else None
             group.append(dict(base=a,arm=b,episode=i,action_a=x["action"],action_b=y["action"],
+                              model_a=x["model_site"],model_b=y["model_site"],
+                              verified_a=x["verified"],verified_b=y["verified"],
+                              verified_changed=int(emitted and {x["verified"],y["verified"]}=={0,1}),
                               site_a=x["choice"],site_b=y["choice"],relation=relation,
                               different_initial=int(changed),success_delta=delta))
         actions.extend(group)
@@ -92,6 +98,7 @@ def first_observations(steps,subjects,rows=None):
                               same=sum(x is True for x in vals.values()),
                               different=[i for i,v in vals.items() if v is False],
                               action_changed=[r["episode"] for r in group if r["relation"]=="different_action"],
+                              verification_changed=[r["episode"] for r in group if r["verified_changed"]],
                               flipped=[r["episode"] for r in group if r["success_delta"]],
                               flipped_and_changed=[r["episode"] for r in group if r["success_delta"]
                                                    and r["different_initial"]]))

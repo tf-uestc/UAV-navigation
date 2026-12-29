@@ -27,9 +27,10 @@ function setCase(i,a,b){
  document.querySelectorAll('#examples button').forEach(e=>e.classList.toggle('selected',+e.dataset.task===i&&e.dataset.a===a&&e.dataset.b===b));
  const images=data.photos.filter(v=>v.episode===i&&(v.arm===a||v.arm===b));
  $('photos').hidden=!images.length;
- $('photos').innerHTML=images.length?'<h2>当时模型看到的一帧</h2><p>优先取有目标复核记录的最后一次主观察，否则取最后一次决策的前视图。各组观察位置和时刻可不同。</p><div class="thumbnails">'+images.map(v=>
+ const choice=images.some(v=>v.aligned)?'取两组首次观察中相同编号的视图，方便对照动作分歧前的画面。两次独立采集，画面可能有差别。':'优先取最后一次目标复核通过时的对应视图，否则取最后一次决策的前视图。各组观察位置和时刻可不同。';
+ $('photos').innerHTML=images.length?'<h2>当时模型看到的一帧</h2><p>'+choice+'</p><div class="thumbnails">'+images.map(v=>
  '<figure><img alt="'+esc(task(i)+' '+labels[v.arm]+'视图 '+v.view)+'" src="'+v.src+'"><figcaption>'+arm(v.arm)+'　'+esc(v.step)+' · 视图 '+v.view+'<br>'+
- num(v.when)+' 秒，距目标 '+num(v.distance)+' 米。'+(v.verified?'有目标复核记录。':'最后一次决策。')+'</figcaption></figure>').join('')+'</div>':'';
+ num(v.when)+' 秒，距目标 '+num(v.distance)+' 米。'+(v.verified?'该视图通过目标复核。':v.aligned?'首次观察。':'最后一次决策。')+'</figcaption></figure>').join('')+'</div>':'';
  plot();decisions();
 }
 function clipPath(p,t){
@@ -77,10 +78,15 @@ function decisions(){
  const content=seen.map((s,i)=>{
   const scores=s.scores?Object.entries(s.scores).map(([letter,v])=>esc(letter)+' '+num(v,2)).join('　'):'—';
   const start=+s.capture_s;
-  return [i+1,'<button class="link" data-sec="'+start+'">'+num(start)+' s</button>',s.n_choices,esc(s.model_site||'—'),scores,esc(sources[s.source]||s.source),esc(s.site||'—'),s.retry?'是':'否',s.plans,num(s.step_distance_m)+' m',signed(s.net_progress_m)+' m'];
+  const initial=s.proposal_calls?esc(s.first_site||'空'):'—';
+  const proposal=initial+(s.retry?' → '+esc(s.model_site||'空'):'');
+  const confirmed=!s.issued?'—':s.verified?'通过'+(s.view!=null?' · 视图 '+s.view:''):'未确认';
+  return [i+1,'<button class="link" data-sec="'+start+'">'+num(start)+' s</button>',s.n_choices,proposal,scores,
+   s.proposal_calls?(s.proposal_target?'有':'无'):'—',confirmed,esc(sources[s.source]||s.source),esc(s.site||'—'),
+   s.plans,num(s.step_distance_m)+' m',signed(s.net_progress_m)+' m'];
  });
- $('decisions').innerHTML=table(['观察','定位','候选数','模型选点','独立评分','动作来源','派发选点','纠错','规划次数','净位移','接近目标'],content)+
- '<p class="note">净位移按本次主观察与下次主观察或终局之间的直线距离计算。接近目标为期间的距离减少量，正数表示更近。负数有时来自必要绕行。</p>';
+ $('decisions').innerHTML=table(['观察','定位','候选数','初选 → 纠错','独立评分','提议含目标','目标复核','动作来源','派发选点','规划次数','净位移','接近目标'],content)+
+ '<p class="note">模型可先选探索点，再由独立复核确认目标并改为接近。箭头仅在纠错时显示，空表示未取得有效选点。未确认表示控制器未收到有效目标。净位移比较本次观察与下次观察或终局，接近目标为距离减少量，负数有时来自必要绕行。</p>';
 }
 for(const id of ['estimate','radius','rejections','surveys'])$(id).onchange=plot;
 $('progress').oninput=plot;
