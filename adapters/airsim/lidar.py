@@ -181,6 +181,7 @@ class LidarWorker:
     def stop(self):
         self.done.set()
         self.thread.join(7.)
-        self.planner.log("lidar_summary", rejected=dict(self.drops), **self.planner.lidar.summary())
         if self.thread.is_alive():
             raise TimeoutError("LiDAR worker did not exit")
+        self.planner.lidar.seal()
+        self.planner.log("lidar_summary", rejected=dict(self.drops), **self.planner.lidar.summary())

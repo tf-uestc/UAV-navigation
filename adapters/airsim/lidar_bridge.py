@@ -24,13 +24,16 @@ def sensor_pose(scan, center):
 class FusionReceipts:
     """An acknowledgement counts once and only for a scan published on this map."""
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.Condition()
+        self.closed = False
         self.center, self.pending = None, {}
         self.since = self.last = self.latest = 0
         self.sent = self.fused = self.points = self.maps = self.current = 0
 
     def reset(self, center, since):
         with self.lock:
+            if self.closed:
+                raise RuntimeError("closed LiDAR session")
             self.center, self.since = center, since
             self.pending.clear()
             self.current = self.last = self.latest = 0
@@ -38,7 +41,7 @@ class FusionReceipts:
 
     def record(self, center, stamp, count):
         with self.lock:
-            if center is not self.center or stamp <= max(self.since, self.latest):
+            if self.closed or center is not self.center or stamp <= max(self.since, self.latest):
                 return False
             self.latest = stamp
             self.pending[stamp] = count
@@ -55,10 +58,20 @@ class FusionReceipts:
             self.current += 1
             self.fused += 1
             self.last = stamp
+            self.lock.notify_all()
+
+    def seal(self):
+        # The reader may have exited while a valid acknowledgement is in flight.
+        # Close the counting window atomically for both the journal and the report.
+        with self.lock:
+            self.lock.wait_for(lambda: self.closed or self.last == self.latest, timeout=.2)
+            self.closed = True
+            self.pending.clear()
+            self.lock.notify_all()
 
     def ready(self, now):
         with self.lock:
-            return self.current >= 3 and 0 <= now-self.last < 550_000_000
+            return not self.closed and self.current >= 3 and 0 <= now-self.last < 550_000_000
 
     def summary(self):
         with self.lock:
@@ -102,6 +115,9 @@ class LidarBridge:
 
     def summary(self):
         return self.receipts.summary()
+
+    def seal(self):
+        self.receipts.seal()
 
     def publish(self, scan, center):
         import rospy

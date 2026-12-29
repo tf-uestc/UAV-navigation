@@ -242,6 +242,23 @@ class LidarDataTests(unittest.TestCase):
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_sealed_counters_cannot_change_after_journal_close(self):
+        r = FusionReceipts()
+        r.reset(self,10)
+        for stamp in (11,12,13):
+            r.record(self,stamp,17)
+            r.accept(stamp,100)
+        self.assertTrue(r.ready(100))
+        r.record(self,14,17)
+        r.seal()
+        final = r.summary()
+        r.accept(14,150)
+        self.assertEqual(r.summary(),final)
+        self.assertFalse(r.ready(150))
+        self.assertFalse(r.record(self,15,17))
+        with self.assertRaises(RuntimeError):
+            r.reset(self,160)
+
     def test_ack_must_match_published_scan_and_current_map(self):
         a, b = np.zeros(3), np.ones(3)
         r = FusionReceipts()
