@@ -18,6 +18,20 @@ from .stack import EGO_OFFSET
 LIMITS = dict(x_m=19., y_m=19., z_m=3.5, speed_mps=.95, acceleration_mps2=1.2)
 
 
+def braking_radius(distance):
+    """Start braking before the end-of-spline velocity check requests a new leg.
+
+    The stop-to-stop controller may still be moving at the last knot. A
+    20-36 cm leg must still make progress, but waiting until halfway can
+    leave no time to brake in a rendered SITL scene. Leave 7.5 cm of required
+    approach, then use at most the original 18 cm radius. Tracking acceptance,
+    the post-braking hold, actual 5 cm progress and the visual stop are separate.
+    """
+    if not math.isfinite(distance) or distance < MOTION["ego_min_request_m"]:
+        raise NoPlan("goal_too_close")
+    return min(MOTION["arrival_m"], distance-.075)
+
+
 def extrema(curve, samples):
     """Audit the existing samples plus all knot boundaries, without retiming.
 
@@ -178,8 +192,8 @@ class Planner:
                 rospy.get_param("/ego_planner_node/grid_map/obstacles_inflation", 0) < .35):
             raise RuntimeError("missing known-space guard or inflation")
         if (rospy.get_param("/ego_planner_node/manager/stop_to_stop", False) is not True
-                or rospy.get_param("/ego_planner_node/manager/short_leg_model", 0) != 1):
-            raise RuntimeError("rebuild the AirSim planner with short-legs.patch")
+                or rospy.get_param("/ego_planner_node/manager/short_leg_model", 0) != 2):
+            raise RuntimeError("rebuild the AirSim planner with short-legs.patch and end-settle.patch")
         if self.lidar is not None:
             prefix = "/ego_planner_node/grid_map/"
             if (rospy.get_param(prefix+"airsim_lidar", False) is not True or
@@ -211,8 +225,7 @@ class Planner:
         self.request_distance(goal, check)
         ready = self.ensure(check, goal)
         distance = self.request_distance(goal, check)
-        # Leave measurable progress before braking even on a 20 cm leg.
-        brake_m = min(MOTION["arrival_m"], .5*distance)
+        brake_m = braking_radius(distance)
         self.seq += 1
         self.gateway = ready["gateway_session_id"]
         key = dict(schema_version=1, gateway_session_id=self.gateway, mission_id=self.mission)
@@ -252,7 +265,8 @@ class Planner:
                         if accepted:
                             self.log("replan", reason="ego_update")
                         else:
-                            self.log("plan", ok=True, ms=elapsed*1000, goal=self.seq)
+                            self.log("plan", ok=True, ms=elapsed*1000, goal=self.seq,
+                                     request_m=distance, brake_m=brake_m)
                         accepted = True
                         self.log("spline", goal=self.seq, trajectory=traj.traj_id, stamp=traj.start,
                                  samples=[[v.t, *v.position] for v in traj.points])

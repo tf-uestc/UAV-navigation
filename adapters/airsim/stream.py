@@ -122,7 +122,10 @@ def read_views(rpc, telemetry, log):
                     row[0]-rows[0][0] > 2_000_000_000):
                 raise Reject("invalid survey timestamps")
             delta = (np.trace(rows[0][3].T @ row[3])-1.)*.5
-            if math.dist(row[2],rows[0][2]) > .10 or delta < math.cos(math.radians(3.)):
+            displacement = math.dist(row[2],rows[0][2])
+            if displacement > .10 or delta < math.cos(math.radians(3.)):
+                log("unstable_views", camera=i, displacement_m=displacement,
+                    turn_deg=math.degrees(math.acos(max(-1., min(1., float(delta))))))
                 raise Reject("motion during survey")
         rows.append(row)
     return rows
@@ -146,7 +149,9 @@ class Camera:
                 break
             except Reject as exc:
                 self.log("discard", reason=str(exc))
-                time.sleep(.05)
+                # Four rapid retries may land in one post-turn oscillation.
+                # Keep the same four attempts, exposure, pose and drift gates.
+                time.sleep(.45 if self.telemetry is not None and str(exc)=="motion during survey" else .05)
         else:
             raise RuntimeError("no valid fresh observation")
         frames, captures = [], []

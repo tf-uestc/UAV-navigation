@@ -44,7 +44,7 @@ catkin_make install -j4 -l5 -DPYTHON_EXECUTABLE=/usr/bin/python3
 
 使用 `tools/deployment/airsim/install.sh` 在新工作区编译。补丁顺序为
 `managed-integration`、`known-space-guard`、`dependency-manifest`、`depth-pixel`、
-`ray-origin`、`short-legs`、`lidar-fusion`。`short-legs` 只在 AirSim 规划启动文件中启用。
+`ray-origin`、`short-legs`、`lidar-fusion`、`end-settle`。`short-legs` 只在 AirSim 规划启动文件中启用。
 短段初始多项式使用完整的加速和制动时间，后续优化、障碍检测与跟踪仍使用规划器
 给出的原始时间和样条。若生成前里程计已进入 0.20 米内，受管规划器返回
 `goal_too_close`，调用方不会把未执行的请求算成一次成功移动。
@@ -53,6 +53,8 @@ catkin_make install -j4 -l5 -DPYTHON_EXECUTABLE=/usr/bin/python3
 ## AirSim 可选三维激光雷达
 
 `lidar-fusion.patch` 修改 GridMap 的头文件和实现。请在干净的固定版本上按上面的顺序打补丁，重编整个 EGO 工作区，并在新的业务工作区链接该版本。不能只替换动态库。开启方式和验证步骤见[雷达接入说明](../../docs/airsim-lidar/README.md)。
+
+`end-settle.patch` 处理已经执行有效轨迹但末端仍在制动的情形。启用已知空间保护、停稳规划且实测距终点不足 20 cm、速度超过 0.1 m/s 时，状态机在轨迹原定结束后最多再观察 0.30 秒。期间继续检查地图与占据，不派发新的短请求，也不直接判定到达。超过窗口仍按原状态机处理。首次近点请求、障碍、未知区、速度与加速度约束不变。第三阶段要求 C++ 参数 `manager/short_leg_model` 等于 2。
 
 默认关闭。仅 AirSim 的 `--motion ego --lidar` 会设置 `grid_map/airsim_lidar`。受管地图继续关闭 `enable_independent_cloud`，避免独立点云回调清除深度图的障碍膨胀结果。新增入口按时间戳匹配传感器坐标系点云与局部地图中的传感器位姿，深度融合和膨胀完成后才回传扫描时间戳。仍保留已观测空间、里程计新鲜度和速度加速度限制。
 

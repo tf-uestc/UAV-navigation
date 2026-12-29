@@ -22,6 +22,46 @@ PX4_REV = "b8c541dd7277ed735139d7d1bfb829d61fbe29fb"
 EGO_OFFSET = .27
 
 
+def retire_orphan_gateway(out):
+    """roslaunch creates a separate process group for its Python child.
+
+    Only a reparented gateway whose cwd is this attempt's private ROS home
+    is eligible. Recheck identity immediately before signalling. Never
+    signal another slot, a still-managed node or a whole process group.
+    """
+    home = Path(out).resolve()/"ros"
+    if not home.is_dir() or home.is_symlink():
+        return
+    def identity(path):
+        try:
+            if os.readlink(path/"cwd") != str(home):
+                return None
+            meta = (path/"stat").read_text().rsplit(")",1)[1].split()
+            cmd = (path/"cmdline").read_bytes().split(b"\0")
+            if meta[1] == "1" and any(s.endswith(b"/managed_planner_node.py") for s in cmd):
+                return meta[19]
+        except (OSError, IndexError):
+            pass
+        return None
+    for path in Path("/proc").glob("[0-9]*"):
+        original = identity(path)
+        if original is None:
+            continue
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            if identity(path) != original:
+                break
+            try:
+                os.kill(int(path.name),sig)
+            except ProcessLookupError:
+                break
+            for _ in range(15):
+                if identity(path) != original:
+                    break
+                time.sleep(.1)
+        if identity(path) == original:
+            raise RuntimeError("owned ROS gateway did not exit")
+
+
 def profile(upstream, scene, pose, controller, ego=False, *, lidar=False):
     if type(lidar) is not bool or (lidar and not ego):
         raise ValueError("LiDAR requires the AirSim EGO profile")
@@ -224,6 +264,11 @@ class Stack:
         for name in reversed(list(self.procs)):
             try:
                 self.stop(name)
+            except Exception as err:
+                errors.append(str(err))
+        if self.ego and self.px4:
+            try:
+                retire_orphan_gateway(self.out)
             except Exception as err:
                 errors.append(str(err))
         if self.tmp:

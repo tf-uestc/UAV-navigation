@@ -69,11 +69,18 @@ def fly_route(flight, route, height, ticket, journal):
     moved = False
     for leg in route:
         dest = list(leg) if len(leg) == 3 else list(leg)+[height]
+        clipped_and_tracked = False
         while True:
             flight.check()
             start = flight.pose()[:3]
             point = stage(start, dest, flight.remaining())
             if point is None:
+                # Diagnostic only. A clipped segment can coast into the original
+                # 18 cm band after braking. Record the vertex that stage() would
+                # already leave, never applying the wider band to a clipped leg.
+                if clipped_and_tracked:
+                    journal("settled_leg", generation=ticket, gap_m=math.dist(start,dest),
+                            used_hysteresis=False, clipped=True)
                 break
             journal("local_goal", generation=ticket, start=start, goal=point, destination=dest)
             tracked = flight.move(point, ticket)
@@ -82,6 +89,7 @@ def fly_route(flight, route, height, ticket, journal):
             if gap >= math.dist(start, dest)-.05:
                 raise NoPlan("no_progress")
             moved = True
+            clipped_and_tracked = tracked is True and math.dist(point,dest) >= 1.e-6
             # True specifically confirms tracking a validated EGO spline
             # and completing the post-motion stationary check.
             if tracked is True and settled_leg(point, dest, reached):

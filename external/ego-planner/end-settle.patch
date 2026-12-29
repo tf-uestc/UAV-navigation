@@ -1,0 +1,35 @@
+diff --git a/src/planner/plan_manage/src/planner_manager.cpp b/src/planner/plan_manage/src/planner_manager.cpp
+--- a/src/planner/plan_manage/src/planner_manager.cpp
++++ b/src/planner/plan_manage/src/planner_manager.cpp
+@@ -22,5 +22,5 @@
+     nh.param("manager/control_points_distance", pp_.ctrl_pt_dist, -1.0);
+     nh.param("manager/stop_to_stop", stop_to_stop_, false);
+     if (stop_to_stop_)
+-      nh.setParam("manager/short_leg_model", 1);
++      nh.setParam("manager/short_leg_model", 2);
+     nh.param("manager/planning_horizon", pp_.planning_horizen_, 5.0);
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -348,5 +348,21 @@
+       if (t_cur > info->duration_ - 1e-2)
+       {
++        // A manager cannot plan a replacement shorter than 20 cm. If a
++        // validated trajectory has just ended inside this band while moving,
++        // give the tracker a bounded chance to brake. Never report completion
++        // here. Keep checking actual position, map freshness and occupancy.
++        const double age = (time_now - info->start_time_).toSec() - info->duration_;
++        if (managed_ && require_known_space_ && planner_manager_->stop_to_stop_ &&
++            age <= 0.30 && (odom_pos_ - end_pt_).norm() < 0.2 && odom_vel_.norm() > 0.1)
++        {
++          if (const char *reason = managedSpaceViolation(t_cur, true, guarded_start_))
++          {
++            managedStop("FAILED", reason, false);
++            return;
++          }
++          ROS_DEBUG_THROTTLE(0.1, "Checking braking at verified endpoint");
++          return;
++        }
+         if (managed_ && ((odom_pos_ - end_pt_).norm() > 0.2 || odom_vel_.norm() > 0.1))
+         { changeFSMExecState(GEN_NEW_TRAJ, "ACTUAL_STATE"); return; }
+         if (managed_) managedStatus("COMPLETED");
