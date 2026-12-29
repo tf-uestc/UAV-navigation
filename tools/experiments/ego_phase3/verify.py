@@ -69,33 +69,33 @@ def check_smoke(archive):
     return record["diagnostics"]
 
 
-def verify_manifest(manifest):
-    prog=Path(cohort.__file__).read_bytes().replace(b"\r\n",b"\n")
-    expected=dict(protocol=SPEC,model=MODEL,revision=FLIGHT,jobs=cohort.jobs(),phases=[60],
+def verify_manifest(manifest, design=cohort, flight=FLIGHT):
+    prog=Path(design.__file__).read_bytes().replace(b"\r\n",b"\n")
+    expected=dict(protocol=SPEC,model=MODEL,revision=flight,jobs=design.jobs(),phases=[len(design.jobs())],
                   scene="CabinLake",views="official4",scheduler="dynamic",
-                  modes={k:MODES[p] for k,(p,_) in cohort.ARMS.items()},
-                  planning_sensors=cohort.profiles(),prior_charges=cohort.PRIOR,cohort_sha256=sha(prog))
-    require(revision()==FLIGHT,"checkout does not match sealed flight")
+                  modes={k:MODES[p] for k,(p,_) in design.ARMS.items()},
+                  planning_sensors=design.profiles(),prior_charges=design.PRIOR,cohort_sha256=sha(prog))
+    require(revision()==flight,"checkout does not match sealed flight")
     require({k:v for k,v in manifest.items() if k!="wallet"}==expected,"protocol mismatch")
 
 
-def verify_batch(root,annotations):
+def verify_batch(root,annotations,design=cohort,flight=FLIGHT):
     db=root/"state.db"
     manifest=read(root/"manifest.json")
-    verify_manifest(manifest)
+    verify_manifest(manifest,design,flight)
     cfg,=query(db,"select * from config")
     require(cfg["fingerprint"]==digest(manifest),"configuration fingerprint")
     jobs=query(db,"select * from jobs order by seq")
     attempts=query(db,"select * from attempts order by began")
-    expect=cohort.jobs()
-    require(len(jobs)==len(expect)==60 and all(r["state"]=="COMPLETED" and r["seq"]==i and
+    expect=design.jobs()
+    require(len(jobs)==len(expect)==len(design.TASKS)*len(design.ARMS) and all(r["state"]=="COMPLETED" and r["seq"]==i and
             all(r[k]==expect[i][k] for k in ("id","policy","episode")) for i,r in enumerate(jobs)),
             "incomplete matrix or order changed")
     receipts=[json.loads(j["result"]) for j in jobs]
     require(receipts==read(root/"scores.json") and not (root/"winner.json").exists(),"unsealed scores")
     progress=read(root/"progress.json")
     history=lines(root/"events.jsonl")
-    require(progress["states"]=={"COMPLETED":60} and not progress["active"] and
+    require(progress["states"]=={"COMPLETED":len(expect)} and not progress["active"] and
             history[-1]["event"]=="end" and history[-1]["reason"]=="finished","controller did not end")
     completed={r["id"]:r for r in attempts if r["state"]=="COMPLETED"}
     require(Counter(r["id"] for r in attempts if r["state"]=="COMPLETED")==
@@ -117,8 +117,8 @@ def verify_batch(root,annotations):
         seconds=sum(max(0,min(b,a["ended"])-max(start,a["began"])) for start,b,k in intervals if k==3)
         a["three_share"]=seconds/a["duration"]
     ledger=root/"wallet.db"
-    cohort.check_carry(ledger)
-    prior=cohort.PRIOR
+    design.check_carry(ledger)
+    prior=design.PRIOR
     entries=query(ledger,"select * from spend where id>%d order by id"%prior["calls"])
     units=sum(x["units"] for x in entries)
     require(all(x["status"]=="billed" and 0<x["units"]<=RESERVE and
@@ -132,8 +132,8 @@ def verify_batch(root,annotations):
             wallet["remaining_units"]==CAP-total,"wallet reconciliation")
     extra=interrupted_bills(root,attempts,entries,annotations)
     samples=lines(root/"samples.jsonl")
-    meta=dict(flight=FLIGHT,manifest=digest(manifest),jobs=len(jobs),attempts=len(attempts),
-              completed=60,previous_calls=prior["calls"],previous_cny=prior["units"]/1e7,
+    meta=dict(flight=flight,manifest=digest(manifest),jobs=len(jobs),attempts=len(attempts),
+              completed=len(expect),previous_calls=prior["calls"],previous_cny=prior["units"]/1e7,
               requests=len(entries),actual_cny=units/1e7,total_cny=total/1e7,total_calls=wallet["requests"],
               extra_calls=extra,began=attempts[0]["began"],ended=max(x["ended"] for x in attempts),
               seconds_by_concurrency={str(i):by_n.get(i,0.) for i in range(4)},
@@ -144,9 +144,9 @@ def verify_batch(root,annotations):
     return dict(zip((j["id"] for j in jobs),receipts)),completed,attempts,entries,meta
 
 
-def check_sensors(job,manifest,result,events):
+def check_sensors(job,manifest,result,events,design=cohort):
     enabled=job["lidar"]
-    require(manifest.get("planning_sensors")==cohort.profiles()[job["policy"]] and
+    require(manifest.get("planning_sensors")==design.profiles()[job["policy"]] and
             result.get("lidar") is enabled and ("lidar_summary" in result)==enabled,"crossed treatment")
     check_fusion(events,enabled)
     gate,=[e for e in events if e["event"]=="heading_gate"]
@@ -175,7 +175,7 @@ def check_sensors(job,manifest,result,events):
                 rejected_limits=sum(v["event"]=="spline_limits" and bool(v["exceeded"]) for v in events))
 
 
-def replay_prompts(a,task,style):
+def replay_prompts(a,task,style,strict=True):
     """Rebuild all proposal text from allowed inputs, including the reason for correction."""
     subject=instruction({k:task[k] for k in ("true_name","size","description")})
     requests=corrections=0
@@ -203,21 +203,22 @@ def replay_prompts(a,task,style):
             requests+=1
             corrections+=int(i>1)
             raw=treatment.unpack(rec["reply"])
-            fault=treatment.validate(raw,ids,style,require_landmarks=True)
+            require(rec.get("require_landmarks",True) is strict,"wrong contract version")
+            fault=treatment.validate(raw,ids,style,require_landmarks=strict)
             require(rec.get("invalid")==fault,"wrong correction diagnosis")
     return dict(rebuilt_prompts=requests,rebuilt_repairs=corrections)
 
 
-def trials(root,annotations,official=None,ledger=None):
-    require(revision()==FLIGHT,"wrong local source revision")
-    planned={r["id"]:r for r in cohort.jobs()}
+def trials(root,annotations,official=None,ledger=None,*,design=cohort,flight=FLIGHT,strict=True):
+    require(revision()==flight,"wrong local source revision")
+    planned={r["id"]:r for r in design.jobs()}
     available={}
     for f in (root/"raw").glob("*/try-*/checksums.json"):
         job=read(f.parent/"job.json")
         key=job["id"]
         require(key in planned and key not in available and f.parent==root/job["folder"] and
                 all(job[k]==v for k,v in planned[key].items()),"incorrect pairing")
-        cohort.assert_job(job)
+        design.assert_job(job)
         available[key]=job
     if official is not None:
         require(set(official)==set(available)==set(planned),"missing trial evidence")
@@ -233,10 +234,10 @@ def trials(root,annotations,official=None,ledger=None):
         t=annotations[j["episode"]]
         ev,tr=lines(a/"events.jsonl"),lines(a/"trajectory.jsonl")
         result=read(a.parent/"result.json")
-        row=check_score(a,t,j,MODES[j["prompt"]],FLIGHT,tr,ev)
-        row.update(check_sensors(j,read(a.parent/"manifest.json"),result,ev))
+        row=check_score(a,t,j,MODES[j["prompt"]],flight,tr,ev)
+        row.update(check_sensors(j,read(a.parent/"manifest.json"),result,ev,design))
         row.update(bill(a,row,ev,ledger,t))
-        row.update(replay_prompts(a,t,j["prompt"]))
+        row.update(replay_prompts(a,t,j["prompt"],strict))
         require(row["rebuilt_prompts"]==row["proposal_calls"],key+" missing proposal")
         if official is not None:
             require(all(receipt[k]==v for k,v in result.items()) and
