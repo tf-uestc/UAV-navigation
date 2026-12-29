@@ -21,7 +21,8 @@ from tools.experiments.ego_report.evidence import safe, push, description, unpac
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
 from tools.experiments.ego_report.breakdown import decompose, overlap, planning_actions, first_observations
-from tools.experiments.ego_report.audit import screen_prompt, verify_setup
+from tools.experiments.ego_report.audit import screen_prompt, verify_setup, interrupted_bills
+from benchmarks.uav_on.wallet import MODEL
 from tools.experiments.ego_report.insights import prior_actions
 from benchmarks.uav_on.dataset import instruction
 from tools.experiments.ego_support.ready import admission, extended
@@ -31,6 +32,25 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_unscored_invoice_not_omitted_or_duplicated(self):
+        item=dict(id="P1-06",folder="raw/P1-06/try-01",state="INFRA_ERROR")
+        task=dict(true_name="lamp",size="small",description="pole",pose=[3.,4.,-2.])
+        data=dict(job=item["id"],attempt="attempt-3",request_id="1",digest="a"*64,prompt=20,
+                  completion=3,cached=5,units=206,status="billed")
+        raw=dict(model=MODEL,http=200,prompt=instruction(task),request_id="1",input_sha256=data["digest"],
+                 usage=dict(prompt_tokens=20,completion_tokens=3,total_tokens=23,
+                            prompt_tokens_details=dict(cached_tokens=5)))
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            parent=root/item["folder"]/"CabinLake/ego/B0/P1-v3/mission/6/attempt-3/step-001"
+            parent.mkdir(parents=True)
+            (parent/"cloud-1.json").write_text(json.dumps(raw),encoding="utf8")
+            check=lambda ledger: interrupted_bills(root,[item],ledger,{"6":task})
+            self.assertEqual(check([data]),1)
+            for ledger in ([],[data,data],[dict(data,digest="b"*64)],[data,dict(data,attempt="unlogged")]):
+                with self.assertRaises(ValueError):
+                    check(ledger)
+
     def test_pair_first_survey_all_three_arms(self):
         def one(i,k,x):
             return dict(arm=k,episode=i,step="step-000",opportunity=1,options=[dict(id="A",x=x,y=0.)],

@@ -16,7 +16,7 @@ from benchmarks.uav_on.wallet import CAP, RESERVE, MODEL
 from tools.experiments.continuous.full import jobs, select, MODES
 from tools.experiments.ego_support.surface import launch
 
-from .evidence import read, sha, sqlite_view, sources
+from .evidence import read, sha, sqlite_view, sources, safe
 
 
 def lines(f):
@@ -193,7 +193,7 @@ def screen_prompt(task, prompt):
             require(value not in compact and "("+value[1:-1]+")" not in compact,"literal target in prompt")
 
 
-def bill(a,record,events,ledger,task):
+def metered_receipts(a,task):
     receipts=[]
     for prefix in ("cloud-","verify-"):
         for f in a.glob("step-*/"+prefix+"*.json"):
@@ -211,6 +211,39 @@ def bill(a,record,events,ledger,task):
             receipts.append(dict(digest=r.get("input_sha256",r.get("hash")),request_id=r.get("request_id"),
                                  channel=prefix.rstrip("-"),prompt=raw,completion=out,cached=reused,
                                  units=8*raw+27*out-7*reused))
+    return receipts
+
+
+def amounts(rows):
+    return Counter(tuple(x[j] for j in ("request_id","digest","prompt","completion","cached","units"))
+                   for x in rows)
+
+
+def interrupted_bills(root,attempts,ledger,annotations):
+    """Check all billed retries separately, keeping held reservations unpriced."""
+    seen=set()
+    n=0
+    for record in attempts:
+        key=record["id"]
+        folder=root/safe(record["folder"])
+        for a in folder.glob("CabinLake/*/*/*/mission/*/attempt-*"):
+            tag=(key,a.name)
+            require(tag not in seen,"duplicate invoice key")
+            seen.add(tag)
+            if record["state"]=="COMPLETED":
+                continue
+            task=annotations[str(int(key.split("-")[1]))]
+            receipts=metered_receipts(a,task)
+            invoices=[r for r in ledger if (r["job"],r["attempt"])==tag and r["status"]=="billed"]
+            require(amounts(invoices)==amounts(receipts),key+" interrupted invoice mismatch")
+            n+=len(receipts)
+    require(all((x["job"],x["attempt"]) in seen for x in ledger if x["status"]=="billed"),
+            "unmatched invoice")
+    return n
+
+
+def bill(a,record,events,ledger,task):
+    receipts=metered_receipts(a,task)
     key=record["job_id"]
     calls=[r for r in events if r["event"]=="model"]
     units=round(1e7*record["cost_cny"])
@@ -220,9 +253,7 @@ def bill(a,record,events,ledger,task):
     require(sum(x["prompt"]+x["completion"] for x in receipts)==(record["tokens"] or 0),key+" tokens")
     if ledger is not None:
         invoices=[r for r in ledger if r["job"]==key and r["attempt"]==a.name]
-        def compare(rows):
-            return Counter(tuple(x[j] for j in ("request_id","digest","prompt","completion","cached","units")) for x in rows)
-        require(compare(invoices)==compare(receipts),key+" invoice disjointness")
+        require(amounts(invoices)==amounts(receipts),key+" invoice disjointness")
     return dict(verified_calls=len(receipts),model_seconds=sum(r["duration"] for r in calls),
                 proposal_calls=sum(x["channel"]=="cloud" for x in receipts),
                 verifier_calls=sum(x["channel"]=="verify" for x in receipts),
@@ -279,6 +310,7 @@ def trials(root, dataset, partial=False):
     ledger=None
     if not partial:
         tasks,attempts,ledger,winner=verify_batch(root)
+        interrupted_bills(root,attempts,ledger,annotations)
         official={t["id"]:json.loads(t["result"]) for t in tasks if t["state"]=="COMPLETED"}
     elif (root/"winner.json").exists():
         winner=read(root/"winner.json")

@@ -85,12 +85,14 @@ def operations(root,report):
     covered={(x["id"], next((root/x["folder"]).glob("CabinLake/*/*/*/mission/*/attempt-*")).name)
              for x in completed}
     loose=[x for x in ledger if (x["job"],x["attempt"]) not in covered]
+    extra=Counter(x["job"] for x in loose if x["status"]=="billed")
     res=[s["resources"] for s in samples if s.get("resources")]
     def capacity(key):
         vals=[s.get(key) for s in res if s.get(key) is not None]
         return dict(mean=statistics.mean(vals),max=max(vals)) if vals else {}
     costs=dict(launches=len(attempts),completed=len(completed),infra=len(attempts)-len(completed),
                requests=len(ledger),actual_cny=sent,held_cny=held,extra_calls=len(loose),
+               extra_verified=sum(extra.values()),extra_by_job=dict(sorted(extra.items())),
                extra_cny=sum(r["units"] for r in loose if r["status"]=="billed")/1e7,
                states=dict(Counter(x["state"] for x in jobs)),
                warmups=sum(x["event"]=="admission" and x["delay_s"]>0 for x in stats),
