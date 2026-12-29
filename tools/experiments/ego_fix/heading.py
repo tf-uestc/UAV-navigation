@@ -136,24 +136,36 @@ def play(out, stack, build, aligned, integrated=False):
                           sensor_stale=startup_log.count("STALE!"), polling_timeouts=startup_log.count("poll timeout"),
                           sensor_frames=len(frames), actuator_telemetry=counts[93], armed=False,
                           mavros_samples=len(samples), windows=summarize(samples), rendered=False)
+            if stack.lidar:
+                from benchmarks.uav_on.continuous import check_fusion
+                check_fusion(coupled.log.rows, True)
+                result.update(synthetic_lidar=True, fusion=coupled.planner.lidar.summary())
             write_json(out/"summary.json", result)
             print(json.dumps(result), flush=True)
 
 
-def run(build, out, mode, integrated=False):
+def run(build, out, mode, integrated=False, *, lidar=False):
+    if lidar and (not integrated or mode != "dipole"):
+        raise ValueError("the LiDAR fixture needs dipole --integrated")
     build, out = build.resolve(strict=True), out.resolve()
     revision = subprocess.check_output(["git","-C",str(build.parents[1]),"rev-parse","HEAD"],text=True).strip()
     if (revision != PX4_REV or build.name != "px4_sitl_default" or
             not (build/"etc/init.d-posix/airframes/10016_none_iris").is_file()):
         raise RuntimeError("expected pinned none_iris build")
     out.mkdir(parents=True)
-    stack = Stack(SimpleNamespace(controller="px4_sitl", motion="ego"), None, out)
+    stack = Stack(SimpleNamespace(controller="px4_sitl", motion="ego", lidar=lidar), None, out)
     for k in ("ROS_MASTER_URI","ROS_IP","ROS_HOSTNAME","ROS_HOME","ROS_LOG_DIR"):
         os.environ[k] = stack.env[k]
     try:
         stack.lock = lease(out, 0)
         idle()
-        play(out, stack, build, mode=="dipole", integrated)
+        if lidar:
+            from adapters.airsim.instances import PORTS
+            from tools.experiments.airsim_lidar.fixture import rpc_source
+            with rpc_source(PORTS["rpc"], "clear"):
+                play(out, stack, build, True, True)
+        else:
+            play(out, stack, build, mode=="dipole", integrated)
     finally:
         stack.__exit__()
 
@@ -164,5 +176,6 @@ if __name__ == "__main__":
     parser.add_argument("out",type=Path)
     parser.add_argument("mode",choices=["stock","dipole"])
     parser.add_argument("--integrated",action="store_true")
+    parser.add_argument("--lidar",action="store_true",help="synthetic local LiDAR via AirSim RPC fixture")
     args = parser.parse_args()
-    run(args.build,args.out,args.mode,args.integrated)
+    run(args.build,args.out,args.mode,args.integrated,lidar=args.lidar)
