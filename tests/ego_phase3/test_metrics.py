@@ -61,6 +61,24 @@ class TestReadout(unittest.TestCase):
         measures.motion_diagnostics(row,events,trace)
         self.assertEqual(row["unknown_retry_pass"],1)
 
+    def test_entry_classification_reads_actions_without_enforcing_true_distance(self):
+        row=dict(sr=0,osr=1)
+        sample=dict(step="step-000",verified=1,issued=1,d0_m=14.,predicted=[1.,2.,3.],
+                    predicted_range_m=13.,approach=1,check=0,stop=0)
+        near=dict(sample,step="step-001",predicted=[4.25,2.,3.],d0_m=12.1,predicted_range_m=12.3)
+        for seq,name in (([],"no_decision"),([dict(sample,issued=0)],"no_decision"),
+                         ([dict(sample,verified=0)],"no_confirmation"),
+                         ([sample,near],"approach_only"),
+                         ([dict(sample,approach=0,check=1)],"recheck"),
+                         ([dict(sample,approach=0,stop=1,d0_m=21.)],"stop_issued")):
+            measures.entry_review(row,seq)
+            self.assertEqual(row["entry_stage"],name)
+        measures.entry_review(row,[sample,near])
+        self.assertEqual(row["stable_approaches_inside"],1)
+        self.assertEqual(near["previous_target_shift_m"],3.25)
+        measures.entry_review(row,[sample,dict(near,step="step-002")])
+        self.assertEqual(row["stable_approaches_inside"],0)
+
     def test_interrupted_starts_count_once_per_task(self):
         r=dict(job_id="F1-00",sr=1,attempt=3,total_s=20.,three_share=.5)
         rows=[r,dict(r,job_id="F1-01",total_s=80.,three_share=0.,attempt=1)]

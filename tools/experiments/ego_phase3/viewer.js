@@ -31,6 +31,7 @@ const successfulChange=(a,b)=>b.sr>a.sr?colorText('新增成功','green'):b.sr<a
 const metrics={
  status:['终局',r=>reason(r),'每回合只记一个最终状态。颜色优先标记碰撞，其次标记是否到过 20 米内。'],
  sr:['成功 ↑',r=>r.sr?'成功':r.osr?'进入未成':'失败','到过范围仍可能因未主动停止、驶离、碰撞或超预算失败。'],
+ entry_stage:['进入后动作',r=>({outside:'未进入',success:'成功',no_decision:'无决策',no_confirmation:'未确认',approach_only:'仅接近',recheck:'已复看',stop_issued:'已发停止'})[r.entry_stage],'进入未成功时，先查是否发出过停止，再查范围内是否有决策、目标确认、近距复看。该分类只用于解释。'],
  spl:['SPL ↑',r=>pct(r.spl),'成功加权路径效率。失败记 0，成功时为参考路径长度除以参考长度与实际长度的较大者。'],
  dts:['终距 ↓',r=>num(r.dts),'结束时到最近目标的三维距离，单位为米。'],
  closest_m:['最近距离 ↓',r=>num(r.closest_m),'全程最接近目标时的三维距离，单位为米。'],
@@ -113,6 +114,12 @@ function diagnosis(){
   }).join('');
  $('endTable').innerHTML=columns(order,['方案','进入 / 15 ↑','进入未成功','区外停止','规划中止','其中未知','其中超时','其中超限','碰撞 ↓'],
   g=>[g.entered,g.missed,g.stopped_outside,g.planner_end,g.unknown_end,g.timeout_end,g.limit_end,g.collisions]);
+ $('entryTable').innerHTML=table(['方案','未成功题号','无决策','未确认','仅接近','已复看','已发停止','另计稳定仍接近'],
+   order.map(k=>{
+    const g=G[k],ref=({P1:'F1',P3:'F3',F1:'L1',F3:'L3',L1:'F1',L3:'F3'})[k];
+    const q=ids.filter(i=>row(k,i).osr&&!row(k,i).sr).map(i=>'<button class="link" data-task="'+i+'" data-a="'+k+'" data-b="'+ref+'">#'+number(i)+'</button>').join(' ');
+    return [arm(k),q||'—',g.miss_no_decision,g.miss_no_confirmation,g.miss_approach_only,g.miss_recheck,g.miss_stop_issued,g.miss_stable_approach];
+   }));
  $('planTable').innerHTML=columns(order,['方案','通过 / 请求','通过率 ↑','未知拒绝','未知占比','超时','样条超限','补看后通过 / 补看','跟踪偏差'],
   g=>[g.accepted_total+' / '+g.plans_total,pct(g.plan_rate),g.unknown_plans_total,pct(g.unknown_rate,2),g.timeouts,g.outside_limits,g.unknown_retry_pass+' / '+g.unknown_observe,g.tracking_faults]);
  $('sensorTable').innerHTML=columns(order,['方案','深度帧','融合帧 / 发布帧','确认点数','地图次数','仿真时间比','水平误差 (m) ↓','终点误差 (m) ↓'],

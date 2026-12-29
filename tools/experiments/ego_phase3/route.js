@@ -83,10 +83,11 @@ function decisions(){
   const confirmed=!s.issued?'—':s.verified?'通过'+(s.view!=null?' · 视图 '+s.view:''):'未确认';
   return [i+1,'<button class="link" data-sec="'+start+'">'+num(start)+' s</button>',s.n_choices,proposal,scores,
    s.proposal_calls?(s.proposal_target?'有':'无'):'—',confirmed,esc(sources[s.source]||s.source),esc(s.site||'—'),
+   num(s.d0_m,2),num(s.predicted_range_m,2),num(s.previous_target_shift_m,2),
    s.plans,num(s.step_distance_m)+' m',signed(s.net_progress_m)+' m'];
  });
- $('decisions').innerHTML=table(['观察','定位','候选数','初选 → 纠错','独立评分','提议含目标','目标复核','动作来源','派发选点','规划次数','净位移','接近目标'],content)+
- '<p class="note">模型可先选探索点，再由独立复核确认目标并改为接近。箭头仅在纠错时显示，空表示未取得有效选点。未确认表示控制器未收到有效目标。净位移比较本次观察与下次观察或终局，接近目标为距离减少量，负数有时来自必要绕行。</p>';
+ $('decisions').innerHTML=table(['观察','定位','候选数','初选 → 纠错','独立评分','提议含目标','目标复核','动作来源','派发选点','真距 m','估距 m','两次确认差 m','规划次数','净位移','接近目标'],content)+
+ '<p class="note">模型可先选探索点，再由独立复核确认目标并改为接近。箭头仅在纠错时显示，空表示未取得有效选点。真距只用于离线评测，估距按采集时的机载位置计算。控制器在发出动作时再次检查 12 米距离与 3.25 米连续确认门槛。净位移比较本次观察与下次观察或终局，接近目标为距离减少量，负数可能来自绕行。</p>';
 }
 for(const id of ['estimate','radius','rejections','surveys'])$(id).onchange=plot;
 $('progress').oninput=plot;

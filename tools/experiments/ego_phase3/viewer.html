@@ -63,6 +63,10 @@
 <section class="page" id="diagnosis" hidden>
 <div class="intro"><div class="label">03　/　从规划到成功</div><h1>拒绝减少后，任务怎样结束</h1><p>一次规划失败允许重试。同一回合可能出现多次拒绝，最终原因只记一次。</p></div>
 <div class="panel"><div class="head"><h2>终局分布</h2></div><div id="outcomes"></div><div class="scroll" id="endTable"></div></div>
+<div class="panel"><h2>进入 20 米后，为什么没能成功停止</h2>
+<p>评分看真实距离。控制器只能看到目标估计，需要当前估计距离在 12 米内，且连续两次确认的位置相差不超过 3.25 米，才会发出停止指令。</p>
+<div class="scroll" id="entryTable"></div>
+<p class="note">只分析进入未成功的回合。优先列出发过停止的情况。其余按范围内主观察是否发出过动作、确认过目标、进入过近距复看分组。五类互斥。末列另计两次位置已稳定、第二次在范围内仍要接近的情况，可能与前面重叠。点题号查看两组轨迹和决策。</p></div>
 <div class="panel"><h2>按规划请求统计</h2><div class="scroll" id="planTable"></div>
 <p class="note">通过代表 EGO 返回了被接收的轨迹。超时、超限与未知拒绝均按单次请求计数。遇到未知区域后，控制器会转头补看并尝试重规划。补看通过只算同一局部航段随后收到的有效规划。</p></div>
 <div class="panel"><h2>相机、雷达和跟踪</h2><div class="scroll" id="sensorTable"></div>

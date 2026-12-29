@@ -25,10 +25,13 @@ PUBLIC_FIELDS=("job_id","period","episode","name","arm","profile","prompt","sr",
     "depth_frames","published","fused","points_fused","short_plans","settled_wide","skipped","rtf",
     "rms_xy_m","end_error_m","odometry_path_m","xy_revisit","surveys","look","score_changed",
     "model_move","score_move","geometric_move","added_m2","vlm_calls","cost_cny","rebuilt_prompts",
-    "rebuilt_repairs","max_gap_s","first_entry_s","proposal_calls","verifier_calls")
+    "rebuilt_repairs","max_gap_s","first_entry_s","proposal_calls","verifier_calls","entry_stage",
+    "decisions_inside","confirmed_inside","close_checks_inside","stable_approaches_inside",
+    "min_predicted_range_inside_m")
 STEP_FIELDS=("job_id","episode","step","arm","capture_s","telemetry","n_choices","model_site","scores",
              "source","site","retry","plans","step_distance_m","net_progress_m","verified","issued",
-             "first_site","proposal_target","proposal_calls","view")
+             "first_site","proposal_target","proposal_calls","view","d0_m","predicted_range_m",
+             "previous_target_shift_m")
 
 
 def pick(x,fields):
@@ -83,6 +86,13 @@ def check_data(root,d):
             and [r["arm"] for r in d["rows"] if r["period"]==3 and r["episode"]==46 and r["sr"]]==["L1"]
             and round(next(r["dts"] for r in d["rows"] if r["job_id"]=="L1-46"),2)==10.82,
             "first independent target confirmation does not match the paired example")
+    demo={r["arm"]:r for r in d["rows"] if r["episode"]==24}
+    trash=max((s for s in d["steps"] if s["job_id"]=="L1-24"),key=lambda s:s["step"])
+    require(demo["L1"]["detail"]=="unknown_trajectory" and demo["L1"]["entry_stage"]=="approach_only" and
+            trash["approach"] and round(trash["previous_target_shift_m"],2)==.37 and
+            round(trash["d0_m"],2)==12.87 and round(trash["predicted_range_m"],2)==12.24 and
+            demo["F3"]["entry_stage"]=="no_confirmation" and round(demo["F3"]["closest_m"],2)==11.12,
+            "near-target stopping example does not match records")
 
 
 def save(root,public=None):

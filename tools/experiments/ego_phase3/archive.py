@@ -54,6 +54,11 @@ def check_stats(content,directory,public=False):
     for g in groups:
         items=[x for x in trials if x["arm"]==g["arm"]]
         require(len(items)==int(g["n"])==15,"task count")
+        misses=[x for x in items if int(x["osr"]) and not int(x["sr"])]
+        stages=("no_decision","no_confirmation","approach_only","recheck","stop_issued")
+        require(all(x["entry_stage"] in stages for x in misses) and len(misses)==int(g["missed"]) and
+                all(sum(x["entry_stage"]==k for x in misses)==int(g["miss_"+k]) for k in stages),
+                "entry stage counts")
         for k in ("sr","osr","spl","collision","path_m","wall_s","cost_cny","vlm_calls"):
             require(math.isclose(sum(float(x[k])for x in items)/15,float(g[k]),abs_tol=2e-6),"metric "+k)
         for a,b in (("success","sr"),("entered","osr"),("collisions","collision"),("planner_end","planner_end"),

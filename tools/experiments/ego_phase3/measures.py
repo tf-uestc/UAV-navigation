@@ -1,6 +1,7 @@
 """Paired effects for a selected failure cohort. All differences are treatment minus reference."""
 from collections import Counter
 from bisect import bisect_left
+import math
 from statistics import mean, median
 
 from tools.experiments.ego_report.audit import enu, session_start, require
@@ -84,6 +85,49 @@ def motion_diagnostics(row,events,trace):
     return plans
 
 
+def entry_review(row,steps):
+    """Disjoint retrospective description, using actual actions for the stop gate.
+
+    Range at camera capture is approximate. The flight controller checks distance
+    again at decision time, so we never infer whether a stop should have fired.
+    """
+    ordered=sorted(steps,key=lambda x:x["step"])
+    previous=None
+    inside=[]
+    for s in ordered:
+        s["previous_target_shift_m"]=None
+        if s["verified"] and s["issued"]:
+            if previous is not None and int(s["step"].split("-")[-1])==int(previous["step"].split("-")[-1])+1:
+                s["previous_target_shift_m"]=math.dist(s["predicted"],previous["predicted"])
+            previous=s
+        else:
+            previous=None
+        if s["issued"] and s["d0_m"]<=20:
+            inside.append(s)
+    confirmed=[x for x in inside if x["verified"]]
+    near=[s for s in confirmed if s["check"] or s["stop"]]
+    paired=[s for s in confirmed if s["approach"] and s["previous_target_shift_m"] is not None
+            and s["previous_target_shift_m"]<=3.25]
+    if row["sr"]:
+        stage="success"
+    elif not row["osr"]:
+        stage="outside"
+    elif any(x["stop"] for x in ordered):
+        stage="stop_issued"
+    elif not inside:
+        stage="no_decision"
+    elif not confirmed:
+        stage="no_confirmation"
+    elif not near:
+        require(all(s["approach"] for s in confirmed),"unexpected verification branch")
+        stage="approach_only"
+    else:
+        stage="recheck"
+    row.update(entry_stage=stage,decisions_inside=len(inside),confirmed_inside=len(confirmed),
+               close_checks_inside=len(near),stable_approaches_inside=len(paired),
+               min_predicted_range_inside_m=min((x["predicted_range_m"] for x in confirmed),default=None))
+
+
 def summarize(rows):
     out=aggregate(rows)
     if not rows:
@@ -113,6 +157,12 @@ def summarize(rows):
                categories=dict(Counter(r["failure"] for r in rows)),
                ids=sorted(r["episode"] for r in rows if r["sr"]),
                hit_ids=sorted(r["episode"] for r in rows if r["collision"]))
+    if all("entry_stage" in r for r in rows):
+        failures=Counter(r["entry_stage"] for r in rows if r["missed"])
+        stages=("no_decision","no_confirmation","approach_only","recheck","stop_issued")
+        require(sum(failures[k] for k in stages)==out["missed"],"unexplained entry")
+        out.update({"miss_"+k:failures[k] for k in stages})
+        out["miss_stable_approach"]=sum(bool(r["missed"] and r["stable_approaches_inside"]) for r in rows)
     return out
 
 
