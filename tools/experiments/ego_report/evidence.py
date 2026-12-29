@@ -16,7 +16,7 @@ import tarfile
 import tempfile
 
 
-JOB = re.compile(r"(?:A4|P1|P3|B1|B9)-[0-9]{2}")
+JOB = re.compile(r"(?:A4|P1|P3|B1|B9|F1|F3|L1|L3)-[0-9]{2}")
 SECRET = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:sk-|st-)[A-Za-z0-9_.:-]{24,}|Bearer [A-Za-z0-9_-]{10,}")
 PART = re.compile(r"part-[0-9]{3}\.tar\.xz")
 

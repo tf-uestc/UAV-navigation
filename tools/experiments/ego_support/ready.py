@@ -134,7 +134,13 @@ def recover(root,retry,release,cap):
         q=Queue(root)
         try:
             cfg=read(root/"manifest.json")
-            if cfg["revision"]!=revision() or cfg["jobs"]!=full.jobs():
+            if cfg.get("phases")==[60]:
+                from tools.experiments.ego_phase3 import cohort
+                cohort.check_carry(root/"wallet.db")
+                expected=cohort.jobs()
+            else:
+                expected=full.jobs()
+            if cfg["revision"]!=revision() or cfg["jobs"]!=expected:
                 raise ValueError("code or schedule changed")
             status=full.Wallet(root/"wallet.db").status()
             if status["unknown"] or status["pending"] or status["remaining_units"]<full.RESERVE:

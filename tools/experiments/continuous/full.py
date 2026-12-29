@@ -76,20 +76,27 @@ def select(rows):
                 source=hashlib.sha256("".join(r["result"] for r in primary).encode()).hexdigest())
 
 
+def proposal(job, winner):
+    if job["phase"]==3:
+        from tools.experiments.ego_phase3.cohort import assert_job
+        assert_job(job)
+        return MODES[job["prompt"]]
+    return MODES[job["policy"] if job["phase"]==1 else winner]
+
+
 def command(args, job, slot, winner, dest):
-    p=job["policy"] if job["phase"]==1 else winner
+    lidar=job["lidar"] if job["phase"]==3 else getattr(args,"lidar",False)
     return [sys.executable,"-u",str(ROOT/"run.py"),"--platform","airsim","--scene","CabinLake",
             "--episode",job["episode"],"--mode","official4","--policy","A","--seed","42",
             "--motion","ego","--controller","px4_sitl","--stage","mission","--variant",job["variant"],
-            "--proposal-mode",MODES[p],"--call-limit","32","--model",MODEL,"--port",str(ports(slot)["rpc"]),
+            "--proposal-mode",proposal(job,winner),"--call-limit","32","--model",MODEL,"--port",str(ports(slot)["rpc"]),
             "--data",str(args.data),"--upstream",str(args.upstream),"--ue-bin",str(args.ue_bin),
             "--ue-user","uavsim","--sitl-build",str(args.sitl_build),"--out",str(dest),
-            *(["--lidar"] if getattr(args,"lidar",False) else [])]
+            *(["--lidar"] if lidar else [])]
 
 
 def result_at(dest, job, winner):
-    arm = job["policy"] if job["phase"]==1 else winner
-    path = dest/"CabinLake/ego-px4_sitl"/job["variant"]/MODES[arm]/"mission"/job["episode"]
+    path = dest/"CabinLake/ego-px4_sitl"/job["variant"]/proposal(job,winner)/"mission"/job["episode"]
     return path/"result.json"
 
 
@@ -98,7 +105,7 @@ def verified(dest, job, winner, rev, sensors):
     if not path.is_file():
         return None
     manifest=read(path.parent/"manifest.json")
-    expected=MODES[job["policy"] if job["phase"]==1 else winner]
+    expected=proposal(job,winner)
     row=read(path)
     if manifest.get("planning_sensors") != sensors or row.get("lidar") is not ("lidar" in sensors):
         raise ValueError("wrong sensor profile for this batch")
@@ -113,6 +120,15 @@ def verified(dest, job, winner, rev, sensors):
     a=attempts[0]
     events=[json.loads(s) for s in (a/"events.jsonl").read_text().splitlines()]
     check_fusion(events, "lidar" in sensors)
+    if job["phase"]==3:
+        if ("lidar" in sensors)!=job["lidar"] or ("lidar_summary" in row)!=job["lidar"]:
+            raise ValueError("crossed sensor assignment")
+        if job["lidar"] and row["lidar_summary"]!=next(x for x in events if x["event"]=="lidar_summary"):
+            raise ValueError("inconsistent fused scan total")
+        gate,=[e for e in events if e["event"]=="heading_gate"]
+        registered,=[e for e in events if e["event"]=="registered"]
+        if (abs(gate["residual_deg"])>3.0 or registered["transform"]!=[[1,0,0],[0,1,0],[0,0,1]]):
+            raise ValueError("wrong map registration")
     if not {"stationary","armed","registered","spawn_check","map_reset","finished"} <= {x["event"] for x in events}:
         raise ValueError("missing SITL milestone")
     if sum(x["event"]=="model" for x in events)!=row["vlm_calls"]:
@@ -132,7 +148,7 @@ def verified(dest, job, winner, rev, sensors):
 def progress(q,wallet,running,cap,winner,stats):
     rows=q.jobs()
     scores={}
-    for p in [*MODES,"B1","B9"]:
+    for p in sorted({r["policy"] for r in rows}):
         data=[json.loads(r["result"]) for r in rows if r["policy"]==p and r["state"]=="COMPLETED"]
         scores[p]=dict(n=len(data),success=sum(x["bounded_sr"] for x in data),
                        collision=sum(x["collision"] for x in data))
@@ -160,6 +176,8 @@ def launch(a, job, slot, winner):
 def end(q,job,winner,rev):
     dest=q.root/job["folder"]
     sensors=read(q.root/"manifest.json")["planning_sensors"]
+    if job["phase"]==3:
+        sensors=sensors[job["policy"]]
     row=verified(dest,job,winner,rev,sensors)
     if row is not None:
         return q.finish(job,result=row),row["reason"]
@@ -191,6 +209,17 @@ def freeze(q):
 def manifest(a):
     if {str(x["episode_id"]) for x in read_tasks(a.data,"CabinLake")}!={str(i) for i in range(51)}:
         raise ValueError("wrong validation scene")
+    if getattr(a,"phase3",False):
+        from tools.experiments.ego_phase3 import cohort
+        if a.limit!=60 or a.lidar or (a.out/"winner.json").exists():
+            raise ValueError("phase 3 requires its own 60-trial matrix with per-row sensors")
+        if a.execute:
+            cohort.check_carry(a.wallet)
+        return dict(protocol=SPEC,model=MODEL,revision=revision(),jobs=cohort.jobs(),phases=[60],
+                    scene="CabinLake",views="official4",scheduler="dynamic",wallet=str(a.wallet),
+                    modes={arm:MODES[p] for arm,(p,_) in cohort.ARMS.items()},
+                    planning_sensors=cohort.profiles(),prior_charges=cohort.PRIOR,
+                    cohort_sha256=hashlib.sha256(Path(cohort.__file__).read_bytes().replace(b"\r\n",b"\n")).hexdigest())
     return dict(protocol=SPEC,model=MODEL,revision=revision(),jobs=jobs(),criterion=RULE,
                 phases=[153,102],scene="CabinLake",views="official4",scheduler="dynamic",
                 wallet=str(a.wallet),modes=MODES,planning_sensors=planning_sensors(a))
@@ -332,6 +361,7 @@ def main(argv=None):
     p.add_argument("--deadline",type=int,required=True,help="UTC Unix seconds, including shutdown margin")
     p.add_argument("--workers",type=int,default=3,choices=(1,2,3))
     p.add_argument("--lidar",action="store_true",help="use depth + LiDAR on every EGO worker")
+    p.add_argument("--phase3",action="store_true",help="fixed paired 15 x 4 follow-up, requires --limit 60")
     p.add_argument("--cores",type=int,default=12)
     p.add_argument("--schedule",default="dynamic",choices=["dynamic"])
     p.add_argument("--limit",type=int,default=255)

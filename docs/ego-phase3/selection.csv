@@ -1,0 +1,16 @@
+﻿episode,reason,A4,P1,P3,unknown_P1_P3
+0,planner_timeout / planner_timeout,stale_map_or_session,planner_timeout,planner_timeout,3
+1,unknown_trajectory,no_site,unknown_trajectory,success,8
+2,unknown_trajectory,wrong_stop,success,unknown_trajectory,7
+17,spline_outside_limits / spline_outside_limits,planner_timeout,spline_outside_limits,spline_outside_limits,2
+18,unknown_trajectory,planner_timeout,planner_timeout,unknown_trajectory,9
+19,planner_timeout / invalid_or_occupied_goal,planner_timeout,planner_timeout,invalid_or_occupied_goal,4
+22,unknown_trajectory,success,success,unknown_trajectory,8
+24,unknown_trajectory,unknown_trajectory,success,planner_timeout,5
+25,unknown_trajectory,unknown_trajectory,spline_outside_limits,planner_timeout,2
+32,spline_outside_limits / planner_timeout,success,spline_outside_limits,planner_timeout,3
+34,unknown_trajectory,invalid_reply,unknown_trajectory,unknown_trajectory,10
+37,unknown_trajectory,no_site,occupied_trajectory,unknown_trajectory,4
+44,planner_timeout / planner_timeout,spline_outside_limits,planner_timeout,planner_timeout,3
+46,planner_timeout / spline_outside_limits,spline_outside_limits,planner_timeout,spline_outside_limits,7
+47,unknown_trajectory,planner_timeout,unknown_trajectory,planner_timeout,3
