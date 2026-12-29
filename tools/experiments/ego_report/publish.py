@@ -151,6 +151,7 @@ def run(out,preview=False,public=None):
     data=read(source/"dataset.json")
     require(data["audit"]["final"]!=preview,"unexpected status")
     details=summarize(data,source)
+    details["near"]=data.get("near",{})
     details.update(summary(data,source))
     details.update(screen_actions(data["steps"],source))
     atomic(source/"insights.json",details)

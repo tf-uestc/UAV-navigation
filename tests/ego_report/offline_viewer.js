@@ -108,6 +108,16 @@ async function main(){
           assert.equal(await page.locator('#endAction tbody tr').count(),root.finalActions)
           if(root.complete)assert.equal(await page.locator('#firstTable tbody tr').count(),6)
           if(root.complete)assert((await page.locator('#originTable tbody tr').count())>=10)
+          if(await page.locator('#nearPanel').isVisible()){
+            assert.equal(await page.locator('#nearTable tbody tr').count(),4)
+            assert((await page.locator('#nearWhy').textContent()).includes('Close to goal'))
+            if(root.complete){
+              await page.locator('#nearLoad summary').click()
+              assert.equal(await page.locator('#nearLoadTable tbody tr').count(),4)
+              await page.locator('#nearLoad summary').click()
+            }
+            await page.locator('#nearPanel').screenshot({path:path.join(output,'short-legs-'+width+'.png')})
+          }else assert(!root.complete)
           await shot(id)
           if(width>500){
             const graph=page.locator('#alignment .chart svg')

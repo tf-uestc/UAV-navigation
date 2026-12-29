@@ -132,7 +132,14 @@ def narrative(d,ins):
     if any(q["extra"] and q["center_blocked"] for q in ins["origin_checks"]):
         advice.append("先核查二维候选地图的尺度和起始格标记。比较同一位置在二维栅格、三维局部地图和深度观测中的含义。"
                       "当前证据不能说明受限位置实际可通行，不能据此直接清除中心障碍或放宽碰撞约束。")
-    if ins["planner"]:
+    if ins.get("near"):
+        q=ins["near"]["overall"]
+        more.append(f"{q['terminal']} 个回合以等待规划超时结束。共 {q['timed_out']} 个超时请求中，"
+                    f"{q['near_timeout']} 个在 EGO 内部出现了距离过近提示。优先检查 18 厘米到达判据与 20 厘米规划门槛的衔接。")
+        advice.insert(1,"用已记录的末段位移在无目标标注的台架中复核 18 至 30 厘米的交接。"
+                      "在发出新请求前重新读取里程计，区分已经到达、仍需安全接近和无法继续。"
+                      "保持路径、净空和未知区校验，禁止把局部点到达直接算成任务成功。")
+    elif ins["planner"]:
         key,n=next(iter(ins["planner"].items()))
         advice.append("把局部规划与语义判断分开验证。先复查终止细节“"+CAUSES.get(key,key)+"”的 "+str(n)+" 条记录，比较规划耗时、已知空间与目标点可行性，并按当时并发分层。保留未知区拦截。")
     if any(v["only_landmarks"] for v in ins["contracts"]):

@@ -16,6 +16,7 @@ from .historical import baseline
 from .framecheck import measure, stamp_marks, collision_window
 from .metrics import decorate, failure
 from .stats import aggregate, compare
+from . import planner_trace, short_legs
 
 ORDER=["A4-fixed","A4","P1","P3","B1","B9"]
 
@@ -115,7 +116,7 @@ def operations(root,report):
     write_csv(report/"capacity.csv",[dict(utc=r["utc"],slot_limit=r["workers"],active=len(r["active"]),
                completed=r["states"].get("COMPLETED",0),**r["resources"]) for r in samples])
     atomic(report/"costs.json",slim(costs))
-    return costs, {r["id"]: r for r in completed}, freeze
+    return costs, {r["id"]: r for r in completed}, freeze, intervals
 
 
 def subgroups(rows):
@@ -137,7 +138,7 @@ def subgroups(rows):
     return detail
 
 
-def make(workspace,dataset,out,partial=False,grid=None):
+def make(workspace,dataset,out,partial=False,grid=None,planner=None):
     root=out/"raw"
     target=out/("audit/preview" if partial else "summary")
     target.mkdir(parents=True,exist_ok=True)
@@ -147,12 +148,15 @@ def make(workspace,dataset,out,partial=False,grid=None):
     for r in prior.values():
         r["failure"],r["detail"]=failure(r["reason"],r["sr"],[])
     if not partial:
-        operations_log,attempts,freeze=operations(root,target)
+        operations_log,attempts,freeze,intervals=operations(root,target)
         coverage=masks(grid or (out/"bundles/masks.xz"))
+        diagnostics=planner_trace.load(planner or (out/"bundles/planner.xz"))
+        require(set(diagnostics)==set(attempts),"missing or extra planner log")
     else:
-        operations_log,attempts={},{}
+        operations_log,attempts,intervals={},{},[]
         freeze=read(root/"winner.json") if (root/"winner.json").exists() else None
         coverage=masks(grid) if grid else {}
+        diagnostics=planner_trace.load(planner) if planner else {}
     winner=(freeze or {}).get("winner")
     rows=list(prior.values())
     steps=[]
@@ -190,10 +194,7 @@ def make(workspace,dataset,out,partial=False,grid=None):
         row["settling_s"]=sum(e["seconds"] for e in ev if e["event"]=="startup_extension")
         row["solver_failures"]=dict(Counter(x.get("reason","unspecified") for x in ev
                                              if x["event"]=="plan" and not x["ok"]))
-        for x in ev:
-            if x["event"]=="plan":
-                plan_events.append(dict(job_id=key,episode=row["episode"],arm=row["arm"],
-                  t=max(0.,x["s"]-times),goal=x["goal"],ok=int(x["ok"]),ms=x["ms"],reason=x.get("reason","")))
+        plan_events.extend(short_legs.requests(row,a,ev,times,diagnostics.get(key),intervals))
         tracks[key]=reduce_path(tr,coords,mapped=mapped)
         steps.extend(history)
         rows.append(row)
@@ -211,6 +212,13 @@ def make(workspace,dataset,out,partial=False,grid=None):
     write_csv(target/"trials.csv",live)
     write_csv(target/"observations.csv",steps)
     write_csv(target/"plans.csv",plan_events)
+    bands=short_legs.breakdown(plan_events,[k for k in totals if k!="A4-fixed"])
+    write_csv(target/"short_legs.csv",bands)
+    near=short_legs.interpretation(plan_events,bands)
+    if not partial:
+        require(bands[0]["checks"]==bands[0]["message_rows"] and
+                bands[0]["terminal"]==sum(r["detail"]=="planner_timeout" for r in live),
+                "inconsistent planner log pairing")
     write_csv(target/"alignment.csv",transforms)
     write_csv(target/"collisions.csv",contacts)
     write_csv(target/"groups.csv",list(totals.values()))
@@ -236,7 +244,7 @@ def make(workspace,dataset,out,partial=False,grid=None):
                evidence=[dict(file=p.name,sha256=file_hash(p),bytes=p.stat().st_size)
                          for p in sorted((out/"bundles").glob("*")) if p.is_file()])
     atomic(target/"validation.json",slim(audit))
-    packet=dict(totals=totals,tests=tests,winner=winner,freeze=freeze,ops=operations_log,contacts=contacts,
+    packet=dict(totals=totals,tests=tests,winner=winner,freeze=freeze,ops=operations_log,contacts=contacts,near=near,
                 audit=audit,failures=failures,subjects=subjects,rows=rows,steps=steps,tracks=tracks)
     path=target/"dataset.json"
     path.write_text(json.dumps(slim(packet),ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf8")
@@ -253,5 +261,6 @@ if __name__=="__main__":
     p.add_argument("out",type=Path)
     p.add_argument("--partial",action="store_true")
     p.add_argument("--grid",type=Path)
+    p.add_argument("--planner",type=Path)
     a=p.parse_args()
-    make(a.workspace,a.dataset,a.out,a.partial,a.grid)
+    make(a.workspace,a.dataset,a.out,a.partial,a.grid,a.planner)

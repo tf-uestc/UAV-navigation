@@ -22,12 +22,12 @@ FIXED = (
     "protocol/复现说明.md", "audit/clearance.json", "audit/frozen.json",
     "audit/smoke-proof.json", "audit/release-scan.json", "audit/instance.json",
     "audit/verification.json", "bundles/checkpoint.json", "bundles/checkpoint.tar.xz",
-    "bundles/masks.xz", "bundles/parts.json",
+    "bundles/masks.xz", "bundles/planner.xz", "bundles/parts.json",
 )
 TABLES = ("groups historical trials observations plans alignment contrasts pairs strata failures "
           "attempts invoices capacity action_sources candidate_counts decomposition efficiency "
           "entry_pairs interventions prior_outcomes semantic_scores overlap planning_actions first_observations "
-          "screening validation_errors response_fields collisions").split()
+          "screening validation_errors response_fields collisions short_legs").split()
 JSONS = "validation dataset costs insights cases".split()
 PLOTS = ("outcomes", "paired", "slots", "failures", "alignment", "screening", "collisions")
 CATALOG = "SHA256SUMS.txt"

@@ -43,7 +43,7 @@ def leading(d,ins,p):
         base=d["totals"][k]
         result.append(f"{label(k)} 有 {base['entered']} 题进入过目标范围，其中 {base['missed']} 题未取得成功。"
                       "将“曾经靠近”和“主动停对”分开，可以判断瓶颈在搜索还是在识别、复核与停止。")
-    result.extend(t for t in story["readout"] if "校正后" in t)
+    result.extend(t for t in story["readout"] if "校正后" in t or "18 厘米" in t)
     return result
 
 
@@ -254,6 +254,21 @@ def failure_notes(d,ins,p):
             "等待超时表示最后一段局部规划在规定时间内未收到可执行的首条样条。此前向同一航点飞行的其他段可能已经成功。穿过未知区表示规划轨迹没有通过已知空间检查。"
             "样条超限涵盖局部位置、速度和加速度的检查。这些记录不能单独确定是算力、地图还是航点造成中止。"
             "各类动作在不同情形下触发，比例适合排查故障，不宜据此比较动作优劣。详见[分组明细](summary/planning_actions.csv)。"])
+    near=ins.get("near")
+    if near:
+        fig.extend(["### 为什么在航点前二十厘米反复等待",*near["text"][:2],
+            table(["上层分段长度（厘米）","请求","收到样条","超时 / 请求","出现过近提示","其中超时","最后一次超时导致终止"],
+                [[v["band"],v["requests"],v["ok"],frac(v["timed_out"],v["requests"]),v["near"],
+                  v["near_timeout"],v["terminal"]] for v in near["bands"]]),
+            *near["text"][2:]])
+        if d["audit"]["final"]:
+            fig.extend([table(["发出请求时的槽位数","请求","超时 / 请求","这些超时中见到过近提示","终止回合"],
+                [[v["band"] or "切换附近",v["requests"],frac(v["timed_out"],v["requests"]),
+                  v["near_timeout"],v["terminal"]] for v in near["loads"]]),
+                "按尝试目录的起始时刻、事件时刻与等待时长估计提交时间。距调度队列槽位切换不足 1 秒的请求单列。"
+                "一个回合可以贡献多次请求，位置、任务与并发不独立。该表只用于排查，不能推断改变并发会产生多少收益。"])
+        fig.append("每个回合内按请求序号匹配控制器的 ACCEPTED 和规划器的 TRIG 记录，逐回合确认序号唯一、顺序与数量一致。"
+                   "拒绝接收的请求不作配对。重复打印同一条提示只算一次受影响的请求。详见[短航段核查](summary/short_legs.csv)。")
     if d["contacts"]:
         fig.extend(["### 碰撞前的最后三秒",
             table(["回合","碰撞时刻 s","末次动作","接管次数","距末次任务观测 s","最近距目标 m","路径 m","末段最大偏离 cm"],
@@ -372,7 +387,7 @@ def build(out,preview=False,public=None):
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
                      "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions",
-                     "first_observations","screening","response_fields","collisions"):
+                     "first_observations","screening","response_fields","collisions","short_legs"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)

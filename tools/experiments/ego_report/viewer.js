@@ -130,6 +130,17 @@ function diagnosis(){
   const freq=Object.entries(info.planner).slice(0,5).map(([k,v])=>(D.causes[k]||k)+' '+v+' 次')
   if(freq.length)failMessage.push('局部规划中止中，最常出现的终止细节为'+freq.join('、')+'。')
   inject('failureText',paragraph(failMessage))
+  const near=info.near
+  $('nearPanel').hidden=!near?.bands
+  if(near?.bands){
+    inject('nearText',paragraph(near.text.slice(0,2)))
+    inject('nearTable',table(['分段长度 cm','请求数','收到样条','超时率','过近提示','超时且有提示','因超时终止'],
+      near.bands.map(q=>[esc(q.band),q.requests,q.ok,percent(q.timeout_rate),q.near,q.near_timeout,q.terminal])))
+    inject('nearWhy',paragraph(near.text.slice(2)))
+    $('nearLoad').hidden=!D.audit.final
+    inject('nearLoadTable',table(['并发数','请求数','超时 / 请求','超时且有提示','因超时终止'],
+      near.loads.map(q=>[q.band||'切换附近',q.requests,den(q.timed_out,q.requests),q.near_timeout,q.terminal])))
+  }
   $('impactPanel').hidden=!D.contacts.length
   inject('impactTable',table(['回合','碰撞秒数','末次动作','接管次数','距上次观测 s','最近距目标 m','路径 m','末段最大偏离 cm'],
     D.contacts.map(q=>[esc(q.job_id),fmt(q.sample_s),esc(D.sources[q.source]||q.source),q.triggered,
