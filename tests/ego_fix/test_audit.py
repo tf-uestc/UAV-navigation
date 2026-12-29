@@ -53,3 +53,19 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             audit.summarize([(19.,0.)]*20)
         self.assertAlmostEqual(math.remainder(359.9,360.),-.1)
+
+    def test_measure_peak_between_legacy_samples(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make(root/"base")
+            self.make(root/"new")
+            path = root/"base"/"events.jsonl"
+            line = json.loads(path.read_bytes())
+            line.update(xyz=[[v*1.4*.025**2,0.,1.] for v in (0,0,0,1,2)],
+                        knots=[(i-3)*.025 for i in range(9)])
+            path.write_text(json.dumps(line)+"\n")
+            result = audit.check_grid(root,root,"base","new","paired.csv")
+            missed, = result["before"]["between_samples"]
+            self.assertAlmostEqual(missed["sampled"],0.)
+            self.assertAlmostEqual(missed["peak"],1.4)
+            self.assertFalse(result["after"]["between_samples"])

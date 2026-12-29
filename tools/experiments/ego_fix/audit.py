@@ -198,10 +198,14 @@ def check_grid(jetson, target, before, after, filename):
             require(curve.degree==3 and all(x<y for x,y in zip(curve.knots,curve.knots[1:])), "unexpected knot series")
             v = curve.derivative()
             acc = v.derivative()
-            # Linear acceleration on every span. For these simple uniform cubic
+            # Linear acceleration on every span. For these simple cubic
             # splines the maximum norm occurs at a boundary of a knot interval.
             amax = max(math.hypot(*p) for p in acc.points)
-            require(amax >= e["accel"]-1.e-8, "accelerations disagree")
+            sample_max = max(math.hypot(*vals) for _,_,_,vals in curve.samples())
+            knot_max = max(math.hypot(*acc.evaluate(t-curve.begin)) for t in curve.knots
+                           if curve.begin<=t<=curve.end)
+            require(abs(sample_max-e["accel"])<1.e-8 and abs(knot_max-amax)<1.e-8,
+                    "accelerations disagree")
             e["a_peak"] = amax
             # The convex hull of velocity control points certifies every
             # intermediate speed, even if a sample misses the actual peak.
@@ -248,6 +252,10 @@ def check_grid(jetson, target, before, after, filename):
                            latency_ms=median(q["elapsed_s"]*1000. for q in rows.values()),
                            duration_s=median(q["duration"] for q in rows.values() if "duration" in q),
                            peak_acceleration=max(q.get("a_peak",0.) for q in rows.values()),
+                           between_samples=[dict(distance=r["distance"],vx=r["vx"],
+                                                sampled=r["accel"],peak=r["a_peak"])
+                                            for r in rows.values() if r["result"]=="ok"
+                                            and r["accel"]<=LIMITS["acceleration_mps2"]<r["a_peak"]],
                            over_accel_only=sum(q["accel"]>1.2 and q["speed"]<=.95 and q["xy"]<=19. and q["z"]<=3.5 for q in limits))
     return info
 
@@ -414,8 +422,18 @@ def series(target, jetson):
         if selected[-1] is not seq[-1]:
             selected.append(seq[-1])
         return [[round(float(row[k]),6) if row[k] else None for k in keys] for row in selected]
-    geom = ["distance_m","start_vx_mps","before_a_peak","after_a_peak","before_duration","after_duration"]
+    geom = ["distance_m","start_vx_mps","before_a_peak","after_a_peak","before_duration","after_duration",
+            "before_accel","after_accel"]
+    case, = [r for r in readlog(jetson/"lengths-baseline-01"/"events.jsonl")
+             if r["event"]=="bench_curve" and r["distance"]==.28019 and r["vx"]==.05]
+    curve = BSpline(case["xyz"],case["knots"],case["degree"])
+    acc = curve.derivative().derivative()
+    points = sorted(set([i/1000. for i in range(850,1051,2)] +
+                        [k-curve.begin for k in curve.knots if .85<=k-curve.begin<=1.05]))
+    detail = [[round(t,8),round(math.hypot(*acc.evaluate(t)),8)] for t in points]
+    ticks = [[round(t,8),round(math.hypot(*a),8)] for t,_,_,a in curve.samples() if .85<=t<=1.05]
     return dict(grid=columns(target/"grid.csv",geom), lengths=columns(target/"lengths.csv",geom),
+                detail=detail, ticks=ticks,
                 track=columns(target/"example.csv",["s","x","y","old_x","old_y","new_x","new_y"]),
                 loop=columns(jetson/"loop-02"/"motion.csv",["t","x","y","vx","vy"],4))
 
