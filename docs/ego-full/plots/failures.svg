@@ -1,0 +1,95 @@
+<svg viewBox="0 0 1120 630" width="1120" height="630" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>失败发生在哪一步？</title><desc>每条横带只统计未成功的任务，按最后一条终止记录互斥分类。数字为回合数。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0.00" y="0.00" width="1120.00" height="630" rx="0" fill="#ffffff"/>
+<rect x="34.00" y="30.00" width="5.00" height="29" rx="0" fill="#00775f"/>
+<text x="53.00" y="54.00" font-size="26" font-weight="700" text-anchor="start" fill="#173338">失败发生在哪一步？</text>
+<text x="36.00" y="85.00" font-size="15" font-weight="400" text-anchor="start" fill="#50646b">每条横带只统计未成功的任务，按最后一条终止记录互斥分类。数字为回合数。</text>
+<line x1="36.00" y1="105.00" x2="1084.00" y2="105.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<rect x="36.00" y="129.00" width="13.00" height="13" rx="2" fill="#395979"/>
+<text x="55.00" y="141.00" font-size="13" font-weight="400" text-anchor="start" fill="#173338">局部规划中止</text>
+<rect x="167.00" y="129.00" width="13.00" height="13" rx="2" fill="#bb7030"/>
+<text x="186.00" y="141.00" font-size="13" font-weight="400" text-anchor="start" fill="#173338">触及预算</text>
+<rect x="298.00" y="129.00" width="13.00" height="13" rx="2" fill="#755483"/>
+<text x="317.00" y="141.00" font-size="13" font-weight="400" text-anchor="start" fill="#173338">回复校验失败</text>
+<rect x="429.00" y="129.00" width="13.00" height="13" rx="2" fill="#168475"/>
+<text x="448.00" y="141.00" font-size="13" font-weight="400" text-anchor="start" fill="#173338">无可用航点</text>
+<rect x="560.00" y="129.00" width="13.00" height="13" rx="2" fill="#ae4e61"/>
+<text x="579.00" y="141.00" font-size="13" font-weight="400" text-anchor="start" fill="#173338">范围外停止</text>
+<rect x="691.00" y="129.00" width="13.00" height="13" rx="2" fill="#7b2532"/>
+<text x="710.00" y="141.00" font-size="13" font-weight="400" text-anchor="start" fill="#173338">碰撞</text>
+<text x="36.00" y="200.00" font-size="16" font-weight="700" text-anchor="start" fill="#697779">离散 A4</text>
+<rect x="223.00" y="179.00" width="735.00" height="30" rx="2" fill="#edf3ef"/>
+<rect x="223.00" y="179.00" width="275.62" height="30" rx="0" fill="#bb7030"/>
+<text x="360.81" y="199.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">15</text>
+<rect x="498.62" y="179.00" width="183.75" height="30" rx="0" fill="#755483"/>
+<text x="590.50" y="199.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">10</text>
+<rect x="682.38" y="179.00" width="220.50" height="30" rx="0" fill="#168475"/>
+<text x="792.62" y="199.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">12</text>
+<rect x="902.88" y="179.00" width="55.12" height="30" rx="0" fill="#ae4e61"/>
+<text x="930.44" y="199.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="978.00" y="200.00" font-size="14" font-weight="400" text-anchor="start" fill="#173338">40 / 51 失败</text>
+<text x="36.00" y="260.00" font-size="16" font-weight="700" text-anchor="start" fill="#2b5381">A4-EGO</text>
+<rect x="223.00" y="239.00" width="735.00" height="30" rx="2" fill="#edf3ef"/>
+<rect x="223.00" y="239.00" width="350.00" height="30" rx="0" fill="#395979"/>
+<text x="398.00" y="259.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">20</text>
+<rect x="573.00" y="239.00" width="35.00" height="30" rx="0" fill="#bb7030"/>
+<text x="590.50" y="259.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<rect x="608.00" y="239.00" width="87.50" height="30" rx="0" fill="#755483"/>
+<text x="651.75" y="259.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="695.50" y="239.00" width="227.50" height="30" rx="0" fill="#168475"/>
+<text x="809.25" y="259.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">13</text>
+<rect x="923.00" y="239.00" width="35.00" height="30" rx="0" fill="#ae4e61"/>
+<text x="940.50" y="259.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="978.00" y="260.00" font-size="14" font-weight="400" text-anchor="start" fill="#173338">42 / 51 失败</text>
+<text x="36.00" y="320.00" font-size="16" font-weight="700" text-anchor="start" fill="#077563">P1-EGO</text>
+<rect x="223.00" y="299.00" width="735.00" height="30" rx="2" fill="#edf3ef"/>
+<rect x="223.00" y="299.00" width="386.84" height="30" rx="0" fill="#395979"/>
+<text x="416.42" y="319.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">20</text>
+<rect x="609.84" y="299.00" width="96.71" height="30" rx="0" fill="#bb7030"/>
+<text x="658.20" y="319.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="706.55" y="299.00" width="38.68" height="30" rx="0" fill="#755483"/>
+<text x="725.89" y="319.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<rect x="745.24" y="299.00" width="174.08" height="30" rx="0" fill="#168475"/>
+<text x="832.28" y="319.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">9</text>
+<rect x="919.32" y="299.00" width="38.68" height="30" rx="0" fill="#ae4e61"/>
+<text x="938.66" y="319.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="978.00" y="320.00" font-size="14" font-weight="400" text-anchor="start" fill="#173338">38 / 51 失败</text>
+<text x="36.00" y="380.00" font-size="16" font-weight="700" text-anchor="start" fill="#ac500b">P3-EGO</text>
+<rect x="223.00" y="359.00" width="735.00" height="30" rx="2" fill="#edf3ef"/>
+<rect x="223.00" y="359.00" width="508.85" height="30" rx="0" fill="#395979"/>
+<text x="477.42" y="379.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">27</text>
+<rect x="731.85" y="359.00" width="169.62" height="30" rx="0" fill="#168475"/>
+<text x="816.65" y="379.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">9</text>
+<rect x="901.46" y="359.00" width="56.54" height="30" rx="0" fill="#ae4e61"/>
+<text x="929.73" y="379.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="978.00" y="380.00" font-size="14" font-weight="400" text-anchor="start" fill="#173338">39 / 51 失败</text>
+<text x="36.00" y="440.00" font-size="16" font-weight="700" text-anchor="start" fill="#6951a2">P1 + B1</text>
+<rect x="223.00" y="419.00" width="735.00" height="30" rx="2" fill="#edf3ef"/>
+<rect x="223.00" y="419.00" width="459.38" height="30" rx="0" fill="#395979"/>
+<text x="452.69" y="439.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">25</text>
+<rect x="682.38" y="419.00" width="18.38" height="30" rx="0" fill="#bb7030"/>
+<text x="691.56" y="439.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<rect x="700.75" y="419.00" width="202.12" height="30" rx="0" fill="#168475"/>
+<text x="801.81" y="439.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">11</text>
+<rect x="902.88" y="419.00" width="18.38" height="30" rx="0" fill="#ae4e61"/>
+<text x="912.06" y="439.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<rect x="921.25" y="419.00" width="36.75" height="30" rx="0" fill="#7b2532"/>
+<text x="939.62" y="439.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="978.00" y="440.00" font-size="14" font-weight="400" text-anchor="start" fill="#173338">40 / 51 失败</text>
+<text x="36.00" y="500.00" font-size="16" font-weight="700" text-anchor="start" fill="#a83655">P1 + B9</text>
+<rect x="223.00" y="479.00" width="735.00" height="30" rx="2" fill="#edf3ef"/>
+<rect x="223.00" y="479.00" width="448.17" height="30" rx="0" fill="#395979"/>
+<text x="447.09" y="499.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">25</text>
+<rect x="671.17" y="479.00" width="35.85" height="30" rx="0" fill="#bb7030"/>
+<text x="689.10" y="499.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<rect x="707.02" y="479.00" width="179.27" height="30" rx="0" fill="#168475"/>
+<text x="796.66" y="499.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">10</text>
+<rect x="886.29" y="479.00" width="53.78" height="30" rx="0" fill="#ae4e61"/>
+<text x="913.18" y="499.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<rect x="940.07" y="479.00" width="17.93" height="30" rx="0" fill="#7b2532"/>
+<text x="949.04" y="499.00" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="978.00" y="500.00" font-size="14" font-weight="400" text-anchor="start" fill="#173338">41 / 51 失败</text>
+<line x1="36.00" y1="573.00" x2="1084.00" y2="573.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="606.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">同一组的横带宽度归一化为该组全部失败数。详细终止码、发生频数与原始证据见失败明细表。</text>
+</svg>

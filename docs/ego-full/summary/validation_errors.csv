@@ -1,0 +1,12 @@
+﻿arm,reason,n
+A4,unknown site,14
+A4,'list' object has no attribute 'get',4
+A4,invalid observation schema,3
+A4,Expecting value: line 1 column 2437 (char 2436),1
+P1,schema,9
+P1,empty,2
+P3,schema,1
+B1,schema,14
+B1,empty,2
+B9,schema,13
+B9,empty,1

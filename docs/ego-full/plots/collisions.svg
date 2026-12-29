@@ -1,0 +1,150 @@
+<svg viewBox="0 0 1120 698" width="1120" height="698" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>发生碰撞前，里程计位置离末段规划路线有多远？</title><desc>纵轴为机载里程计位置到最后一条样条折线的最短三维距离，单位为厘米。每一行独立显示同一量程。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0.00" y="0.00" width="1120.00" height="698" rx="0" fill="#ffffff"/>
+<rect x="34.00" y="30.00" width="5.00" height="29" rx="0" fill="#00775f"/>
+<text x="53.00" y="54.00" font-size="26" font-weight="700" text-anchor="start" fill="#173338">发生碰撞前，里程计位置离末段规划路线有多远？</text>
+<text x="36.00" y="85.00" font-size="15" font-weight="400" text-anchor="start" fill="#50646b">纵轴为机载里程计位置到最后一条样条折线的最短三维距离，单位为厘米。每一行独立显示同一量程。</text>
+<line x1="36.00" y1="105.00" x2="1084.00" y2="105.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="295.00" y="137.00" font-size="14" font-weight="600" text-anchor="middle" fill="#50646b">3 秒前</text>
+<text x="545.00" y="137.00" font-size="14" font-weight="600" text-anchor="middle" fill="#50646b">2 秒前</text>
+<text x="795.00" y="137.00" font-size="14" font-weight="600" text-anchor="middle" fill="#50646b">1 秒前</text>
+<text x="1045.00" y="137.00" font-size="14" font-weight="600" text-anchor="middle" fill="#50646b">碰撞</text>
+<text x="280.00" y="258.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">0</text>
+<line x1="295.00" y1="253.00" x2="1045.00" y2="253.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="280.00" y="211.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">4</text>
+<line x1="295.00" y1="206.00" x2="1045.00" y2="206.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="280.00" y="164.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">8</text>
+<line x1="295.00" y1="159.00" x2="1045.00" y2="159.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<line x1="295.00" y1="159.00" x2="295.00" y2="253.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="545.00" y1="159.00" x2="545.00" y2="253.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="795.00" y1="159.00" x2="795.00" y2="253.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="1045.00" y1="159.00" x2="1045.00" y2="253.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<polyline points="315.99,176.95 341.39,175.33 366.42,174.68 391.44,175.39 416.47,177.00 441.49,179.45 466.51,182.70 491.69,189.67 516.71,194.53 541.74,199.83 566.77,209.90 591.80,215.87 616.83,221.33 641.86,232.34 666.89,238.28 691.92,243.71 717.01,248.75 743.74,245.81 768.76,240.47 793.79,236.47 818.82,233.71 844.07,230.47 869.76,228.62 894.81,227.67 919.85,227.10 944.88,227.18 969.91,227.66 994.93,228.40 1019.96,230.34 1045.00,231.91" fill="none" stroke="#a83655" stroke-width="2.25" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="315.99" cy="176.95" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="341.39" cy="175.33" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="366.42" cy="174.68" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="391.44" cy="175.39" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="416.47" cy="177.00" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="441.49" cy="179.45" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="466.51" cy="182.70" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="491.69" cy="189.67" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="516.71" cy="194.53" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="541.74" cy="199.83" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="566.77" cy="209.90" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="591.80" cy="215.87" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="616.83" cy="221.33" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="641.86" cy="232.34" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="666.89" cy="238.28" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="691.92" cy="243.71" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="717.01" cy="248.75" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="743.74" cy="245.81" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="768.76" cy="240.47" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="793.79" cy="236.47" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="818.82" cy="233.71" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="844.07" cy="230.47" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="869.76" cy="228.62" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="894.81" cy="227.67" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="919.85" cy="227.10" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="944.88" cy="227.18" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="969.91" cy="227.66" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="994.93" cy="228.40" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="1019.96" cy="230.34" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="1045.00" cy="231.91" r="2.80" fill="#a83655" stroke="none" stroke-width="1"/>
+<circle cx="1045.00" cy="231.91" r="5.20" fill="#a83655" stroke="white" stroke-width="1.1"/>
+<text x="36.00" y="183.00" font-size="20" font-weight="700" text-anchor="start" fill="#a83655">B9-41</text>
+<text x="36.00" y="214.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">窗内最大  6.7 cm</text>
+<text x="36.00" y="241.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">末次采样  1.8 cm</text>
+<text x="280.00" y="414.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">0</text>
+<line x1="295.00" y1="409.00" x2="1045.00" y2="409.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="280.00" y="367.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">4</text>
+<line x1="295.00" y1="362.00" x2="1045.00" y2="362.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="280.00" y="320.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">8</text>
+<line x1="295.00" y1="315.00" x2="1045.00" y2="315.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<line x1="295.00" y1="315.00" x2="295.00" y2="409.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="545.00" y1="315.00" x2="545.00" y2="409.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="795.00" y1="315.00" x2="795.00" y2="409.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="1045.00" y1="315.00" x2="1045.00" y2="409.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<polyline points="318.43,361.45 343.45,360.04 368.48,357.63 393.50,356.51 418.53,355.68 443.57,354.68 468.60,354.37 493.80,354.35 518.82,354.62 543.85,355.27 568.88,356.51 593.90,358.33 618.92,359.88 643.95,363.17 668.97,365.48 694.18,368.08 719.21,372.22 744.24,376.78 769.30,378.60 794.33,384.33 819.36,387.80 844.39,393.42 869.42,395.78 894.46,396.81 919.48,395.49 944.51,392.99 969.55,389.66 994.94,382.93 1019.98,378.54 1045.00,373.99" fill="none" stroke="#6951a2" stroke-width="2.25" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="318.43" cy="361.45" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="343.45" cy="360.04" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="368.48" cy="357.63" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="393.50" cy="356.51" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="418.53" cy="355.68" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="443.57" cy="354.68" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="468.60" cy="354.37" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="493.80" cy="354.35" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="518.82" cy="354.62" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="543.85" cy="355.27" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="568.88" cy="356.51" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="593.90" cy="358.33" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="618.92" cy="359.88" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="643.95" cy="363.17" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="668.97" cy="365.48" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="694.18" cy="368.08" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="719.21" cy="372.22" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="744.24" cy="376.78" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="769.30" cy="378.60" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="794.33" cy="384.33" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="819.36" cy="387.80" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="844.39" cy="393.42" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="869.42" cy="395.78" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="894.46" cy="396.81" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="919.48" cy="395.49" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="944.51" cy="392.99" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="969.55" cy="389.66" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="994.94" cy="382.93" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="1019.98" cy="378.54" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="1045.00" cy="373.99" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="1045.00" cy="373.99" r="5.20" fill="#6951a2" stroke="white" stroke-width="1.1"/>
+<text x="36.00" y="339.00" font-size="20" font-weight="700" text-anchor="start" fill="#6951a2">B1-28</text>
+<text x="36.00" y="370.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">窗内最大  4.7 cm</text>
+<text x="36.00" y="397.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">末次采样  3.0 cm</text>
+<text x="280.00" y="570.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">0</text>
+<line x1="295.00" y1="565.00" x2="1045.00" y2="565.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="280.00" y="523.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">4</text>
+<line x1="295.00" y1="518.00" x2="1045.00" y2="518.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="280.00" y="476.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">8</text>
+<line x1="295.00" y1="471.00" x2="1045.00" y2="471.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<line x1="295.00" y1="471.00" x2="295.00" y2="565.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="545.00" y1="471.00" x2="545.00" y2="565.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="795.00" y1="471.00" x2="795.00" y2="565.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="1045.00" y1="471.00" x2="1045.00" y2="565.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 3"/>
+<polyline points="316.69,556.60 341.87,555.02 366.89,553.39 391.92,551.16 416.95,548.33 441.99,546.41 467.03,543.93 492.06,540.88 517.08,538.66 542.32,535.58 567.35,533.77 592.38,531.90 617.48,528.86 642.51,527.60 667.54,526.36 692.85,524.64 717.87,524.02 742.90,523.58 767.92,523.51 792.95,523.99 817.97,524.38 843.01,525.20 869.48,526.24 894.82,527.15 919.84,527.81 944.87,528.22 969.89,528.24 994.92,528.14 1019.98,528.03 1045.00,527.91" fill="none" stroke="#6951a2" stroke-width="2.25" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="316.69" cy="556.60" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="341.87" cy="555.02" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="366.89" cy="553.39" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="391.92" cy="551.16" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="416.95" cy="548.33" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="441.99" cy="546.41" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="467.03" cy="543.93" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="492.06" cy="540.88" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="517.08" cy="538.66" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="542.32" cy="535.58" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="567.35" cy="533.77" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="592.38" cy="531.90" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="617.48" cy="528.86" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="642.51" cy="527.60" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="667.54" cy="526.36" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="692.85" cy="524.64" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="717.87" cy="524.02" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="742.90" cy="523.58" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="767.92" cy="523.51" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="792.95" cy="523.99" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="817.97" cy="524.38" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="843.01" cy="525.20" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="869.48" cy="526.24" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="894.82" cy="527.15" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="919.84" cy="527.81" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="944.87" cy="528.22" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="969.89" cy="528.24" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="994.92" cy="528.14" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="1019.98" cy="528.03" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="1045.00" cy="527.91" r="2.80" fill="#6951a2" stroke="none" stroke-width="1"/>
+<circle cx="1045.00" cy="527.91" r="5.20" fill="#6951a2" stroke="white" stroke-width="1.1"/>
+<text x="36.00" y="495.00" font-size="20" font-weight="700" text-anchor="start" fill="#6951a2">B1-01</text>
+<text x="36.00" y="526.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">窗内最大  3.5 cm</text>
+<text x="36.00" y="553.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">末次采样  3.2 cm</text>
+<line x1="36.00" y1="641.00" x2="1084.00" y2="641.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="674.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">比较只用里程计与样条的空间几何，不表示同一时刻的跟踪误差、机体到障碍物的净空或碰撞对象。</text>
+</svg>

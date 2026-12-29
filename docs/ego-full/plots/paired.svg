@@ -1,0 +1,86 @@
+<svg viewBox="0 0 1120 630" width="1120" height="630" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>换方案后，哪些任务的结果发生了变化？</title><desc>左侧是改进组减去对照组的成功率差，线段是任务配对自助法 95% 区间。右侧给出同题胜负数。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0.00" y="0.00" width="1120.00" height="630" rx="0" fill="#ffffff"/>
+<rect x="34.00" y="30.00" width="5.00" height="29" rx="0" fill="#00775f"/>
+<text x="53.00" y="54.00" font-size="26" font-weight="700" text-anchor="start" fill="#173338">换方案后，哪些任务的结果发生了变化？</text>
+<text x="36.00" y="85.00" font-size="15" font-weight="400" text-anchor="start" fill="#50646b">左侧是改进组减去对照组的成功率差，线段是任务配对自助法 95% 区间。右侧给出同题胜负数。</text>
+<line x1="36.00" y1="105.00" x2="1084.00" y2="105.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="325.00" y="148.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">−20</text>
+<line x1="325.00" y1="164.00" x2="325.00" y2="552.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="422.50" y="148.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">−10</text>
+<line x1="422.50" y1="164.00" x2="422.50" y2="552.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="520.00" y="148.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">0</text>
+<line x1="520.00" y1="164.00" x2="520.00" y2="552.00" stroke="#173338" stroke-width="1.6" stroke-dasharray="none"/>
+<text x="617.50" y="148.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">+10</text>
+<line x1="617.50" y1="164.00" x2="617.50" y2="552.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="715.00" y="148.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">+20</text>
+<line x1="715.00" y1="164.00" x2="715.00" y2="552.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="148.00" font-size="14" font-weight="600" text-anchor="start" fill="#50646b">改进组   /   对照组</text>
+<text x="753.00" y="148.00" font-size="14" font-weight="600" text-anchor="start" fill="#50646b">差值</text>
+<text x="869.00" y="148.00" font-size="14" font-weight="600" text-anchor="start" fill="#50646b">新增</text>
+<text x="931.00" y="148.00" font-size="14" font-weight="600" text-anchor="start" fill="#50646b">失去</text>
+<text x="997.00" y="148.00" font-size="14" font-weight="600" text-anchor="start" fill="#50646b">校正 p</text>
+<text x="36.00" y="194.00" font-size="16" font-weight="700" text-anchor="start" fill="#2b5381">A4-EGO  /  离散 A4</text>
+<text x="36.00" y="214.00" font-size="13" font-weight="400" text-anchor="start" fill="#50646b">51 个配对任务</text>
+<line x1="367.06" y1="195.00" x2="596.47" y2="195.00" stroke="#2b5381" stroke-width="2.2" stroke-dasharray="none"/>
+<line x1="367.06" y1="190.00" x2="367.06" y2="200.00" stroke="#2b5381" stroke-width="2" stroke-dasharray="none"/>
+<line x1="596.47" y1="190.00" x2="596.47" y2="200.00" stroke="#2b5381" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="481.76" cy="195.00" r="6.80" fill="#2b5381" stroke="#fff" stroke-width="1.5"/>
+<text x="753.00" y="199.00" font-size="16" font-weight="700" text-anchor="start" fill="#2b5381">−3.9</text>
+<text x="871.00" y="199.00" font-size="16" font-weight="600" text-anchor="start" fill="#00775f">4</text>
+<text x="934.00" y="199.00" font-size="16" font-weight="600" text-anchor="start" fill="#cc582a">6</text>
+<text x="998.00" y="199.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">—</text>
+<text x="36.00" y="259.00" font-size="16" font-weight="700" text-anchor="start" fill="#077563">P1-EGO  /  A4-EGO</text>
+<text x="36.00" y="279.00" font-size="13" font-weight="400" text-anchor="start" fill="#50646b">51 个配对任务</text>
+<line x1="500.88" y1="260.00" x2="711.18" y2="260.00" stroke="#077563" stroke-width="2.2" stroke-dasharray="none"/>
+<line x1="500.88" y1="255.00" x2="500.88" y2="265.00" stroke="#077563" stroke-width="2" stroke-dasharray="none"/>
+<line x1="711.18" y1="255.00" x2="711.18" y2="265.00" stroke="#077563" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="596.47" cy="260.00" r="6.80" fill="#077563" stroke="#fff" stroke-width="1.5"/>
+<text x="753.00" y="264.00" font-size="16" font-weight="700" text-anchor="start" fill="#077563">+7.8</text>
+<text x="871.00" y="264.00" font-size="16" font-weight="600" text-anchor="start" fill="#00775f">6</text>
+<text x="934.00" y="264.00" font-size="16" font-weight="600" text-anchor="start" fill="#cc582a">2</text>
+<text x="998.00" y="264.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">0.867</text>
+<text x="36.00" y="324.00" font-size="16" font-weight="700" text-anchor="start" fill="#ac500b">P3-EGO  /  A4-EGO</text>
+<text x="36.00" y="344.00" font-size="13" font-weight="400" text-anchor="start" fill="#50646b">51 个配对任务</text>
+<line x1="462.65" y1="325.00" x2="692.06" y2="325.00" stroke="#ac500b" stroke-width="2.2" stroke-dasharray="none"/>
+<line x1="462.65" y1="320.00" x2="462.65" y2="330.00" stroke="#ac500b" stroke-width="2" stroke-dasharray="none"/>
+<line x1="692.06" y1="320.00" x2="692.06" y2="330.00" stroke="#ac500b" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="577.35" cy="325.00" r="6.80" fill="#ac500b" stroke="#fff" stroke-width="1.5"/>
+<text x="753.00" y="329.00" font-size="16" font-weight="700" text-anchor="start" fill="#ac500b">+5.9</text>
+<text x="871.00" y="329.00" font-size="16" font-weight="600" text-anchor="start" fill="#00775f">6</text>
+<text x="934.00" y="329.00" font-size="16" font-weight="600" text-anchor="start" fill="#cc582a">3</text>
+<text x="998.00" y="329.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">1.000</text>
+<text x="36.00" y="389.00" font-size="16" font-weight="700" text-anchor="start" fill="#ac500b">P3-EGO  /  P1-EGO</text>
+<text x="36.00" y="409.00" font-size="13" font-weight="400" text-anchor="start" fill="#50646b">51 个配对任务</text>
+<line x1="367.06" y1="390.00" x2="634.71" y2="390.00" stroke="#ac500b" stroke-width="2.2" stroke-dasharray="none"/>
+<line x1="367.06" y1="385.00" x2="367.06" y2="395.00" stroke="#ac500b" stroke-width="2" stroke-dasharray="none"/>
+<line x1="634.71" y1="385.00" x2="634.71" y2="395.00" stroke="#ac500b" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="500.88" cy="390.00" r="6.80" fill="#ac500b" stroke="#fff" stroke-width="1.5"/>
+<text x="753.00" y="394.00" font-size="16" font-weight="700" text-anchor="start" fill="#ac500b">−2.0</text>
+<text x="871.00" y="394.00" font-size="16" font-weight="600" text-anchor="start" fill="#00775f">5</text>
+<text x="934.00" y="394.00" font-size="16" font-weight="600" text-anchor="start" fill="#cc582a">6</text>
+<text x="998.00" y="394.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">1.000</text>
+<text x="36.00" y="454.00" font-size="16" font-weight="700" text-anchor="start" fill="#6951a2">P1 + B1  /  P1-EGO</text>
+<text x="36.00" y="474.00" font-size="13" font-weight="400" text-anchor="start" fill="#50646b">51 个配对任务</text>
+<line x1="367.06" y1="455.00" x2="577.35" y2="455.00" stroke="#6951a2" stroke-width="2.2" stroke-dasharray="none"/>
+<line x1="367.06" y1="450.00" x2="367.06" y2="460.00" stroke="#6951a2" stroke-width="2" stroke-dasharray="none"/>
+<line x1="577.35" y1="450.00" x2="577.35" y2="460.00" stroke="#6951a2" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="481.76" cy="455.00" r="6.80" fill="#6951a2" stroke="#fff" stroke-width="1.5"/>
+<text x="753.00" y="459.00" font-size="16" font-weight="700" text-anchor="start" fill="#6951a2">−3.9</text>
+<text x="871.00" y="459.00" font-size="16" font-weight="600" text-anchor="start" fill="#00775f">3</text>
+<text x="934.00" y="459.00" font-size="16" font-weight="600" text-anchor="start" fill="#cc582a">5</text>
+<text x="998.00" y="459.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">1.000</text>
+<text x="36.00" y="519.00" font-size="16" font-weight="700" text-anchor="start" fill="#a83655">P1 + B9  /  P1-EGO</text>
+<text x="36.00" y="539.00" font-size="13" font-weight="400" text-anchor="start" fill="#50646b">51 个配对任务</text>
+<line x1="347.94" y1="520.00" x2="577.35" y2="520.00" stroke="#a83655" stroke-width="2.2" stroke-dasharray="none"/>
+<line x1="347.94" y1="515.00" x2="347.94" y2="525.00" stroke="#a83655" stroke-width="2" stroke-dasharray="none"/>
+<line x1="577.35" y1="515.00" x2="577.35" y2="525.00" stroke="#a83655" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="462.65" cy="520.00" r="6.80" fill="#a83655" stroke="#fff" stroke-width="1.5"/>
+<text x="753.00" y="524.00" font-size="16" font-weight="700" text-anchor="start" fill="#a83655">−5.9</text>
+<text x="871.00" y="524.00" font-size="16" font-weight="600" text-anchor="start" fill="#00775f">3</text>
+<text x="934.00" y="524.00" font-size="16" font-weight="600" text-anchor="start" fill="#cc582a">6</text>
+<text x="998.00" y="524.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">1.000</text>
+<line x1="36.00" y1="573.00" x2="1084.00" y2="573.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="606.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">差值单位为百分点。精确双侧 McNemar 检验按阶段做 Holm 校正。离散与连续对照不参与校正。</text>
+</svg>

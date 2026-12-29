@@ -1,0 +1,1351 @@
+<svg viewBox="0 0 1120 602" width="1120" height="602" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>离起点越远，坐标偏差如何变化</title><desc>水平最大位移至少 5 米的 216 个计分回合。每个回合对应一对点，同一条实测轨迹使用两种坐标处理方式核对。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0.00" y="0.00" width="1120.00" height="602" rx="0" fill="#ffffff"/>
+<rect x="34.00" y="30.00" width="5.00" height="29" rx="0" fill="#00775f"/>
+<text x="53.00" y="54.00" font-size="26" font-weight="700" text-anchor="start" fill="#173338">离起点越远，坐标偏差如何变化</text>
+<text x="36.00" y="85.00" font-size="15" font-weight="400" text-anchor="start" fill="#50646b">水平最大位移至少 5 米的 216 个计分回合。每个回合对应一对点，同一条实测轨迹使用两种坐标处理方式核对。</text>
+<line x1="36.00" y1="105.00" x2="1084.00" y2="105.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="45.00" y="140.00" font-size="15" font-weight="600" text-anchor="start" fill="#173338">水平位置均方根误差（米）</text>
+<line x1="89.00" y1="466.00" x2="719.00" y2="466.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="76.00" y="471.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">0</text>
+<line x1="89.00" y1="174.00" x2="89.00" y2="469.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="89.00" y="491.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">0</text>
+<line x1="89.00" y1="407.60" x2="719.00" y2="407.60" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="76.00" y="412.60" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">3</text>
+<line x1="215.00" y1="174.00" x2="215.00" y2="469.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="215.00" y="491.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">16</text>
+<line x1="89.00" y1="349.20" x2="719.00" y2="349.20" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="76.00" y="354.20" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">6</text>
+<line x1="341.00" y1="174.00" x2="341.00" y2="469.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="341.00" y="491.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">32</text>
+<line x1="89.00" y1="290.80" x2="719.00" y2="290.80" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="76.00" y="295.80" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">9</text>
+<line x1="467.00" y1="174.00" x2="467.00" y2="469.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="467.00" y="491.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">48</text>
+<line x1="89.00" y1="232.40" x2="719.00" y2="232.40" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="76.00" y="237.40" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">12</text>
+<line x1="593.00" y1="174.00" x2="593.00" y2="469.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="593.00" y="491.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">64</text>
+<line x1="89.00" y1="174.00" x2="719.00" y2="174.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="76.00" y="179.00" font-size="14" font-weight="400" text-anchor="end" fill="#50646b">15</text>
+<line x1="719.00" y1="174.00" x2="719.00" y2="469.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 5"/>
+<text x="719.00" y="491.00" font-size="14" font-weight="400" text-anchor="middle" fill="#50646b">80</text>
+<text x="404.00" y="525.00" font-size="15" font-weight="500" text-anchor="middle" fill="#173338">相对起点的水平位移均方根值（米）</text>
+<line x1="89.00" y1="466.00" x2="719.00" y2="265.53" stroke="#173338" stroke-width="1.6" stroke-dasharray="5 5"/>
+<g opacity=".64">
+<g><title>A4-45 · 注册坐标 · 1.611 m</title>
+<circle cx="185.68" cy="434.64" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-45 · 注册坐标 · 1.896 m</title>
+<circle cx="204.57" cy="429.09" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-45 · 注册坐标 · 1.700 m</title>
+<circle cx="189.18" cy="432.90" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-29 · 注册坐标 · 4.847 m</title>
+<circle cx="381.32" cy="371.64" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-29 · 注册坐标 · 0.922 m</title>
+<circle cx="147.34" cy="448.04" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-29 · 注册坐标 · 1.041 m</title>
+<circle cx="152.15" cy="445.74" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-25 · 注册坐标 · 8.138 m</title>
+<circle cx="579.17" cy="307.59" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-25 · 注册坐标 · 0.483 m</title>
+<circle cx="118.30" cy="456.60" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-25 · 注册坐标 · 3.971 m</title>
+<circle cx="331.85" cy="388.69" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-23 · 注册坐标 · 5.125 m</title>
+<circle cx="400.20" cy="366.23" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-23 · 注册坐标 · 1.947 m</title>
+<circle cx="209.50" cy="428.09" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-23 · 注册坐标 · 1.916 m</title>
+<circle cx="208.29" cy="428.70" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-19 · 注册坐标 · 1.084 m</title>
+<circle cx="153.92" cy="444.89" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-19 · 注册坐标 · 3.663 m</title>
+<circle cx="311.08" cy="394.70" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-19 · 注册坐标 · 5.435 m</title>
+<circle cx="428.36" cy="360.20" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-11 · 注册坐标 · 1.967 m</title>
+<circle cx="209.06" cy="427.70" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-04 · 注册坐标 · 1.520 m</title>
+<circle cx="183.90" cy="436.41" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-04 · 注册坐标 · 1.485 m</title>
+<circle cx="180.19" cy="437.10" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-04 · 注册坐标 · 2.548 m</title>
+<circle cx="245.96" cy="416.40" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-26 · 注册坐标 · 0.625 m</title>
+<circle cx="127.35" cy="453.83" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-26 · 注册坐标 · 0.632 m</title>
+<circle cx="127.25" cy="453.70" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-16 · 注册坐标 · 0.387 m</title>
+<circle cx="112.21" cy="458.47" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-16 · 注册坐标 · 2.568 m</title>
+<circle cx="252.27" cy="416.01" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-16 · 注册坐标 · 6.606 m</title>
+<circle cx="493.53" cy="337.41" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-21 · 注册坐标 · 1.537 m</title>
+<circle cx="183.36" cy="436.07" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-21 · 注册坐标 · 2.973 m</title>
+<circle cx="270.84" cy="408.12" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-21 · 注册坐标 · 3.177 m</title>
+<circle cx="281.65" cy="404.15" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-12 · 注册坐标 · 7.052 m</title>
+<circle cx="519.58" cy="328.72" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-12 · 注册坐标 · 3.186 m</title>
+<circle cx="283.14" cy="403.98" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-12 · 注册坐标 · 3.650 m</title>
+<circle cx="311.18" cy="394.94" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-03 · 注册坐标 · 2.062 m</title>
+<circle cx="211.28" cy="425.86" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-03 · 注册坐标 · 2.395 m</title>
+<circle cx="231.90" cy="419.38" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-03 · 注册坐标 · 2.736 m</title>
+<circle cx="252.93" cy="412.74" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-39 · 注册坐标 · 7.871 m</title>
+<circle cx="565.70" cy="312.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-39 · 注册坐标 · 1.701 m</title>
+<circle cx="191.00" cy="432.88" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-39 · 注册坐标 · 1.873 m</title>
+<circle cx="205.21" cy="429.55" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-38 · 注册坐标 · 2.573 m</title>
+<circle cx="241.95" cy="415.91" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-38 · 注册坐标 · 2.522 m</title>
+<circle cx="241.11" cy="416.91" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-38 · 注册坐标 · 3.648 m</title>
+<circle cx="315.44" cy="394.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-10 · 注册坐标 · 3.630 m</title>
+<circle cx="313.94" cy="395.35" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-10 · 注册坐标 · 5.048 m</title>
+<circle cx="400.46" cy="367.73" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-10 · 注册坐标 · 7.859 m</title>
+<circle cx="572.86" cy="313.01" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-24 · 注册坐标 · 3.815 m</title>
+<circle cx="324.06" cy="391.73" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-24 · 注册坐标 · 4.165 m</title>
+<circle cx="340.86" cy="384.93" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-24 · 注册坐标 · 3.670 m</title>
+<circle cx="311.96" cy="394.56" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-35 · 注册坐标 · 3.517 m</title>
+<circle cx="305.69" cy="397.54" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-35 · 注册坐标 · 5.093 m</title>
+<circle cx="398.75" cy="366.85" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-35 · 注册坐标 · 7.036 m</title>
+<circle cx="527.26" cy="329.02" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-00 · 注册坐标 · 4.230 m</title>
+<circle cx="356.63" cy="383.65" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-00 · 注册坐标 · 3.301 m</title>
+<circle cx="295.62" cy="401.75" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-00 · 注册坐标 · 1.605 m</title>
+<circle cx="188.97" cy="434.75" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-43 · 注册坐标 · 4.629 m</title>
+<circle cx="379.96" cy="375.89" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-43 · 注册坐标 · 4.558 m</title>
+<circle cx="369.34" cy="377.28" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-43 · 注册坐标 · 6.629 m</title>
+<circle cx="490.89" cy="336.96" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-18 · 注册坐标 · 1.935 m</title>
+<circle cx="207.42" cy="428.33" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-18 · 注册坐标 · 3.237 m</title>
+<circle cx="284.15" cy="402.98" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-18 · 注册坐标 · 1.117 m</title>
+<circle cx="159.46" cy="444.26" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-33 · 注册坐标 · 3.100 m</title>
+<circle cx="280.71" cy="405.65" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-33 · 注册坐标 · 1.683 m</title>
+<circle cx="192.33" cy="433.24" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-33 · 注册坐标 · 2.037 m</title>
+<circle cx="211.98" cy="426.35" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-49 · 注册坐标 · 1.871 m</title>
+<circle cx="206.34" cy="429.57" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-49 · 注册坐标 · 2.139 m</title>
+<circle cx="218.64" cy="424.36" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-41 · 注册坐标 · 0.975 m</title>
+<circle cx="202.57" cy="447.03" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-41 · 注册坐标 · 0.463 m</title>
+<circle cx="174.09" cy="456.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-41 · 注册坐标 · 2.184 m</title>
+<circle cx="386.60" cy="423.48" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-30 · 注册坐标 · 1.164 m</title>
+<circle cx="160.38" cy="443.35" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-30 · 注册坐标 · 1.175 m</title>
+<circle cx="160.40" cy="443.13" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-30 · 注册坐标 · 1.313 m</title>
+<circle cx="170.86" cy="440.45" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-28 · 注册坐标 · 3.090 m</title>
+<circle cx="277.02" cy="405.84" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-28 · 注册坐标 · 2.129 m</title>
+<circle cx="219.97" cy="424.55" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-28 · 注册坐标 · 5.249 m</title>
+<circle cx="409.11" cy="363.83" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-20 · 注册坐标 · 2.999 m</title>
+<circle cx="269.70" cy="407.62" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-20 · 注册坐标 · 2.016 m</title>
+<circle cx="210.26" cy="426.76" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-20 · 注册坐标 · 1.848 m</title>
+<circle cx="200.74" cy="430.03" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-46 · 注册坐标 · 5.104 m</title>
+<circle cx="400.69" cy="366.63" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-46 · 注册坐标 · 4.923 m</title>
+<circle cx="387.84" cy="370.17" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-46 · 注册坐标 · 4.172 m</title>
+<circle cx="347.39" cy="384.78" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-32 · 注册坐标 · 3.179 m</title>
+<circle cx="279.91" cy="404.12" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-32 · 注册坐标 · 4.339 m</title>
+<circle cx="352.96" cy="381.54" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-32 · 注册坐标 · 4.914 m</title>
+<circle cx="395.93" cy="370.34" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-44 · 注册坐标 · 1.775 m</title>
+<circle cx="195.76" cy="431.44" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-44 · 注册坐标 · 5.672 m</title>
+<circle cx="436.16" cy="355.59" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-44 · 注册坐标 · 5.807 m</title>
+<circle cx="438.24" cy="352.96" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-50 · 注册坐标 · 1.896 m</title>
+<circle cx="205.57" cy="429.09" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-50 · 注册坐标 · 7.972 m</title>
+<circle cx="584.49" cy="310.82" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-50 · 注册坐标 · 0.519 m</title>
+<circle cx="118.78" cy="455.89" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-48 · 注册坐标 · 3.842 m</title>
+<circle cx="321.73" cy="391.20" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-48 · 注册坐标 · 6.011 m</title>
+<circle cx="452.07" cy="348.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-48 · 注册坐标 · 2.764 m</title>
+<circle cx="259.17" cy="412.20" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-02 · 注册坐标 · 6.809 m</title>
+<circle cx="513.69" cy="333.46" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-02 · 注册坐标 · 3.006 m</title>
+<circle cx="274.36" cy="407.49" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-02 · 注册坐标 · 3.248 m</title>
+<circle cx="286.42" cy="402.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-27 · 注册坐标 · 1.888 m</title>
+<circle cx="206.53" cy="429.26" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-27 · 注册坐标 · 7.574 m</title>
+<circle cx="545.36" cy="318.56" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-27 · 注册坐标 · 3.563 m</title>
+<circle cx="308.81" cy="396.64" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-37 · 注册坐标 · 0.480 m</title>
+<circle cx="117.42" cy="456.66" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-37 · 注册坐标 · 0.495 m</title>
+<circle cx="118.71" cy="456.37" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-05 · 注册坐标 · 2.845 m</title>
+<circle cx="260.07" cy="410.61" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-05 · 注册坐标 · 1.614 m</title>
+<circle cx="187.84" cy="434.59" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-05 · 注册坐标 · 1.112 m</title>
+<circle cx="156.98" cy="444.36" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-34 · 注册坐标 · 0.577 m</title>
+<circle cx="123.61" cy="454.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-34 · 注册坐标 · 0.623 m</title>
+<circle cx="126.55" cy="453.88" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-34 · 注册坐标 · 0.635 m</title>
+<circle cx="125.86" cy="453.65" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-06 · 注册坐标 · 0.716 m</title>
+<circle cx="133.21" cy="452.06" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-06 · 注册坐标 · 2.744 m</title>
+<circle cx="255.67" cy="412.58" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-06 · 注册坐标 · 2.897 m</title>
+<circle cx="263.36" cy="409.60" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-08 · 注册坐标 · 3.951 m</title>
+<circle cx="328.57" cy="389.09" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-08 · 注册坐标 · 3.957 m</title>
+<circle cx="343.54" cy="388.97" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-08 · 注册坐标 · 4.540 m</title>
+<circle cx="378.77" cy="377.61" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-14 · 注册坐标 · 1.505 m</title>
+<circle cx="184.73" cy="436.70" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-14 · 注册坐标 · 0.430 m</title>
+<circle cx="115.14" cy="457.64" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-14 · 注册坐标 · 4.061 m</title>
+<circle cx="337.67" cy="386.95" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-15 · 注册坐标 · 7.777 m</title>
+<circle cx="563.82" cy="314.61" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-15 · 注册坐标 · 4.220 m</title>
+<circle cx="344.02" cy="383.86" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-15 · 注册坐标 · 3.200 m</title>
+<circle cx="284.24" cy="403.71" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-17 · 注册坐标 · 3.894 m</title>
+<circle cx="323.74" cy="390.19" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-17 · 注册坐标 · 1.626 m</title>
+<circle cx="190.49" cy="434.35" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-17 · 注册坐标 · 1.436 m</title>
+<circle cx="179.69" cy="438.04" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-47 · 注册坐标 · 4.870 m</title>
+<circle cx="380.05" cy="371.21" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-47 · 注册坐标 · 3.856 m</title>
+<circle cx="328.01" cy="390.93" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-47 · 注册坐标 · 2.451 m</title>
+<circle cx="242.30" cy="418.28" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-01 · 注册坐标 · 2.046 m</title>
+<circle cx="216.71" cy="426.17" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-01 · 注册坐标 · 1.358 m</title>
+<circle cx="171.40" cy="439.56" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-01 · 注册坐标 · 1.472 m</title>
+<circle cx="178.16" cy="437.34" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-07 · 注册坐标 · 3.629 m</title>
+<circle cx="313.91" cy="395.36" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-07 · 注册坐标 · 3.457 m</title>
+<circle cx="304.28" cy="398.71" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-07 · 注册坐标 · 4.802 m</title>
+<circle cx="387.85" cy="372.51" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-40 · 注册坐标 · 3.013 m</title>
+<circle cx="278.08" cy="407.35" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-40 · 注册坐标 · 2.252 m</title>
+<circle cx="226.85" cy="422.16" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-40 · 注册坐标 · 2.253 m</title>
+<circle cx="229.60" cy="422.14" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-45 · 注册坐标 · 1.624 m</title>
+<circle cx="185.19" cy="434.39" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-45 · 注册坐标 · 1.764 m</title>
+<circle cx="194.79" cy="431.66" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-29 · 注册坐标 · 1.218 m</title>
+<circle cx="163.38" cy="442.28" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-29 · 注册坐标 · 1.482 m</title>
+<circle cx="178.35" cy="437.15" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-25 · 注册坐标 · 3.926 m</title>
+<circle cx="333.79" cy="389.57" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-25 · 注册坐标 · 0.581 m</title>
+<circle cx="122.94" cy="454.69" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-23 · 注册坐标 · 3.855 m</title>
+<circle cx="327.17" cy="390.95" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-23 · 注册坐标 · 7.318 m</title>
+<circle cx="537.76" cy="323.55" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-19 · 注册坐标 · 6.071 m</title>
+<circle cx="450.62" cy="347.81" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-19 · 注册坐标 · 1.604 m</title>
+<circle cx="186.49" cy="434.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-04 · 注册坐标 · 3.322 m</title>
+<circle cx="296.71" cy="401.32" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-04 · 注册坐标 · 3.709 m</title>
+<circle cx="319.00" cy="393.79" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-26 · 注册坐标 · 0.651 m</title>
+<circle cx="129.11" cy="453.34" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-26 · 注册坐标 · 0.622 m</title>
+<circle cx="127.34" cy="453.90" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-16 · 注册坐标 · 2.808 m</title>
+<circle cx="258.62" cy="411.34" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-16 · 注册坐标 · 4.784 m</title>
+<circle cx="389.87" cy="372.88" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-21 · 注册坐标 · 5.317 m</title>
+<circle cx="415.52" cy="362.49" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-21 · 注册坐标 · 3.165 m</title>
+<circle cx="285.48" cy="404.40" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-12 · 注册坐标 · 2.201 m</title>
+<circle cx="220.88" cy="423.15" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-12 · 注册坐标 · 5.376 m</title>
+<circle cx="413.70" cy="361.35" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-03 · 注册坐标 · 2.908 m</title>
+<circle cx="261.95" cy="409.39" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-03 · 注册坐标 · 4.220 m</title>
+<circle cx="347.43" cy="383.85" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-39 · 注册坐标 · 2.314 m</title>
+<circle cx="233.04" cy="420.95" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-39 · 注册坐标 · 1.840 m</title>
+<circle cx="202.40" cy="430.18" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-38 · 注册坐标 · 3.748 m</title>
+<circle cx="310.51" cy="393.04" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-38 · 注册坐标 · 2.609 m</title>
+<circle cx="250.06" cy="415.22" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-10 · 注册坐标 · 2.746 m</title>
+<circle cx="259.89" cy="412.55" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-24 · 注册坐标 · 2.845 m</title>
+<circle cx="263.98" cy="410.62" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-24 · 注册坐标 · 9.769 m</title>
+<circle cx="674.79" cy="275.83" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-35 · 注册坐标 · 2.851 m</title>
+<circle cx="257.22" cy="410.51" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-35 · 注册坐标 · 3.296 m</title>
+<circle cx="294.20" cy="401.85" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-00 · 注册坐标 · 3.043 m</title>
+<circle cx="275.42" cy="406.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-00 · 注册坐标 · 7.383 m</title>
+<circle cx="550.47" cy="322.27" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-43 · 注册坐标 · 3.635 m</title>
+<circle cx="307.51" cy="395.24" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-43 · 注册坐标 · 3.293 m</title>
+<circle cx="289.76" cy="401.90" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-18 · 注册坐标 · 2.516 m</title>
+<circle cx="243.55" cy="417.01" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-18 · 注册坐标 · 2.230 m</title>
+<circle cx="219.85" cy="422.60" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-33 · 注册坐标 · 1.308 m</title>
+<circle cx="167.75" cy="440.54" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-33 · 注册坐标 · 2.880 m</title>
+<circle cx="263.26" cy="409.94" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-49 · 注册坐标 · 2.003 m</title>
+<circle cx="212.74" cy="427.00" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-41 · 注册坐标 · 0.836 m</title>
+<circle cx="259.73" cy="449.73" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-41 · 注册坐标 · 0.461 m</title>
+<circle cx="151.24" cy="457.02" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-30 · 注册坐标 · 1.240 m</title>
+<circle cx="165.19" cy="441.85" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-30 · 注册坐标 · 1.138 m</title>
+<circle cx="159.75" cy="443.85" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-28 · 注册坐标 · 3.539 m</title>
+<circle cx="304.01" cy="397.11" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-28 · 注册坐标 · 2.183 m</title>
+<circle cx="222.15" cy="423.51" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-20 · 注册坐标 · 1.847 m</title>
+<circle cx="201.66" cy="430.04" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-20 · 注册坐标 · 1.797 m</title>
+<circle cx="199.28" cy="431.03" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-46 · 注册坐标 · 1.154 m</title>
+<circle cx="159.42" cy="443.54" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-46 · 注册坐标 · 2.891 m</title>
+<circle cx="267.06" cy="409.73" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-32 · 注册坐标 · 4.307 m</title>
+<circle cx="347.10" cy="382.16" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-32 · 注册坐标 · 4.098 m</title>
+<circle cx="340.09" cy="386.23" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-44 · 注册坐标 · 4.363 m</title>
+<circle cx="348.95" cy="381.07" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-44 · 注册坐标 · 1.746 m</title>
+<circle cx="192.45" cy="432.02" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-50 · 注册坐标 · 2.259 m</title>
+<circle cx="230.34" cy="422.03" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-50 · 注册坐标 · 2.796 m</title>
+<circle cx="260.54" cy="411.56" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-48 · 注册坐标 · 2.065 m</title>
+<circle cx="214.12" cy="425.80" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-48 · 注册坐标 · 6.746 m</title>
+<circle cx="494.27" cy="334.68" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-02 · 注册坐标 · 3.032 m</title>
+<circle cx="274.73" cy="406.98" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-02 · 注册坐标 · 3.317 m</title>
+<circle cx="295.59" cy="401.44" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-27 · 注册坐标 · 4.893 m</title>
+<circle cx="389.46" cy="370.76" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-27 · 注册坐标 · 1.798 m</title>
+<circle cx="199.54" cy="430.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-37 · 注册坐标 · 0.755 m</title>
+<circle cx="134.96" cy="451.30" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-37 · 注册坐标 · 1.321 m</title>
+<circle cx="169.58" cy="440.28" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-05 · 注册坐标 · 1.861 m</title>
+<circle cx="201.03" cy="429.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-05 · 注册坐标 · 1.176 m</title>
+<circle cx="161.71" cy="443.12" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-34 · 注册坐标 · 0.617 m</title>
+<circle cx="126.46" cy="453.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-34 · 注册坐标 · 0.622 m</title>
+<circle cx="126.51" cy="453.89" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-06 · 注册坐标 · 0.577 m</title>
+<circle cx="124.38" cy="454.77" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-06 · 注册坐标 · 1.182 m</title>
+<circle cx="162.26" cy="442.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-08 · 注册坐标 · 4.048 m</title>
+<circle cx="328.34" cy="387.20" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-08 · 注册坐标 · 4.611 m</title>
+<circle cx="379.25" cy="376.24" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-14 · 注册坐标 · 4.431 m</title>
+<circle cx="375.36" cy="379.75" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-14 · 注册坐标 · 4.452 m</title>
+<circle cx="359.51" cy="379.33" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-15 · 注册坐标 · 3.657 m</title>
+<circle cx="312.75" cy="394.81" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-15 · 注册坐标 · 2.833 m</title>
+<circle cx="259.53" cy="410.85" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-17 · 注册坐标 · 2.727 m</title>
+<circle cx="258.19" cy="412.91" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-17 · 注册坐标 · 6.732 m</title>
+<circle cx="497.01" cy="334.95" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-47 · 注册坐标 · 1.733 m</title>
+<circle cx="194.90" cy="432.27" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-47 · 注册坐标 · 1.539 m</title>
+<circle cx="182.10" cy="436.04" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-01 · 注册坐标 · 1.220 m</title>
+<circle cx="164.50" cy="442.25" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-01 · 注册坐标 · 2.220 m</title>
+<circle cx="222.49" cy="422.78" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-07 · 注册坐标 · 2.797 m</title>
+<circle cx="263.89" cy="411.56" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-07 · 注册坐标 · 4.059 m</title>
+<circle cx="335.31" cy="386.99" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-40 · 注册坐标 · 2.200 m</title>
+<circle cx="221.11" cy="423.17" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-40 · 注册坐标 · 5.212 m</title>
+<circle cx="401.36" cy="364.54" r="3.35" fill="#cc582a" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+</g>
+<g opacity=".64">
+<g><title>A4-45 · 相对位移 · 0.069 m</title>
+<circle cx="185.68" cy="464.65" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-45 · 相对位移 · 0.074 m</title>
+<circle cx="204.57" cy="464.57" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-45 · 相对位移 · 0.085 m</title>
+<circle cx="189.18" cy="464.35" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-29 · 相对位移 · 0.090 m</title>
+<circle cx="381.32" cy="464.25" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-29 · 相对位移 · 0.066 m</title>
+<circle cx="147.34" cy="464.71" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-29 · 相对位移 · 0.059 m</title>
+<circle cx="152.15" cy="464.86" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-25 · 相对位移 · 0.102 m</title>
+<circle cx="579.17" cy="464.01" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-25 · 相对位移 · 0.047 m</title>
+<circle cx="118.30" cy="465.09" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-25 · 相对位移 · 0.127 m</title>
+<circle cx="331.85" cy="463.52" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-23 · 相对位移 · 0.104 m</title>
+<circle cx="400.20" cy="463.97" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-23 · 相对位移 · 0.088 m</title>
+<circle cx="209.50" cy="464.28" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-23 · 相对位移 · 0.089 m</title>
+<circle cx="208.29" cy="464.28" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-19 · 相对位移 · 0.062 m</title>
+<circle cx="153.92" cy="464.79" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-19 · 相对位移 · 0.061 m</title>
+<circle cx="311.08" cy="464.81" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-19 · 相对位移 · 0.083 m</title>
+<circle cx="428.36" cy="464.38" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-11 · 相对位移 · 0.070 m</title>
+<circle cx="209.06" cy="464.63" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-04 · 相对位移 · 0.076 m</title>
+<circle cx="183.90" cy="464.52" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-04 · 相对位移 · 0.067 m</title>
+<circle cx="180.19" cy="464.69" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-04 · 相对位移 · 0.083 m</title>
+<circle cx="245.96" cy="464.38" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-26 · 相对位移 · 0.060 m</title>
+<circle cx="127.35" cy="464.84" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-26 · 相对位移 · 0.059 m</title>
+<circle cx="127.25" cy="464.85" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-16 · 相对位移 · 0.049 m</title>
+<circle cx="112.21" cy="465.05" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-16 · 相对位移 · 0.075 m</title>
+<circle cx="252.27" cy="464.54" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-16 · 相对位移 · 0.094 m</title>
+<circle cx="493.53" cy="464.17" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-21 · 相对位移 · 0.064 m</title>
+<circle cx="183.36" cy="464.76" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-21 · 相对位移 · 0.086 m</title>
+<circle cx="270.84" cy="464.32" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-21 · 相对位移 · 0.064 m</title>
+<circle cx="281.65" cy="464.75" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-12 · 相对位移 · 0.158 m</title>
+<circle cx="519.58" cy="462.92" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-12 · 相对位移 · 0.103 m</title>
+<circle cx="283.14" cy="464.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-12 · 相对位移 · 0.126 m</title>
+<circle cx="311.18" cy="463.54" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-03 · 相对位移 · 0.059 m</title>
+<circle cx="211.28" cy="464.86" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-03 · 相对位移 · 0.061 m</title>
+<circle cx="231.90" cy="464.81" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-03 · 相对位移 · 0.059 m</title>
+<circle cx="252.93" cy="464.84" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-39 · 相对位移 · 0.177 m</title>
+<circle cx="565.70" cy="462.56" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-39 · 相对位移 · 0.071 m</title>
+<circle cx="191.00" cy="464.62" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-39 · 相对位移 · 0.076 m</title>
+<circle cx="205.21" cy="464.52" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-38 · 相对位移 · 0.098 m</title>
+<circle cx="241.95" cy="464.10" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-38 · 相对位移 · 0.084 m</title>
+<circle cx="241.11" cy="464.36" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-38 · 相对位移 · 0.087 m</title>
+<circle cx="315.44" cy="464.31" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-10 · 相对位移 · 0.103 m</title>
+<circle cx="313.94" cy="464.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-10 · 相对位移 · 0.141 m</title>
+<circle cx="400.46" cy="463.26" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-10 · 相对位移 · 0.119 m</title>
+<circle cx="572.86" cy="463.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-24 · 相对位移 · 0.120 m</title>
+<circle cx="324.06" cy="463.66" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-24 · 相对位移 · 0.129 m</title>
+<circle cx="340.86" cy="463.49" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-24 · 相对位移 · 0.127 m</title>
+<circle cx="311.96" cy="463.53" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-35 · 相对位移 · 0.115 m</title>
+<circle cx="305.69" cy="463.77" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-35 · 相对位移 · 0.101 m</title>
+<circle cx="398.75" cy="464.03" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-35 · 相对位移 · 0.178 m</title>
+<circle cx="527.26" cy="462.54" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-00 · 相对位移 · 0.120 m</title>
+<circle cx="356.63" cy="463.66" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-00 · 相对位移 · 0.099 m</title>
+<circle cx="295.62" cy="464.07" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-00 · 相对位移 · 0.087 m</title>
+<circle cx="188.97" cy="464.31" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-43 · 相对位移 · 0.114 m</title>
+<circle cx="379.96" cy="463.78" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-43 · 相对位移 · 0.117 m</title>
+<circle cx="369.34" cy="463.72" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-43 · 相对位移 · 0.076 m</title>
+<circle cx="490.89" cy="464.53" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-18 · 相对位移 · 0.068 m</title>
+<circle cx="207.42" cy="464.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-18 · 相对位移 · 0.086 m</title>
+<circle cx="284.15" cy="464.32" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-18 · 相对位移 · 0.065 m</title>
+<circle cx="159.46" cy="464.74" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-33 · 相对位移 · 0.092 m</title>
+<circle cx="280.71" cy="464.21" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-33 · 相对位移 · 0.076 m</title>
+<circle cx="192.33" cy="464.53" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-33 · 相对位移 · 0.081 m</title>
+<circle cx="211.98" cy="464.42" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-49 · 相对位移 · 0.084 m</title>
+<circle cx="206.34" cy="464.36" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-49 · 相对位移 · 0.077 m</title>
+<circle cx="218.64" cy="464.50" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-41 · 相对位移 · 0.056 m</title>
+<circle cx="202.57" cy="464.90" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-41 · 相对位移 · 0.056 m</title>
+<circle cx="174.09" cy="464.90" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-41 · 相对位移 · 0.072 m</title>
+<circle cx="386.60" cy="464.61" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-30 · 相对位移 · 0.062 m</title>
+<circle cx="160.38" cy="464.79" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-30 · 相对位移 · 0.066 m</title>
+<circle cx="160.40" cy="464.72" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-30 · 相对位移 · 0.071 m</title>
+<circle cx="170.86" cy="464.62" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-28 · 相对位移 · 0.104 m</title>
+<circle cx="277.02" cy="463.97" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-28 · 相对位移 · 0.097 m</title>
+<circle cx="219.97" cy="464.10" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-28 · 相对位移 · 0.153 m</title>
+<circle cx="409.11" cy="463.03" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-20 · 相对位移 · 0.103 m</title>
+<circle cx="269.70" cy="464.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-20 · 相对位移 · 0.085 m</title>
+<circle cx="210.26" cy="464.35" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-20 · 相对位移 · 0.088 m</title>
+<circle cx="200.74" cy="464.28" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-46 · 相对位移 · 0.089 m</title>
+<circle cx="400.69" cy="464.26" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-46 · 相对位移 · 0.117 m</title>
+<circle cx="387.84" cy="463.72" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-46 · 相对位移 · 0.071 m</title>
+<circle cx="347.39" cy="464.61" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-32 · 相对位移 · 0.070 m</title>
+<circle cx="279.91" cy="464.64" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-32 · 相对位移 · 0.081 m</title>
+<circle cx="352.96" cy="464.42" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-32 · 相对位移 · 0.085 m</title>
+<circle cx="395.93" cy="464.34" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-44 · 相对位移 · 0.068 m</title>
+<circle cx="195.76" cy="464.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-44 · 相对位移 · 0.152 m</title>
+<circle cx="436.16" cy="463.04" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-44 · 相对位移 · 0.072 m</title>
+<circle cx="438.24" cy="464.59" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-50 · 相对位移 · 0.069 m</title>
+<circle cx="205.57" cy="464.66" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-50 · 相对位移 · 0.173 m</title>
+<circle cx="584.49" cy="462.63" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-50 · 相对位移 · 0.050 m</title>
+<circle cx="118.78" cy="465.02" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-48 · 相对位移 · 0.094 m</title>
+<circle cx="321.73" cy="464.16" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-48 · 相对位移 · 0.068 m</title>
+<circle cx="452.07" cy="464.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-48 · 相对位移 · 0.099 m</title>
+<circle cx="259.17" cy="464.08" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-02 · 相对位移 · 0.079 m</title>
+<circle cx="513.69" cy="464.47" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-02 · 相对位移 · 0.093 m</title>
+<circle cx="274.36" cy="464.20" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-02 · 相对位移 · 0.066 m</title>
+<circle cx="286.42" cy="464.72" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-27 · 相对位移 · 0.070 m</title>
+<circle cx="206.53" cy="464.64" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-27 · 相对位移 · 0.188 m</title>
+<circle cx="545.36" cy="462.34" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-27 · 相对位移 · 0.120 m</title>
+<circle cx="308.81" cy="463.66" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-37 · 相对位移 · 0.051 m</title>
+<circle cx="117.42" cy="465.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-37 · 相对位移 · 0.049 m</title>
+<circle cx="118.71" cy="465.04" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-05 · 相对位移 · 0.077 m</title>
+<circle cx="260.07" cy="464.50" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-05 · 相对位移 · 0.080 m</title>
+<circle cx="187.84" cy="464.45" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-05 · 相对位移 · 0.070 m</title>
+<circle cx="156.98" cy="464.63" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-34 · 相对位移 · 0.047 m</title>
+<circle cx="123.61" cy="465.08" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-34 · 相对位移 · 0.044 m</title>
+<circle cx="126.55" cy="465.15" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-34 · 相对位移 · 0.047 m</title>
+<circle cx="125.86" cy="465.08" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-06 · 相对位移 · 0.061 m</title>
+<circle cx="133.21" cy="464.81" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-06 · 相对位移 · 0.091 m</title>
+<circle cx="255.67" cy="464.24" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-06 · 相对位移 · 0.095 m</title>
+<circle cx="263.36" cy="464.15" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-08 · 相对位移 · 0.103 m</title>
+<circle cx="328.57" cy="464.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-08 · 相对位移 · 0.110 m</title>
+<circle cx="343.54" cy="463.85" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-08 · 相对位移 · 0.104 m</title>
+<circle cx="378.77" cy="463.98" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-14 · 相对位移 · 0.057 m</title>
+<circle cx="184.73" cy="464.89" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-14 · 相对位移 · 0.052 m</title>
+<circle cx="115.14" cy="465.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-14 · 相对位移 · 0.073 m</title>
+<circle cx="337.67" cy="464.58" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-15 · 相对位移 · 0.203 m</title>
+<circle cx="563.82" cy="462.06" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-15 · 相对位移 · 0.077 m</title>
+<circle cx="344.02" cy="464.50" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-15 · 相对位移 · 0.095 m</title>
+<circle cx="284.24" cy="464.14" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-17 · 相对位移 · 0.073 m</title>
+<circle cx="323.74" cy="464.58" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-17 · 相对位移 · 0.068 m</title>
+<circle cx="190.49" cy="464.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-17 · 相对位移 · 0.069 m</title>
+<circle cx="179.69" cy="464.66" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-47 · 相对位移 · 0.146 m</title>
+<circle cx="380.05" cy="463.15" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-47 · 相对位移 · 0.105 m</title>
+<circle cx="328.01" cy="463.97" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-47 · 相对位移 · 0.102 m</title>
+<circle cx="242.30" cy="464.02" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-01 · 相对位移 · 0.085 m</title>
+<circle cx="216.71" cy="464.34" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-01 · 相对位移 · 0.062 m</title>
+<circle cx="171.40" cy="464.79" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-01 · 相对位移 · 0.070 m</title>
+<circle cx="178.16" cy="464.64" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-07 · 相对位移 · 0.093 m</title>
+<circle cx="313.91" cy="464.19" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-07 · 相对位移 · 0.088 m</title>
+<circle cx="304.28" cy="464.28" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-07 · 相对位移 · 0.124 m</title>
+<circle cx="387.85" cy="463.58" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P1-40 · 相对位移 · 0.098 m</title>
+<circle cx="278.08" cy="464.10" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>A4-40 · 相对位移 · 0.061 m</title>
+<circle cx="226.85" cy="464.81" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>P3-40 · 相对位移 · 0.062 m</title>
+<circle cx="229.60" cy="464.79" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-45 · 相对位移 · 0.071 m</title>
+<circle cx="185.19" cy="464.62" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-45 · 相对位移 · 0.074 m</title>
+<circle cx="194.79" cy="464.55" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-29 · 相对位移 · 0.062 m</title>
+<circle cx="163.38" cy="464.79" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-29 · 相对位移 · 0.063 m</title>
+<circle cx="178.35" cy="464.77" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-25 · 相对位移 · 0.092 m</title>
+<circle cx="333.79" cy="464.22" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-25 · 相对位移 · 0.048 m</title>
+<circle cx="122.94" cy="465.06" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-23 · 相对位移 · 0.102 m</title>
+<circle cx="327.17" cy="464.01" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-23 · 相对位移 · 0.149 m</title>
+<circle cx="537.76" cy="463.10" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-19 · 相对位移 · 0.126 m</title>
+<circle cx="450.62" cy="463.54" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-19 · 相对位移 · 0.066 m</title>
+<circle cx="186.49" cy="464.72" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-04 · 相对位移 · 0.096 m</title>
+<circle cx="296.71" cy="464.13" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-04 · 相对位移 · 0.110 m</title>
+<circle cx="319.00" cy="463.86" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-26 · 相对位移 · 0.055 m</title>
+<circle cx="129.11" cy="464.93" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-26 · 相对位移 · 0.055 m</title>
+<circle cx="127.34" cy="464.93" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-16 · 相对位移 · 0.061 m</title>
+<circle cx="258.62" cy="464.82" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-16 · 相对位移 · 0.155 m</title>
+<circle cx="389.87" cy="462.98" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-21 · 相对位移 · 0.099 m</title>
+<circle cx="415.52" cy="464.08" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-21 · 相对位移 · 0.102 m</title>
+<circle cx="285.48" cy="464.02" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-12 · 相对位移 · 0.080 m</title>
+<circle cx="220.88" cy="464.45" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-12 · 相对位移 · 0.162 m</title>
+<circle cx="413.70" cy="462.86" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-03 · 相对位移 · 0.063 m</title>
+<circle cx="261.95" cy="464.78" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-03 · 相对位移 · 0.074 m</title>
+<circle cx="347.43" cy="464.57" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-39 · 相对位移 · 0.058 m</title>
+<circle cx="233.04" cy="464.87" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-39 · 相对位移 · 0.066 m</title>
+<circle cx="202.40" cy="464.72" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-38 · 相对位移 · 0.071 m</title>
+<circle cx="310.51" cy="464.61" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-38 · 相对位移 · 0.104 m</title>
+<circle cx="250.06" cy="463.98" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-10 · 相对位移 · 0.090 m</title>
+<circle cx="259.89" cy="464.25" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-24 · 相对位移 · 0.073 m</title>
+<circle cx="263.98" cy="464.59" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-24 · 相对位移 · 0.075 m</title>
+<circle cx="674.79" cy="464.55" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-35 · 相对位移 · 0.093 m</title>
+<circle cx="257.22" cy="464.20" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-35 · 相对位移 · 0.078 m</title>
+<circle cx="294.20" cy="464.48" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-00 · 相对位移 · 0.097 m</title>
+<circle cx="275.42" cy="464.11" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-00 · 相对位移 · 0.194 m</title>
+<circle cx="550.47" cy="462.23" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-43 · 相对位移 · 0.098 m</title>
+<circle cx="307.51" cy="464.09" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-43 · 相对位移 · 0.109 m</title>
+<circle cx="289.76" cy="463.88" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-18 · 相对位移 · 0.072 m</title>
+<circle cx="243.55" cy="464.60" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-18 · 相对位移 · 0.078 m</title>
+<circle cx="219.85" cy="464.48" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-33 · 相对位移 · 0.075 m</title>
+<circle cx="167.75" cy="464.54" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-33 · 相对位移 · 0.080 m</title>
+<circle cx="263.26" cy="464.45" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-49 · 相对位移 · 0.085 m</title>
+<circle cx="212.74" cy="464.35" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-41 · 相对位移 · 0.083 m</title>
+<circle cx="259.73" cy="464.39" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-41 · 相对位移 · 0.052 m</title>
+<circle cx="151.24" cy="465.00" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-30 · 相对位移 · 0.064 m</title>
+<circle cx="165.19" cy="464.75" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-30 · 相对位移 · 0.064 m</title>
+<circle cx="159.75" cy="464.75" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-28 · 相对位移 · 0.120 m</title>
+<circle cx="304.01" cy="463.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-28 · 相对位移 · 0.084 m</title>
+<circle cx="222.15" cy="464.37" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-20 · 相对位移 · 0.095 m</title>
+<circle cx="201.66" cy="464.15" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-20 · 相对位移 · 0.093 m</title>
+<circle cx="199.28" cy="464.19" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-46 · 相对位移 · 0.065 m</title>
+<circle cx="159.42" cy="464.73" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-46 · 相对位移 · 0.084 m</title>
+<circle cx="267.06" cy="464.37" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-32 · 相对位移 · 0.073 m</title>
+<circle cx="347.10" cy="464.58" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-32 · 相对位移 · 0.075 m</title>
+<circle cx="340.09" cy="464.54" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-44 · 相对位移 · 0.070 m</title>
+<circle cx="348.95" cy="464.65" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-44 · 相对位移 · 0.082 m</title>
+<circle cx="192.45" cy="464.39" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-50 · 相对位移 · 0.072 m</title>
+<circle cx="230.34" cy="464.60" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-50 · 相对位移 · 0.081 m</title>
+<circle cx="260.54" cy="464.42" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-48 · 相对位移 · 0.070 m</title>
+<circle cx="214.12" cy="464.64" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-48 · 相对位移 · 0.120 m</title>
+<circle cx="494.27" cy="463.66" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-02 · 相对位移 · 0.089 m</title>
+<circle cx="274.73" cy="464.27" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-02 · 相对位移 · 0.110 m</title>
+<circle cx="295.59" cy="463.86" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-27 · 相对位移 · 0.139 m</title>
+<circle cx="389.46" cy="463.30" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-27 · 相对位移 · 0.075 m</title>
+<circle cx="199.54" cy="464.55" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-37 · 相对位移 · 0.050 m</title>
+<circle cx="134.96" cy="465.02" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-37 · 相对位移 · 0.057 m</title>
+<circle cx="169.58" cy="464.89" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-05 · 相对位移 · 0.090 m</title>
+<circle cx="201.03" cy="464.25" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-05 · 相对位移 · 0.068 m</title>
+<circle cx="161.71" cy="464.68" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-34 · 相对位移 · 0.043 m</title>
+<circle cx="126.46" cy="465.16" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-34 · 相对位移 · 0.042 m</title>
+<circle cx="126.51" cy="465.19" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-06 · 相对位移 · 0.055 m</title>
+<circle cx="124.38" cy="464.93" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-06 · 相对位移 · 0.070 m</title>
+<circle cx="162.26" cy="464.64" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-08 · 相对位移 · 0.077 m</title>
+<circle cx="328.34" cy="464.51" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-08 · 相对位移 · 0.080 m</title>
+<circle cx="379.25" cy="464.43" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-14 · 相对位移 · 0.120 m</title>
+<circle cx="375.36" cy="463.67" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-14 · 相对位移 · 0.065 m</title>
+<circle cx="359.51" cy="464.73" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-15 · 相对位移 · 0.115 m</title>
+<circle cx="312.75" cy="463.77" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-15 · 相对位移 · 0.082 m</title>
+<circle cx="259.53" cy="464.40" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-17 · 相对位移 · 0.068 m</title>
+<circle cx="258.19" cy="464.68" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-17 · 相对位移 · 0.144 m</title>
+<circle cx="497.01" cy="463.19" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-47 · 相对位移 · 0.083 m</title>
+<circle cx="194.90" cy="464.38" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-47 · 相对位移 · 0.078 m</title>
+<circle cx="182.10" cy="464.48" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-01 · 相对位移 · 0.074 m</title>
+<circle cx="164.50" cy="464.57" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-01 · 相对位移 · 0.087 m</title>
+<circle cx="222.49" cy="464.31" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-07 · 相对位移 · 0.100 m</title>
+<circle cx="263.89" cy="464.05" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-07 · 相对位移 · 0.132 m</title>
+<circle cx="335.31" cy="463.42" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B1-40 · 相对位移 · 0.053 m</title>
+<circle cx="221.11" cy="464.97" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+<g><title>B9-40 · 相对位移 · 0.111 m</title>
+<circle cx="401.36" cy="463.83" r="3.35" fill="#00775f" stroke="#ffffff" stroke-width="0.5"/>
+</g>
+</g>
+<rect x="757.00" y="140.00" width="325.00" height="376" rx="12" fill="#f2f6f3"/>
+<text x="783.00" y="178.00" font-size="17" font-weight="700" text-anchor="start" fill="#173338">各回合的误差中位数</text>
+<circle cx="787.00" cy="214.00" r="5.00" fill="#cc582a" stroke="none" stroke-width="1"/>
+<text x="801.00" y="219.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">导航实际使用的注册坐标</text>
+<text x="782.00" y="259.00" font-size="27" font-weight="700" text-anchor="start" fill="#cc582a">2.780 m</text>
+<circle cx="787.00" cy="312.00" r="5.00" fill="#00775f" stroke="none" stroke-width="1"/>
+<text x="801.00" y="317.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">仅比较里程计相对位移</text>
+<text x="782.00" y="357.00" font-size="27" font-weight="700" text-anchor="start" fill="#00775f">0.081 m</text>
+<line x1="782.00" y1="389.00" x2="1054.00" y2="389.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<line x1="782.00" y1="420.00" x2="813.00" y2="420.00" stroke="#173338" stroke-width="1.7" stroke-dasharray="5 5"/>
+<text x="824.00" y="425.00" font-size="15" font-weight="600" text-anchor="start" fill="#173338">纯旋转的理论参考</text>
+<text x="782.00" y="459.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">取注册角绝对值中位数 7.38°</text>
+<text x="782.00" y="487.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">每偏离起点 10 米约差 1.29 米</text>
+<line x1="36.00" y1="545.00" x2="1084.00" y2="545.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="578.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">相对位移以首帧对齐。虚线只描述几何关系。图中数值用于离线诊断，未修改导航、目标判定或任何回合的得分。</text>
+</svg>

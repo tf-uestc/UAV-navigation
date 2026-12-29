@@ -1,0 +1,344 @@
+<svg viewBox="0 0 1120 635" width="1120" height="635" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>B9 检查了哪些脱困方向？</title><desc>俯视图，每个点代表一条备选路线的终点。颜色表示整条路线的检查结果。两圈半径分别为 2.4 米、4.8 米。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0.00" y="0.00" width="1120.00" height="635" rx="0" fill="#ffffff"/>
+<rect x="34.00" y="30.00" width="5.00" height="29" rx="0" fill="#00775f"/>
+<text x="53.00" y="54.00" font-size="26" font-weight="700" text-anchor="start" fill="#173338">B9 检查了哪些脱困方向？</text>
+<text x="36.00" y="85.00" font-size="15" font-weight="400" text-anchor="start" fill="#50646b">俯视图，每个点代表一条备选路线的终点。颜色表示整条路线的检查结果。两圈半径分别为 2.4 米、4.8 米。</text>
+<line x1="36.00" y1="105.00" x2="1084.00" y2="105.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<circle cx="59.00" cy="135.00" r="6.00" fill="#a63348" stroke="none" stroke-width="1"/>
+<text x="72.00" y="140.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">路径有障碍</text>
+<circle cx="238.00" cy="135.00" r="6.00" fill="#cd761a" stroke="none" stroke-width="1"/>
+<text x="251.00" y="140.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">进入膨胀区</text>
+<circle cx="417.00" cy="135.00" r="6.00" fill="#356b99" stroke="none" stroke-width="1"/>
+<text x="430.00" y="140.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">观测不足</text>
+<circle cx="596.00" cy="135.00" r="6.00" fill="#7761a3" stroke="none" stroke-width="1"/>
+<text x="609.00" y="140.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">近期访问过</text>
+<circle cx="775.00" cy="135.00" r="6.00" fill="#50646b" stroke="none" stroke-width="1"/>
+<text x="788.00" y="140.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">其他拒绝</text>
+<circle cx="954.00" cy="135.00" r="6.00" fill="#00775f" stroke="none" stroke-width="1"/>
+<text x="967.00" y="140.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">可行</text>
+<text x="210.67" y="189.00" font-size="18" font-weight="700" text-anchor="middle" fill="#173338">第 11 题   ·   第 2 次观测</text>
+<circle cx="210.67" cy="355.00" r="61.00" fill="none" stroke="#d8e2dd" stroke-width="1.2"/>
+<circle cx="210.67" cy="355.00" r="122.00" fill="none" stroke="#d8e2dd" stroke-width="1.2"/>
+<line x1="76.67" y1="355.00" x2="344.67" y2="355.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="210.67" y1="221.00" x2="210.67" y2="489.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="210.67" y="215.00" font-size="13" font-weight="400" text-anchor="middle" fill="#50646b">北</text>
+<text x="359.67" y="360.00" font-size="13" font-weight="400" text-anchor="middle" fill="#50646b">东</text>
+<circle cx="210.67" cy="355.00" r="5.00" fill="#173338" stroke="none" stroke-width="1"/>
+<g><title>R1-00 · 路径有障碍</title>
+<circle cx="259.64" cy="391.37" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-01 · 路径有障碍</title>
+<circle cx="269.83" cy="369.86" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-02 · 路径有障碍</title>
+<circle cx="271.01" cy="346.09" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-03 · 路径有障碍</title>
+<circle cx="263.01" cy="323.67" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-04 · 路径有障碍</title>
+<circle cx="247.03" cy="306.03" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-05 · 路径有障碍</title>
+<circle cx="225.52" cy="295.84" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-06 · 路径有障碍</title>
+<circle cx="201.75" cy="294.65" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-07 · 路径有障碍</title>
+<circle cx="179.34" cy="302.66" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-08 · 路径有障碍</title>
+<circle cx="161.69" cy="318.63" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-09 · 路径有障碍</title>
+<circle cx="151.50" cy="340.14" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-10 · 路径有障碍</title>
+<circle cx="150.32" cy="363.91" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-11 · 路径有障碍</title>
+<circle cx="158.33" cy="386.33" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-12 · 路径有障碍</title>
+<circle cx="174.30" cy="403.97" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-13 · 路径有障碍</title>
+<circle cx="195.81" cy="414.16" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-14 · 路径有障碍</title>
+<circle cx="219.58" cy="415.35" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-15 · 路径有障碍</title>
+<circle cx="242.00" cy="407.34" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-00 · 路径有障碍</title>
+<circle cx="308.61" cy="427.73" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-01 · 路径有障碍</title>
+<circle cx="328.99" cy="384.71" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-02 · 路径有障碍</title>
+<circle cx="331.36" cy="337.17" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-03 · 路径有障碍</title>
+<circle cx="315.35" cy="292.34" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-04 · 路径有障碍</title>
+<circle cx="283.40" cy="257.05" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-05 · 路径有障碍</title>
+<circle cx="240.38" cy="236.67" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-06 · 路径有障碍</title>
+<circle cx="192.84" cy="234.31" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-07 · 路径有障碍</title>
+<circle cx="148.01" cy="250.32" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-08 · 路径有障碍</title>
+<circle cx="112.72" cy="282.27" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-09 · 路径有障碍</title>
+<circle cx="92.34" cy="325.29" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-10 · 路径有障碍</title>
+<circle cx="89.98" cy="372.83" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-11 · 路径有障碍</title>
+<circle cx="105.99" cy="417.66" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-12 · 路径有障碍</title>
+<circle cx="137.93" cy="452.95" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-13 · 路径有障碍</title>
+<circle cx="180.95" cy="473.33" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-14 · 路径有障碍</title>
+<circle cx="228.50" cy="475.69" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-15 · 路径有障碍</title>
+<circle cx="273.32" cy="459.68" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<text x="210.67" y="517.00" font-size="17" font-weight="600" text-anchor="middle" fill="#173338">脱困路线通过 0 / 32</text>
+<text x="210.67" y="547.00" font-size="15" font-weight="600" text-anchor="middle" fill="#50646b">未继续移动</text>
+<line x1="385.33" y1="166.00" x2="385.33" y2="555.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="560.00" y="189.00" font-size="18" font-weight="700" text-anchor="middle" fill="#173338">第 26 题   ·   第 3 次观测</text>
+<circle cx="560.00" cy="355.00" r="61.00" fill="none" stroke="#d8e2dd" stroke-width="1.2"/>
+<circle cx="560.00" cy="355.00" r="122.00" fill="none" stroke="#d8e2dd" stroke-width="1.2"/>
+<line x1="426.00" y1="355.00" x2="694.00" y2="355.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="560.00" y1="221.00" x2="560.00" y2="489.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="560.00" y="215.00" font-size="13" font-weight="400" text-anchor="middle" fill="#50646b">北</text>
+<text x="709.00" y="360.00" font-size="13" font-weight="400" text-anchor="middle" fill="#50646b">东</text>
+<circle cx="560.00" cy="355.00" r="5.00" fill="#173338" stroke="none" stroke-width="1"/>
+<g><title>R1-00 · 进入膨胀区</title>
+<circle cx="540.09" cy="297.34" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-01 · 进入膨胀区</title>
+<circle cx="519.54" cy="309.35" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-02 · 进入膨胀区</title>
+<circle cx="505.15" cy="328.31" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-03 · 进入膨胀区</title>
+<circle cx="499.11" cy="351.33" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-04 · 进入膨胀区</title>
+<circle cx="502.34" cy="374.91" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-05 · 进入膨胀区</title>
+<circle cx="514.35" cy="395.46" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-06 · 观测不足</title>
+<circle cx="533.31" cy="409.85" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-07 · 进入膨胀区</title>
+<circle cx="556.33" cy="415.89" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-08 · 进入膨胀区</title>
+<circle cx="579.91" cy="412.66" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-09 · 路径有障碍</title>
+<circle cx="600.46" cy="400.65" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-10 · 进入膨胀区</title>
+<circle cx="614.85" cy="381.69" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-11 · 进入膨胀区</title>
+<circle cx="620.89" cy="358.67" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-12 · 进入膨胀区</title>
+<circle cx="617.66" cy="335.09" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-13 · 进入膨胀区</title>
+<circle cx="605.65" cy="314.54" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-14 · 进入膨胀区</title>
+<circle cx="586.69" cy="300.15" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-15 · 进入膨胀区</title>
+<circle cx="563.67" cy="294.11" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-00 · 路径有障碍</title>
+<circle cx="520.17" cy="239.68" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-01 · 进入膨胀区</title>
+<circle cx="479.07" cy="263.70" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-02 · 进入膨胀区</title>
+<circle cx="450.30" cy="301.62" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-03 · 进入膨胀区</title>
+<circle cx="438.22" cy="347.67" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-04 · 进入膨胀区</title>
+<circle cx="444.68" cy="394.83" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-05 · 进入膨胀区</title>
+<circle cx="468.70" cy="435.93" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-06 · 观测不足</title>
+<circle cx="506.62" cy="464.70" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-07 · 进入膨胀区</title>
+<circle cx="552.67" cy="476.78" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-08 · 进入膨胀区</title>
+<circle cx="599.83" cy="470.32" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-09 · 路径有障碍</title>
+<circle cx="640.93" cy="446.30" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-10 · 观测不足</title>
+<circle cx="669.70" cy="408.38" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-11 · 路径有障碍</title>
+<circle cx="681.78" cy="362.33" r="7.40" fill="#a63348" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-12 · 进入膨胀区</title>
+<circle cx="675.32" cy="315.17" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-13 · 进入膨胀区</title>
+<circle cx="651.30" cy="274.07" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-14 · 观测不足</title>
+<circle cx="613.38" cy="245.30" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-15 · 进入膨胀区</title>
+<circle cx="567.33" cy="233.22" r="7.40" fill="#cd761a" stroke="#fff" stroke-width="1.2"/>
+</g>
+<text x="560.00" y="517.00" font-size="17" font-weight="600" text-anchor="middle" fill="#173338">脱困路线通过 0 / 32</text>
+<text x="560.00" y="547.00" font-size="15" font-weight="600" text-anchor="middle" fill="#50646b">未继续移动</text>
+<line x1="734.67" y1="166.00" x2="734.67" y2="555.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="909.33" y="189.00" font-size="18" font-weight="700" text-anchor="middle" fill="#173338">第 07 题   ·   第 3 次观测</text>
+<circle cx="909.33" cy="355.00" r="61.00" fill="none" stroke="#d8e2dd" stroke-width="1.2"/>
+<circle cx="909.33" cy="355.00" r="122.00" fill="none" stroke="#d8e2dd" stroke-width="1.2"/>
+<line x1="775.33" y1="355.00" x2="1043.33" y2="355.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="909.33" y1="221.00" x2="909.33" y2="489.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="909.33" y="215.00" font-size="13" font-weight="400" text-anchor="middle" fill="#50646b">北</text>
+<text x="1058.33" y="360.00" font-size="13" font-weight="400" text-anchor="middle" fill="#50646b">东</text>
+<circle cx="909.33" cy="355.00" r="5.00" fill="#173338" stroke="none" stroke-width="1"/>
+<g><title>R1-00 · 通过</title>
+<circle cx="942.15" cy="406.42" r="11.00" fill="none" stroke="#173338" stroke-width="2"/>
+<circle cx="942.15" cy="406.42" r="7.40" fill="#00775f" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-01 · 通过</title>
+<circle cx="959.33" cy="389.94" r="7.40" fill="#00775f" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-02 · 观测不足</title>
+<circle cx="968.90" cy="368.15" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-03 · 观测不足</title>
+<circle cx="969.40" cy="344.35" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-04 · 通过</title>
+<circle cx="960.75" cy="322.18" r="7.40" fill="#00775f" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-05 · 通过</title>
+<circle cx="944.28" cy="305.00" r="7.40" fill="#00775f" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-06 · 观测不足</title>
+<circle cx="922.48" cy="295.43" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-07 · 观测不足</title>
+<circle cx="898.69" cy="294.94" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-08 · 观测不足</title>
+<circle cx="876.51" cy="303.58" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-09 · 观测不足</title>
+<circle cx="859.33" cy="320.06" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-10 · 观测不足</title>
+<circle cx="849.77" cy="341.85" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-11 · 观测不足</title>
+<circle cx="849.27" cy="365.65" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-12 · 通过</title>
+<circle cx="857.92" cy="387.82" r="7.40" fill="#00775f" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-13 · 通过</title>
+<circle cx="874.39" cy="405.00" r="7.40" fill="#00775f" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-14 · 观测不足</title>
+<circle cx="896.18" cy="414.57" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R1-15 · 观测不足</title>
+<circle cx="919.98" cy="415.06" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-00 · 观测不足</title>
+<circle cx="974.98" cy="457.84" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-01 · 观测不足</title>
+<circle cx="1009.33" cy="424.89" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-02 · 观测不足</title>
+<circle cx="1028.47" cy="381.30" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-03 · 观测不足</title>
+<circle cx="1029.46" cy="333.71" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-04 · 观测不足</title>
+<circle cx="1012.17" cy="289.36" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-05 · 观测不足</title>
+<circle cx="979.22" cy="255.00" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-06 · 观测不足</title>
+<circle cx="935.63" cy="235.87" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-07 · 观测不足</title>
+<circle cx="888.04" cy="234.87" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-08 · 观测不足</title>
+<circle cx="843.69" cy="252.16" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-09 · 观测不足</title>
+<circle cx="809.33" cy="285.11" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-10 · 观测不足</title>
+<circle cx="790.20" cy="328.70" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-11 · 观测不足</title>
+<circle cx="789.21" cy="376.29" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-12 · 观测不足</title>
+<circle cx="806.50" cy="420.64" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-13 · 观测不足</title>
+<circle cx="839.45" cy="455.00" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-14 · 观测不足</title>
+<circle cx="883.03" cy="474.13" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<g><title>R2-15 · 观测不足</title>
+<circle cx="930.63" cy="475.13" r="7.40" fill="#356b99" stroke="#fff" stroke-width="1.2"/>
+</g>
+<text x="909.33" y="517.00" font-size="17" font-weight="600" text-anchor="middle" fill="#173338">脱困路线通过 6 / 32</text>
+<text x="909.33" y="547.00" font-size="15" font-weight="600" text-anchor="middle" fill="#00775f">派发移动指令</text>
+<line x1="36.00" y1="578.00" x2="1084.00" y2="578.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="611.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">中心为当次观测位置。选中的脱困点带有深色外圈。图中使用导航估计坐标，没有实飞的路线不计入里程。</text>
+</svg>

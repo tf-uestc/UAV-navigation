@@ -1,0 +1,61 @@
+<svg viewBox="0 0 1120 626" width="1120" height="626" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>任务 29  ·  FoodCart</title><desc>停在范围内，也可能走了远路  /  俯视轨迹，单位为米，北向朝上</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0.00" y="0.00" width="1120.00" height="626" rx="0" fill="#ffffff"/>
+<rect x="34.00" y="30.00" width="5.00" height="29" rx="0" fill="#00775f"/>
+<text x="53.00" y="54.00" font-size="26" font-weight="700" text-anchor="start" fill="#173338">任务 29  ·  FoodCart</text>
+<text x="36.00" y="85.00" font-size="15" font-weight="400" text-anchor="start" fill="#50646b">停在范围内，也可能走了远路  /  俯视轨迹，单位为米，北向朝上</text>
+<line x1="36.00" y1="105.00" x2="1084.00" y2="105.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<rect x="36.00" y="122.00" width="600.00" height="414" rx="6" fill="#f4f7f4"/>
+<line x1="80.27" y1="122.00" x2="80.27" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="153.20" y1="122.00" x2="153.20" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="226.14" y1="122.00" x2="226.14" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="36.00" y1="468.65" x2="636.00" y2="468.65" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="299.07" y1="122.00" x2="299.07" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="36.00" y1="395.71" x2="636.00" y2="395.71" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="372.01" y1="122.00" x2="372.01" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="36.00" y1="322.78" x2="636.00" y2="322.78" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="444.95" y1="122.00" x2="444.95" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="36.00" y1="249.84" x2="636.00" y2="249.84" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="517.88" y1="122.00" x2="517.88" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="36.00" y1="176.90" x2="636.00" y2="176.90" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<line x1="590.82" y1="122.00" x2="590.82" y2="536.00" stroke="#dce6df" stroke-width="1" stroke-dasharray="none"/>
+<g fill-opacity=".10" stroke-dasharray="5 3">
+<circle cx="337.00" cy="292.87" r="145.87" fill="#00775f" stroke="#00775f" stroke-width="1.4"/>
+</g>
+<line x1="332.00" y1="292.87" x2="342.00" y2="292.87" stroke="#00775f" stroke-width="2" stroke-dasharray="none"/>
+<line x1="337.00" y1="287.87" x2="337.00" y2="297.87" stroke="#00775f" stroke-width="2" stroke-dasharray="none"/>
+<polyline points="230.86,181.29 230.08,181.81 229.22,179.84 232.05,181.59 230.63,181.55 227.57,184.93 217.34,192.70 218.84,191.37 218.41,192.82 205.44,202.96 206.99,202.45 200.52,207.95 202.58,206.03 203.58,206.76 202.28,207.84 203.14,206.42 204.63,208.19 215.50,218.26 213.85,216.81 214.58,217.11 215.98,218.29 220.16,221.83 220.57,222.20 227.87,230.38 226.44,228.68 227.55,228.75 230.27,230.77 239.46,240.93 237.85,239.05 238.85,239.57 241.34,241.41 251.12,251.16 249.36,249.33 250.99,249.15 255.06,252.13 262.40,261.19 261.75,259.54 269.70,267.18 267.62,265.08 267.89,265.05" fill="none" stroke="#2b5381" stroke-width="3" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="267.89" cy="265.05" r="5.50" fill="#2b5381" stroke="#fff" stroke-width="1.4"/>
+<polyline points="230.82,181.28 231.45,179.61 230.91,182.00 230.64,181.09 234.85,181.47 247.59,187.69 245.45,186.86 246.44,186.25 252.69,188.17 253.12,188.32 262.55,192.17 261.46,191.02 271.20,194.23 268.45,193.42 269.02,193.11 272.04,196.69 277.25,208.25 276.19,206.30 277.45,206.90 284.95,221.43 284.01,219.62 285.41,220.41 292.78,235.16 291.68,233.20 292.87,234.01 300.58,248.57 299.58,246.54 300.44,246.86 301.83,248.94 308.37,262.03 307.34,260.20 308.70,261.35 316.20,275.44 315.19,273.50 316.45,273.76 318.77,276.81 324.00,288.91 323.00,286.93 324.14,287.84 331.97,302.18 330.95,300.27 331.63,300.52 333.42,302.64 339.71,315.35 338.85,313.86 339.96,314.80 347.73,329.24 346.82,327.28 347.93,327.90 349.79,330.73 355.64,342.59 355.54,341.35 363.38,355.99 362.51,354.12 363.61,354.66 365.90,358.27 371.65,370.45 372.00,370.04 379.79,384.38 378.83,382.45 379.93,382.96 381.84,386.07 388.34,399.32 387.36,397.40 388.70,398.81 396.99,414.06 396.12,412.34 396.90,412.75 398.37,414.69 402.79,422.28 403.02,422.76 405.10,428.05 404.06,425.75 405.28,426.91 413.17,440.95 412.16,439.09 413.03,440.19 421.26,454.16 420.21,452.51 421.20,453.27 429.28,467.41 428.38,465.66 429.21,466.07 430.65,468.26 437.54,480.73 436.51,478.92 437.44,479.68 445.62,493.84 444.60,491.94 445.67,492.38 447.30,494.61 453.92,506.99 453.45,505.26 458.15,513.00 456.72,510.54 456.71,510.90 452.82,510.96 439.83,507.58 440.74,508.51 436.26,508.19 424.36,505.52 425.80,506.01 419.51,506.43 421.53,505.01 421.79,506.70 420.66,501.30 421.22,503.47 419.92,503.42 420.42,501.80 421.15,504.12 419.96,503.31 403.64,500.55 405.48,500.72 404.07,501.49 388.03,498.12 390.05,498.39 388.97,499.13 385.54,498.59 372.61,496.06 374.38,496.30 372.73,497.15 355.96,493.37 356.05,494.00 352.72,493.96 339.44,490.94 341.59,491.37 340.11,491.99 324.29,489.59 324.56,490.35 311.14,488.60 313.65,489.07 311.82,488.33 315.16,488.68 315.52,485.43 319.58,472.46 318.93,474.90 318.50,473.53 319.47,470.88 324.72,458.12 323.57,458.99 324.64,455.80 330.17,443.86 329.14,444.75 331.01,439.03 331.30,438.36 336.28,427.68 335.43,427.61 341.46,412.87 340.52,413.55 344.36,402.05 343.27,404.78 342.78,404.45" fill="none" stroke="#ac500b" stroke-width="2.7" stroke-dasharray="8 4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="342.78" cy="404.45" r="5.50" fill="#ac500b" stroke="#fff" stroke-width="1.4"/>
+<polyline points="230.78,180.89 230.69,180.78 236.06,181.56 247.71,187.34 245.37,186.37 246.55,185.93 253.66,188.00 254.08,188.13 262.82,191.45 260.56,190.95 261.56,190.24 271.23,193.86 268.45,192.63 269.54,192.40 271.30,194.77 277.04,207.81 276.16,205.60 276.86,206.16 278.24,208.51 284.57,220.96 283.45,218.78 283.90,219.31 285.54,222.10 291.79,234.15 290.69,232.12 291.12,232.69 296.70,242.38 295.25,239.97 295.50,239.91" fill="none" stroke="#077563" stroke-width="2.7" stroke-dasharray="3 4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="295.50" cy="239.91" r="5.50" fill="#077563" stroke="#fff" stroke-width="1.4"/>
+<rect x="226.78" y="177.13" width="8.00" height="8" rx="0" fill="#173338"/>
+<rect x="48.00" y="493.00" width="107.94" height="35" rx="3" fill="#fff"/>
+<line x1="61.00" y1="517.00" x2="133.94" y2="517.00" stroke="#173338" stroke-width="2" stroke-dasharray="none"/>
+<text x="97.47" y="511.00" font-size="12" font-weight="600" text-anchor="middle" fill="#50646b">10 m</text>
+<text x="671.00" y="149.00" font-size="19" font-weight="700" text-anchor="start" fill="#173338">实测路线与停点</text>
+<text x="671.00" y="176.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">方块为起点，实心圆为终点，十字为评分目标。</text>
+<line x1="673.00" y1="215.00" x2="710.00" y2="215.00" stroke="#2b5381" stroke-width="3" stroke-dasharray="none"/>
+<text x="724.00" y="221.00" font-size="17" font-weight="700" text-anchor="start" fill="#2b5381">A4-EGO</text>
+<text x="1078.00" y="221.00" font-size="15" font-weight="700" text-anchor="end" fill="#00775f">成功</text>
+<text x="671.00" y="247.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">路径 28.7 m    最近 11.0 m    结束 11.4 m</text>
+<text x="671.00" y="272.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">耗时 148 秒    模型 8 次    SPL 100.0%</text>
+<line x1="671.00" y1="292.00" x2="1084.00" y2="292.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<line x1="673.00" y1="316.00" x2="710.00" y2="316.00" stroke="#ac500b" stroke-width="3" stroke-dasharray="8 4"/>
+<text x="724.00" y="322.00" font-size="17" font-weight="700" text-anchor="start" fill="#ac500b">P3-EGO</text>
+<text x="1078.00" y="322.00" font-size="15" font-weight="700" text-anchor="end" fill="#00775f">成功</text>
+<text x="671.00" y="348.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">路径 131.8 m    最近 5.1 m    结束 15.3 m</text>
+<text x="671.00" y="373.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">耗时 538 秒    模型 14 次    SPL 25.8%</text>
+<line x1="671.00" y1="393.00" x2="1084.00" y2="393.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<line x1="673.00" y1="417.00" x2="710.00" y2="417.00" stroke="#077563" stroke-width="3" stroke-dasharray="3 4"/>
+<text x="724.00" y="423.00" font-size="17" font-weight="700" text-anchor="start" fill="#077563">P1-EGO</text>
+<text x="1078.00" y="423.00" font-size="15" font-weight="700" text-anchor="end" fill="#00775f">成功</text>
+<text x="671.00" y="449.00" font-size="15" font-weight="400" text-anchor="start" fill="#173338">路径 21.1 m    最近 10.4 m    结束 10.8 m</text>
+<text x="671.00" y="474.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">耗时 115 秒    模型 7 次    SPL 100.0%</text>
+<line x1="671.00" y1="494.00" x2="1084.00" y2="494.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="671.00" y="540.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">绿色虚线为 20 米水平投影，评分计入高度。</text>
+<line x1="36.00" y1="569.00" x2="1084.00" y2="569.00" stroke="#d8e2dd" stroke-width="1" stroke-dasharray="none"/>
+<text x="36.00" y="602.00" font-size="14" font-weight="400" text-anchor="start" fill="#50646b">连续曲线按采样轨迹简化，历史离散线只连接记录落点。地图不含障碍轮廓。标注位置仅用于完成后的评估。</text>
+</svg>
