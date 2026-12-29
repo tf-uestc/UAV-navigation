@@ -13,7 +13,7 @@ from tools.experiments.ego_report.framecheck import collision_window, measure, s
 from tools.experiments.ego_report.metrics import decorate
 
 from .cohort import ARMS, PRIOR, TASKS
-from .first_view import first_observations
+from .first_view import first_observations, paired_inputs
 from .measures import ORDER, contrasts, entry_review, factorial, motion_diagnostics, reliability, summarize
 from .verify import (FLIGHT, HISTORY, check_prior, check_smoke, replay_prompts, scene, trials,
                      verify_batch)
@@ -172,6 +172,7 @@ def build(dest,previous,dataset,partial=False):
                                      [r for r in faults if r["id"].startswith(k+"-")]))
     require(sum(groups[k]["unscored"] for k in ARMS)==len(faults),"missing interrupted jobs")
     tests,all_pairs=contrasts(rows)
+    paired_inputs(rows,{1:previous/"raw",3:f},tests,all_pairs)
     terms=factorial(rows)
     subsets=subgroup(rows,subjects,selection)
     failures=outputs(rows,groups,tests,all_pairs,terms,subsets,steps,plans,attempts,directory,contacts)

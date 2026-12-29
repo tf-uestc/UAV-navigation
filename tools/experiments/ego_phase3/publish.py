@@ -93,6 +93,16 @@ def check_data(root,d):
             round(trash["d0_m"],2)==12.87 and round(trash["predicted_range_m"],2)==12.24 and
             demo["F3"]["entry_stage"]=="no_confirmation" and round(demo["F3"]["closest_m"],2)==11.12,
             "near-target stopping example does not match records")
+    decisions={k:sorted((s for s in d["steps"] if s["episode"]==24 and s["arm"]==k),
+                        key=lambda x:x["step"]) for k in ("P1","F1")}
+    before,after=demo["P1"],demo["F1"]
+    require([s["site"] for s in decisions["P1"][:2]]==["A","A"] and
+            [s["site"] for s in decisions["F1"]]==["A","D","B","B","B"] and
+            decisions["P1"][1]["options"]!=decisions["F1"][1]["options"] and before["sr"] and
+            after["detail"]=="distance_limit" and
+            [round(v,2) for v in (before["dts"],after["closest_m"],before["rms_xy_m"],after["rms_xy_m"],
+                                  after["odometry_path_m"],after["path_m"])]==[12.14,24.30,4.16,.16,200.07,208.06],
+            "distance and initial choice example does not match records")
 
 
 def save(root,public=None):

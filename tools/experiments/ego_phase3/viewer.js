@@ -35,7 +35,7 @@ const metrics={
  spl:['SPL ↑',r=>pct(r.spl),'成功加权路径效率。失败记 0，成功时为参考路径长度除以参考长度与实际长度的较大者。'],
  dts:['终距 ↓',r=>num(r.dts),'结束时到最近目标的三维距离，单位为米。'],
  closest_m:['最近距离 ↓',r=>num(r.closest_m),'全程最接近目标时的三维距离，单位为米。'],
- path_m:['路径长度',r=>num(r.path_m),'仿真实测轨迹的三维累计长度，单位为米。早停失败也能产生短路径。'],
+ path_m:['路径长度',r=>num(r.path_m),'从计分起点开始逐段相加，绕路和折返都算。机载里程计达到 200 米时结束回合，仿真器复算的实际路径可能超过 200 米。'],
  wall_s:['耗时',r=>num(r.wall_s,0),'计分段实际经过的秒数，含模型等待，不含启动与部署。'],
  plans:['规划请求',r=>r.accepted+' / '+r.plans,'被接收的规划次数 / 规划请求次数。另计后续跟踪失败。'],
  unknown_plans:['未知空间拒绝',r=>r.unknown_plans,'因轨迹穿过未知区域被拒绝的规划请求数。遇到未知区域多也可能源于飞得更远。'],
@@ -72,6 +72,9 @@ function exportFile(){
  const a=document.createElement('a');a.download='CabinLake-15题配对汇总.csv';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 function compare(){
+ $('inputs').innerHTML=table(['对照','提议文本相同','提议完整输入相同','复核文本相同','复核四图相同','复核完整输入相同'],
+  tests.map(t=>[t.base+' → '+t.arm,...['proposal_identical_text','proposal_identical_input'].map(k=>t[k]+' / '+t.proposal_available),
+    ...['verifier_identical_text','all_views_identical','verifier_identical_input'].map(k=>t[k]+' / '+t.verifier_available)]));
  const t=tests[+$('contrast').value];
  const a=G[t.base],b=G[t.arm];
  const p=t.p_holm==null?'按第一阶段的故障选题，历史差异只描述这 15 题。':

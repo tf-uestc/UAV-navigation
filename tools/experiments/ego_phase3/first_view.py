@@ -2,8 +2,56 @@
 from collections import defaultdict
 import math
 
-from tools.experiments.ego_report.audit import require
+from tools.experiments.ego_report.audit import read,require
 from .cohort import ARMS,TASKS
+
+
+def request_summary(first):
+    """Compare exact client payloads only. Do not export fingerprints or text."""
+    def item(file,code):
+        if not file.exists():
+            return None
+        record=read(file)
+        key=record[code]
+        require(isinstance(key,str) and len(key)==64,"missing request fingerprint")
+        views=record.get("outgoing_image_hashes",[])
+        if code=="hash":
+            require(len(views)==4 and all(len(v)==64 for v in views),"unverified first image count")
+        return (record["prompt"],key,views)
+    return {kind:item(first/name,field) for kind,name,field in (
+        ("proposal","cloud-1.json","input_sha256"),("verifier","verify-1.json","hash"))}
+
+
+def compare_inputs(x,y):
+    result={}
+    for key in ("proposal","verifier"):
+        a,b=x[key],y[key]
+        available=a is not None and b is not None
+        result[key+"_available"]=int(available)
+        result[key+"_identical_text"]=int(a[0]==b[0]) if available else None
+        result[key+"_identical_input"]=int(a[1]==b[1]) if available else None
+        if key=="verifier":
+            result["identical_views"]=sum(l==r for l,r in zip(a[2],b[2])) if available else None
+    return result
+
+
+def paired_inputs(rows,roots,tests,pairs):
+    observations={}
+    for r in rows:
+        base=roots[r["period"]]/r["folder"]
+        attempt,=base.glob("CabinLake/*/*/*/mission/*/attempt-*")
+        observations[r["job_id"]]=request_summary(attempt/"step-000")
+    for t in tests:
+        subset=[r for r in pairs if r["base"]==t["base"] and r["arm"]==t["arm"]]
+        require(len(subset)==len(TASKS),"missing first-input comparison")
+        for r in subset:
+            r.update(compare_inputs(*(observations["%s-%02d"%(r[arm],r["episode"])]
+                                      for arm in ("base","arm"))))
+        for name in ("proposal","verifier"):
+            for suffix in ("available","identical_text","identical_input"):
+                key=name+"_"+suffix
+                t[key]=sum((r[key] or 0) for r in subset)
+        t["all_views_identical"]=sum(r["identical_views"]==4 for r in subset)
 
 
 def initial(step,targets):

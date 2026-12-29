@@ -41,6 +41,8 @@
 <div class="panel"><div class="head"><h2>逐题得失</h2><label>对照<select id="contrast"></select></label></div>
 <div id="pairSummary"></div><div id="pairDetail" class="scroll"></div>
 <p class="note">同一任务是一个配对单位。成功率用双侧精确 McNemar 检验，分别对两项雷达比较和两项提示比较做 Holm 校正。区间来自按任务重采样 20,000 次，种子为 42。小样本区间仅供理解不确定性。</p></div>
+<div class="panel"><h2>同一题，两次输入是否完全相同</h2><div class="scroll" id="inputs"></div>
+<p class="note">按首次观察的首个请求比较，分母是两组都有相应请求的题数。提议包含实时位置与候选信息，复核使用同一文字要求也可能拍到略有差异的画面。图像按编码字节比较。每组每题只飞一次，无法区分纯模型波动和场景采集差异。</p></div>
 <div class="panel"><div class="head"><div><h2>六组成绩逐题查</h2><p>编号与原始数据一致，从 00 起算。点击成绩进入该题轨迹。</p></div>
 <div class="controls"><label>任务<select id="subset"><option value="all">全部 15 题</option><option value="unknown">未知区域中止</option><option value="other_planning">其他规划失败</option><option value="initial_outside">起点在 20 米外</option><option value="initial_near">起点已在范围内</option></select></label><label>指标<select id="metric"></select></label></div></div>
 <div id="matrix" class="scroll"></div><div id="explainMetric" class="note"></div></div>

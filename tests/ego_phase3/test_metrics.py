@@ -3,7 +3,7 @@ import unittest
 
 from tools.experiments.ego_phase3 import cohort, measures
 from tools.experiments.ego_phase3.verify import check_sensors
-from tools.experiments.ego_phase3.first_view import initial, compare, first_observations
+from tools.experiments.ego_phase3.first_view import initial, compare, first_observations, compare_inputs
 from tools.experiments.ego_phase3.cases import frame_requests
 
 
@@ -27,6 +27,17 @@ class TestReadout(unittest.TestCase):
         target=initial(dict(step,source="approach",site=None),[[14,3,4]])
         self.assertEqual(target["action"],"approach")
         self.assertFalse(target["compared"])
+
+    def test_matching_text_does_not_mean_identical_request(self):
+        a=dict(proposal=None,verifier=("same","receipt-a",["one","two","three","four"]))
+        b=dict(proposal=("p","hash",[]),verifier=("same","receipt-b",["one","two","three","4"]))
+        q=compare_inputs(a,b)
+        self.assertEqual(q["proposal_available"],0)
+        self.assertIsNone(q["proposal_identical_input"])
+        self.assertEqual(q["identical_views"],3)
+        self.assertEqual(q["verifier_identical_text"],1)
+        self.assertEqual(q["verifier_identical_input"],0)
+        self.assertEqual(compare_inputs(b,b)["proposal_identical_input"],1)
 
     def test_identical_proposal_and_different_verification(self):
         step=dict(telemetry=[1,3,4],x=1,y=3,job_id="F1-46",episode=46,arm="F1",
