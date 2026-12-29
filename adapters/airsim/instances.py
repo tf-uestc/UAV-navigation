@@ -1,5 +1,6 @@
 """A private PX4 SITL / AirSim slot per interpreter. No configurable FCU endpoint."""
 from pathlib import Path
+import math
 import os
 import shutil
 import subprocess
@@ -46,7 +47,7 @@ def telemetry(template, output, slot):
     return output
 
 
-def startup(src, dest, slot):
+def startup(src, dest, slot, *, declination_deg=None):
     """Use an attempt-local copy. Stock PX4 GCS defaults to destination 14550 on every instance."""
     p = ports(slot)
     shutil.copytree(src, dest)
@@ -56,6 +57,18 @@ def startup(src, dest, slot):
     if data.splitlines().count(base) != 1:
         raise RuntimeError("unexpected SITL GCS startup")
     mav.write_text(data.replace(base+"\n", base+" -o %d -t 127.0.0.1\n" % p["mavros"]))
+    if declination_deg is not None:
+        if not math.isfinite(declination_deg) or not -180. <= declination_deg <= 180.:
+            raise ValueError("invalid simulator declination")
+        init = dest/"init.d-posix"
+        params = init/"px4-rc.params"
+        if ((init/"rcS").read_text().splitlines().count(". px4-rc.params") != 1
+                or "EKF2_DECL_TYPE" in params.read_text() or "EKF2_MAG_DECL" in params.read_text()):
+            raise RuntimeError("unexpected SITL magnetic startup")
+        # PX4 v1.14 mask 4 keeps declination fusion. Use the model value
+        # instead of geographic lookup. Do not persist learned values.
+        with params.open("a") as stream:
+            stream.write("\nparam set EKF2_DECL_TYPE 4\nparam set EKF2_MAG_DECL %.8f\n" % declination_deg)
     return dest
 
 

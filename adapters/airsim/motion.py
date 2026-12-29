@@ -188,7 +188,14 @@ class Motion:
         self.hold()
         local, r = self.local()
         desired = pose.enu()
-        self.registration = Registration(local, pose4(local, r)[3], desired[:3], desired[3])
+        measured_yaw = pose4(local, r)[3]
+        if self.planner is not None:
+            residual = math.remainder(desired[3]-measured_yaw, 2.*math.pi)
+            self.log("heading_gate", measured_enu=measured_yaw, prescribed_enu=desired[3],
+                     residual_deg=math.degrees(residual), alignment="sitl_enu")
+            self.registration = Registration.sitl_enu(local, measured_yaw, desired[:3], desired[3])
+        else:
+            self.registration = Registration(local, measured_yaw, desired[:3], desired[3])
         self.log("registered", origin=local.tolist(), transform=self.registration.R.tolist(),
                  translation=self.registration.t.tolist())
 

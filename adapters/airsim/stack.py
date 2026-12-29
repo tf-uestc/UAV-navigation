@@ -14,6 +14,7 @@ from navigation_core.settings import load
 from navigation_core.storage import write_json
 from tools.experiments.airsim_sitl.sitl_settings import convert
 from .sim import settings
+from .field import DEFAULT_GEO, scene_declination
 from .instances import SLOT, PORTS, isolated_settings, lease, startup, telemetry
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +39,7 @@ def profile(upstream, scene, pose, controller, ego=False):
     # AirSim X,Y are measured from PlayerStart. Verify the world pose after simulated ascent.
     vehicle.update(X=pose.ned[0], Y=pose.ned[1], Z=0, Yaw=math.degrees(pose.yaw))
     if ego:
+        cfg.setdefault("OriginGeopoint", DEFAULT_GEO.copy())
         # The stock camera leaves a 1 m blind gap. At 0.15 m the packaged
         # rotors appear as obstacles. The sensor sweep clears them at 0.27 m.
         cam = copy.deepcopy(vehicle["Cameras"]["0"])
@@ -190,7 +192,11 @@ class Stack:
             wait(lambda: established(PORTS["sim_tcp"]), 120, self.check, "package did not open the PX4 TCP server")
             root = self.out/"sitl"
             root.mkdir()
-            etc = startup(build/"etc", self.out/"sitl-etc", SLOT)
+            declination = scene_declination(cfg) if self.ego else None
+            etc = startup(build/"etc", self.out/"sitl-etc", SLOT, declination_deg=declination)
+            if self.ego:
+                write_json(self.out/"field.json", dict(model="AirSim dipole", geo=cfg["OriginGeopoint"],
+                                                       declination_deg=declination, declination_mask=4))
             self.start("px4", [str(build/"bin/px4"), "-i", str(SLOT), "-d", str(etc)], root,
                        dict(PATH=os.environ["PATH"], HOME=str(root), PX4_SIM_MODEL="none_iris",
                             PX4_UXRCE_DDS_PORT=str(8888+SLOT),

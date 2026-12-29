@@ -170,6 +170,17 @@ class Registration:
         self.t = vector(world) - self.R @ vector(local)
         vector(self.t)
 
+    @classmethod
+    def sitl_enu(cls, local, local_yaw, world, world_yaw):
+        """GPS and benchmark displacements are already ENU. Validate yaw
+        independently after the SITL magnetic model has been configured.
+        Never rotate all future positions by an instantaneous heading error.
+        """
+        residual = math.remainder(world_yaw-local_yaw, 2.*math.pi)
+        if not math.isfinite(residual) or abs(residual) > math.radians(3.):
+            raise Reject("SITL heading disagrees with start, check magnetic settings")
+        return cls(local, 0., world, 0.)
+
     def world(self, p):
         return self.R @ vector(p)+self.t
 

@@ -11,9 +11,9 @@ import tempfile
 import time
 
 
-def ticks(payload):
+def ticks(payload, count=6500):
     offset = 0
-    for i in range(6500):
+    for i in range(count):
         start = offset
         for _ in range(2 if i%25 == 24 else 1):
             header = payload[offset]
