@@ -1,0 +1,9 @@
+﻿arm,category,detail,n
+F3,limit,distance_limit,17
+F3,no_site,no_site,11
+F3,wrong_stop,outside_20m,5
+F3,planner,invalid_or_occupied_goal,1
+L1,limit,distance_limit,16
+L1,no_site,no_site,7
+L1,wrong_stop,outside_20m,2
+L1,planner,unknown_trajectory,1

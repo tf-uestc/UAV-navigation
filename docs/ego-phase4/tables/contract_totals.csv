@@ -1,0 +1,7 @@
+﻿period,arm,requests,json_errors,missing,malformed,old_valid,new_valid,reclassified,newly_valid,first,second,still_invalid,episodes,cases,historically_ended,linked,model_move,score_move,actions,successful_cases
+1,P1,222,0,11,0,209,220,0,11,9,2,0,"[1,4,5,6,8,14,15,17,29]",9,"[8,14]",0,0,0,{},1
+1,P3,207,0,1,0,206,206,1,0,0,0,1,[],0,[],0,0,0,{},0
+3,F3,84,0,0,0,84,84,0,0,0,0,0,[],0,[],0,0,0,{},0
+3,L1,69,0,5,0,64,69,0,5,4,1,0,"[1,2,37,44]",4,[2],0,0,0,{},0
+4,F3,190,0,0,0,189,189,0,0,0,0,0,[],0,[],0,0,0,{},0
+4,L1,169,0,16,0,153,169,0,16,16,0,0,"[3,5,6,8,14,15,28,29,30,31,35,43,45,49]",14,[],16,5,0,"{""visit"":8,""stop"":6,""check"":1,""halt"":1}",9
