@@ -16,6 +16,27 @@ BOX = dict(view=2, box=[11, 22, 33, 44])
 
 
 class Output(unittest.TestCase):
+    def test_only_omitted_landmarks_default_to_empty(self):
+        base = dict(site="A", target=None, reason="view")
+        for arm, extra in [("P1", {}), ("P2", dict(state="SELECT")),
+                           ("P3", dict(scores={"A":.2,"B":.7}, uncertain=False))]:
+            obj = dict(base, **extra)
+            self.assertIsNone(validate(obj, IDS, arm))
+            self.assertEqual(resolve(obj, IDS, arm), resolve(dict(obj, landmarks=[]), IDS, arm))
+            self.assertNotIn("landmarks", obj)
+            for bad in (None, False, 0, "", {}, "[]"):
+                self.assertEqual(validate(dict(obj, landmarks=bad), IDS, arm), "schema")
+            for required in base:
+                incomplete = {k:v for k,v in obj.items() if k != required}
+                self.assertEqual(validate(incomplete, IDS, arm), "schema")
+        self.assertEqual(validate({}, IDS, "P1"), "json")
+        self.assertEqual(validate(dict(base, reason=None), IDS, "P1"), "schema")
+        self.assertEqual(validate(dict(base, target={}), IDS, "P1"), "target")
+        self.assertEqual(validate(dict(base, site="C"), IDS, "P1"), "site")
+        self.assertEqual(validate(base, set(), "P1"), "empty")
+        self.assertEqual(validate(base, IDS, "P2"), "state")
+        self.assertEqual(validate(base, IDS, "P3"), "scores")
+
     def test_avoid_target_leak(self):
         for arm in ARMS:
             for version in ["pilot", "v2", "v3"]:
@@ -123,6 +144,26 @@ class Receipts(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.invoke(client, dict(OBS, subject="other task"))
         self.assertEqual(len(client.prompts), 2)
+
+    def test_new_receipts_accept_omitted_list_but_old_scores_stay_strict(self):
+        from tools.experiments.prompt_decision.evaluate import decision, records
+        obj = dict(site="B", target=None, reason="view")
+        client = Mock([obj])
+        self.assertEqual(self.invoke(client), (1, None))
+        self.assertEqual(self.invoke(client), (1, None))
+        self.assertEqual(len(client.prompts), 1)
+
+        def replay():
+            rec, = records(self.root, None, "tune", "00-001", "P1", IDS)
+            return decision("P1", rec, IDS)["intent"]
+
+        self.assertEqual(replay(), "SELECT")
+        first = self.root/"receipts/tune/00-001/P1/1.json"
+        old = json.loads(first.read_bytes())
+        del old["require_landmarks"]
+        old["fault"] = "schema"
+        first.write_text(json.dumps(old))
+        self.assertEqual(replay(), "HALT")
 
     def test_two_attempts(self):
         client = Mock([{}, {}, BASE])

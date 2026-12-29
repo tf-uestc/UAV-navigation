@@ -118,13 +118,16 @@ def unpack(reply):
         return {}
 
 
-def validate(obj, ids, arm):
+def validate(obj, ids, arm, *, require_landmarks=False):
+    """Keep raw replies intact. Sealed trials can request the original strict schema."""
     if arm not in STYLES:
         raise ValueError("unknown treatment")
     if not obj:
         return "json"
-    if (not {"site", "target", "reason", "landmarks"} <= obj.keys()
-            or not isinstance(obj["reason"], str) or not isinstance(obj["landmarks"], list)):
+    if (not {"site", "target", "reason"} <= obj.keys()
+            or not isinstance(obj["reason"], str)
+            or (require_landmarks and "landmarks" not in obj)
+            or not isinstance(obj.get("landmarks", []), list)):
         return "schema"
     if not valid_target(obj["target"]):
         return "target"
@@ -149,11 +152,11 @@ def validate(obj, ids, arm):
     return None
 
 
-def resolve(obj, ids, arm, threshold=.4, look_allowed=True):
+def resolve(obj, ids, arm, threshold=.4, look_allowed=True, *, require_landmarks=False):
     """A decision request, never a permission to move or stop. No fallbacks counted as model selections."""
     if not 0 <= threshold <= 1:
         raise ValueError("threshold")
-    fault = validate(obj, ids, arm)
+    fault = validate(obj, ids, arm, require_landmarks=require_landmarks)
     if fault:
         return dict(intent="HALT", source="invalid_"+fault, site=None)
     if obj["target"] is not None:

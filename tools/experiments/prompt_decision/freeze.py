@@ -49,7 +49,8 @@ def assess(root, phase, index, targets, labels, arm):
         tally["paid_units"] += sum(d["charge"] for d in reps)
         f = folder(index, k)
         obj = unpack(reps[-1]["reply"])
-        res = resolve(obj, {s["id"] for s in read(f/"choices.json")}, arm)
+        res = resolve(obj, {s["id"] for s in read(f/"choices.json")}, arm,
+                      require_landmarks=reps[-1].get("require_landmarks", True))
         if res["intent"] == "HALT":
             tally["invalid"] += 1
         elif res["intent"] == "CHECK":

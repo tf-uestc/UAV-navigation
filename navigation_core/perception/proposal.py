@@ -111,7 +111,8 @@ def observe(folder, instruction, choices, memory, mode, verifier=None, experimen
                               SETTINGS["proposal_tokens"])
             digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         receipt = folder / ("cloud-%d.json" % attempt)
-        rec = dict(input_sha256=digest, mode=mode, prompt=prompt, model=payload["model"])
+        rec = dict(input_sha256=digest, mode=mode, prompt=prompt, model=payload["model"],
+                   require_landmarks=False)
         if experiment != "legacy":
             rec.update(experiment=experiment, prompt=content[0]["text"])
         if receipt.exists():
@@ -129,19 +130,25 @@ def observe(folder, instruction, choices, memory, mode, verifier=None, experimen
                 rec["error"] = type(e).__name__
             rec["seconds"] = round(time.monotonic() - start, 3)
             write_json(receipt, rec)
+        # Cached receipts from the original experiments used a mandatory array.
+        require_landmarks = rec.get("require_landmarks", True)
         if frozen:
             if rec.get("http") != 200 or not isinstance(rec.get("reply"), str):
                 raise RuntimeError("missing proposal receipt")
             raw = study.unpack(rec["reply"])
-            fault = study.validate(raw, ids, arm)
+            fault = study.validate(raw, ids, arm, require_landmarks=require_landmarks)
             if fault:
-                rec["invalid"] = fault
-                write_json(receipt, rec)
+                if rec.get("invalid") != fault:
+                    rec["invalid"] = fault
+                    write_json(receipt, rec)
                 continue
         try:
             decision = raw if frozen else json.loads(rec["reply"])
             if isinstance(decision, list) and len(decision) == 1:
                 decision = decision[0]
+            # Normalize only the decoded decision. Leave the stored VLM reply untouched.
+            if not require_landmarks and isinstance(decision, dict):
+                decision.setdefault("landmarks", [])
             if not isinstance(decision.get("landmarks"), list) or "target" not in decision:
                 raise ValueError("invalid observation schema")
             if frozen:

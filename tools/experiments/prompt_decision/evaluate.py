@@ -35,8 +35,9 @@ def records(root, f, phase, key, arm, ids):
         raise ValueError("missing or extra requests "+key)
     for x in batch:
         obj = unpack(x["reply"])
+        fault = validate(obj, ids, arm, require_landmarks=x.get("require_landmarks", True))
         if (x["state"] != key or x["arm"] != arm or x["status"] != "done"
-                or x["fault"] != validate(obj, ids, arm) or units(x["usage"]) != x["charge"]):
+                or x["fault"] != fault or units(x["usage"]) != x["charge"]):
             raise ValueError("inconsistent receipt")
         x["obj"] = obj
     return batch
@@ -44,7 +45,7 @@ def records(root, f, phase, key, arm, ids):
 
 def decision(arm, last, ids, threshold=.4):
     if arm != "A4":
-        return resolve(last["obj"], ids, arm, threshold)
+        return resolve(last["obj"], ids, arm, threshold, require_landmarks=last.get("require_landmarks", True))
     # Compare the same channel. A later independent verifier might overrule a box.
     obj = last["obj"]
     if last["fault"]:

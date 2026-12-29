@@ -124,6 +124,7 @@ def run_one(root, phase, version, key, arm, inputs, wallet, client):
             if len(data) > 1_000_000 or len(text) > 5200:
                 raise ValueError("payload outside audited domain")
             rec = dict(phase=phase, version=version, state=key, arm=arm, attempt=turn, model=MODEL,
+                       require_landmarks=False,
                        prompt=text, input_sha256=fingerprint, sent_bytes=len(data), utc=utc())
             client.ready()
             wallet.reserve(path, rec)
@@ -144,7 +145,7 @@ def run_one(root, phase, version, key, arm, inputs, wallet, client):
             except Exception as exc:
                 rec.update(status=type(exc).__name__, charge=RESERVE)
             wallet.settle(path, rec)
-        fault = validate(unpack(rec["reply"]), ids, arm)
+        fault = validate(unpack(rec["reply"]), ids, arm, require_landmarks=rec.get("require_landmarks", True))
         if fault != rec["fault"]:
             raise RuntimeError("validator changed")
         if fault is None:

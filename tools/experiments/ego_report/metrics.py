@@ -39,7 +39,7 @@ def rejected_fields(proposals,ids):
             continue
         arm=rec["experiment"][:2]
         raw=prompt_decision.unpack(rec["reply"])
-        fault=prompt_decision.validate(raw,ids,arm)
+        fault=prompt_decision.validate(raw,ids,arm,require_landmarks=rec.get("require_landmarks",True))
         missing=sorted({"landmarks","site","reason","target"}-set(raw))
         optional=bool(fault=="schema" and missing==["landmarks"] and
                       prompt_decision.validate(dict(raw,landmarks=[]),ids,arm) is None)

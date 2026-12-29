@@ -12,7 +12,7 @@ from .metrics import LABELS, mean, n, view
 
 def optional_landmarks(obj, ids, arm):
     """Only an absent optional list can be replaced. Never impute a site, box, score or state."""
-    if "landmarks" in obj or validate(obj, ids, arm) != "schema":
+    if "landmarks" in obj or validate(obj, ids, arm, require_landmarks=True) != "schema":
         return None
     patched = dict(obj, landmarks=[])
     if validate(patched, ids, arm) is not None:

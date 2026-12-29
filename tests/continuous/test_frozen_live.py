@@ -44,6 +44,61 @@ class Treatment(unittest.TestCase):
         self.assertNotIn("rejected", d)
         self.assertEqual(d["site"], "B")
 
+    def test_omitted_landmarks_one_call_preserves_raw_receipt(self):
+        answer = dict(site="B", target=None, reason="clear", rejected=True)
+        d = self.invoke("P1-v3", [answer])
+        self.assertEqual((d["site"], d["landmarks"]), ("B", []))
+        self.assertNotIn("rejected", d)
+        receipt = json.loads((self.folder/"cloud-1.json").read_bytes())
+        self.assertEqual(json.loads(receipt["reply"]), answer)
+        self.assertNotIn("invalid", receipt)
+        self.assertFalse((self.folder/"cloud-2.json").exists())
+        self.assertEqual(len(self.prompts), 1)
+        self.assertEqual(self.invoke("P1-v3", []), d)
+        self.assertEqual(len(self.prompts), 1)
+
+    def test_legacy_proposal_defaults_only_an_omitted_list(self):
+        d = self.invoke("legacy", [dict(site="B", target=None, reason="clear")])
+        self.assertEqual((d["site"], d["landmarks"]), ("B", []))
+        self.assertEqual(len(self.prompts), 1)
+
+    def test_pre_change_cache_keeps_strict_retry(self):
+        bad = dict(site="B", target=None, reason="shore")
+        self.invoke("P1-v3", [bad])
+        path = self.folder/"cloud-1.json"
+        rec = json.loads(path.read_bytes())
+        del rec["require_landmarks"]
+        rec["invalid"] = "schema"
+        path.write_text(json.dumps(rec))
+        original = path.read_bytes()
+        d = self.invoke("P1-v3", [dict(self.base,site="A")])
+        self.assertEqual(d["site"], "A")
+        self.assertIn("Repair the last response", self.prompts[-1])
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_omitted_landmarks_preserves_check_and_score_backup(self):
+        answer = dict(site="B", reason="candidate", target=dict(view=2, box=[1,2,30,40]),
+                      scores={"A":.9, "B":.4}, uncertain=False)
+        d = self.invoke("P3-v3", [answer])
+        self.assertEqual(d["landmarks"], [])
+        self.assertEqual((d["proposal"]["intent"], d["backup"]["intent"], d["site"]),
+                         ("CHECK", "SELECT", "A"))
+        self.assertEqual(len(self.prompts), 1)
+
+    def test_null_still_retries_and_keeps_supplied_list(self):
+        marks = [dict(label="tree", view=0, box=[10,20,30,40])]
+        d = self.invoke("P1-v3", [dict(self.base, landmarks=None), dict(self.base, landmarks=marks)])
+        self.assertEqual(d["landmarks"], marks)
+        self.assertEqual(json.loads((self.folder/"cloud-1.json").read_bytes())["invalid"], "schema")
+        self.assertEqual(len(self.prompts), 2)
+
+    def test_missing_landmarks_does_not_hide_two_invalid_selections(self):
+        bad = dict(site=None, target=None, reason="unknown")
+        with self.assertRaises(RuntimeError) as err:
+            self.invoke("P1-v3", [bad, bad])
+        self.assertIn("Invalid site", self.prompts[1])
+        self.assertTrue(allow_recovery(self.folder, err.exception))
+
     def test_abstention_never_coerced(self):
         self.sites = self.sites[:1]
         with self.assertRaises(RuntimeError) as err:

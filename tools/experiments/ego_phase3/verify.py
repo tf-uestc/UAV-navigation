@@ -203,7 +203,7 @@ def replay_prompts(a,task,style):
             requests+=1
             corrections+=int(i>1)
             raw=treatment.unpack(rec["reply"])
-            fault=treatment.validate(raw,ids,style)
+            fault=treatment.validate(raw,ids,style,require_landmarks=True)
             require(rec.get("invalid")==fault,"wrong correction diagnosis")
     return dict(rebuilt_prompts=requests,rebuilt_repairs=corrections)
 
