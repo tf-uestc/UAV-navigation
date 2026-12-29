@@ -13,7 +13,7 @@ from tools.experiments.ego_report.audit import close, lines, read, require, writ
 from tools.experiments.ego_report.coverage import load as masks
 from tools.experiments.ego_report.evidence import atomic, file_hash
 from tools.experiments.ego_report.stats import aggregate
-from . import cohort, contracts, heading
+from . import cohort, contracts, heading, settle
 from .compare import ARMS, SPLITS, compare, tag
 from .frontiers import analyze as frontier_checks
 
@@ -88,8 +88,32 @@ def operations(f, dest, annotations, prior):
         require(abs(gate["residual_deg"])>3 and close(gate["residual_deg"],evt["residual_deg"]),
                 "different rejected registration")
         corrections.append(dict(job=job,n=n,residual_deg=gate["residual_deg"]))
+    longer_waits = []
+    for pos,evt in enumerate(history):
+        if evt["event"]!="settling_choice":
+            continue
+        admitted = history[pos+1]
+        k,n = evt["job"],evt["n"]
+        attempt, = [a for a in attempts if a["id"]==k and a["n"]==n]
+        prior_rejects = sum(x["id"]==k and x["n"]<n and x["reason"]==heading.REJECT for x in other)
+        require(k=="F3-41" and evt["selector_sha256"]==settle.SHA and
+                evt["dispatcher_sha256"]==contracts.SCHEDULER and evt["adapter_sha256"]==contracts.ADAPTER and
+                admitted["event"]=="admission" and admitted["job"]==k and
+                evt["delay_s"]==admitted["delay_s"]==36 and
+                evt["prior_heading_rejections"]==prior_rejects>=2 and
+                sum(x["ended"] < attempt["began"] for x in completed.values())==71 and
+                attempt["began"]<=evt["t"]<=attempt["ended"], "unexpected preflight wait")
+        if attempt["state"]=="COMPLETED":
+            log, = (f/attempt["folder"]).rglob("events.jsonl")
+            records = lines(log)
+            events = [e["event"] for e in records]
+            positions = [events.index(name) for name in
+                         ("startup_extension","startup_ready","armed","heading_gate","registered","spawn_check")]
+            require(positions==sorted(positions) and records[positions[0]]["seconds"]==36 and
+                    abs(records[positions[3]]["residual_deg"])<=3, "wrong pre-scoring sequence")
+        longer_waits.append(n)
     ops.update(preflight_interruptions=sum(not x["scoring"] for x in faults),
-               heading_recoveries=corrections,
+               heading_recoveries=corrections,settling_attempts=longer_waits,
                interruption_categories=dict(Counter("heading_gate" if a["reason"]==heading.REJECT
                                                     else x["category"] for x,a in zip(faults,other))),
                interrupted_s=sum(x["elapsed"] for x in faults),

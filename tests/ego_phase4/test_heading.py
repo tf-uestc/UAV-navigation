@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from benchmarks.common.state import Queue, append, save
-from tools.experiments.ego_phase4 import cohort, heading
+from tools.experiments.ego_phase4 import cohort, heading, settle
 
 
 class HeadingCheck(unittest.TestCase):
@@ -91,3 +91,33 @@ class HeadingCheck(unittest.TestCase):
         q.close()
         with self.assertRaises(ValueError):
             self.attempt()
+
+    def test_select_longer_existing_unarmed_wait_only_for_last_reject(self):
+        self.assertEqual(heading.REJECT,settle.MESSAGE)
+        job = dict(id="F3-41",phase=4,episode="41",n=7)
+        with self.assertRaises(ValueError):
+            settle.request(self.root,job)
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            q = Queue(base)
+            try:
+                q.init(self.cfg)
+                active = None
+                for _ in range(72):
+                    j = q.claim(0,1,72)
+                    if j["id"]=="F3-41":
+                        active = j
+                    else:
+                        q.finish(j,result=dict(sr=0,reason="no_site"))
+                self.assertIsNotNone(active)
+                with self.assertRaises(ValueError):
+                    settle.request(base,job)
+                q.db.execute("insert into attempts(id,n,state,reason) values(?,5,'INFRA_ERROR',?)",
+                             (active["id"],heading.REJECT))
+                q.db.execute("insert into attempts(id,n,state,reason) values(?,6,'INFRA_ERROR',?)",
+                             (active["id"],heading.REJECT))
+                self.assertEqual(settle.request(base,job),36)
+                with self.assertRaises(ValueError):
+                    settle.request(base,dict(job,id="L1-41"))
+            finally:
+                q.close()

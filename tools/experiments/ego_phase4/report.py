@@ -117,11 +117,16 @@ def interruptions(d):
             "odometry":"里程计异常","survey_unavailable":"观察不可用","other":"其他","rpc":"仿真通信异常"}
     counts="、".join(f'{labels.get(key,key)} {value} 次' for key,value in op["interruption_categories"].items())
     text=f'未计分尝试包括{counts}。' if counts else "无未计分尝试。"
-    for r in op["heading_recoveries"]:
-        job = next(x for x in d["rows"] if x["job_id"]==r["job"])
-        text += (f'{NAME[job["arm"]]}第 {job["episode"]:02d} 题第 {r["n"]} 次尝试航向偏差为 '
-                 f'{abs(r["residual_deg"]):.2f}°，超过 3° 门槛。此前该回合未进入计分，且无模型费用。'
-                 f'在调度器空闲时恢复原任务，最终计分回合的航向偏差为 {abs(job["heading_residual_deg"]):.2f}°。')
+    for key in sorted({r["job"] for r in op["heading_recoveries"]}):
+        job = next(x for x in d["rows"] if x["job_id"]==key)
+        attempts = "、".join(f'第 {r["n"]} 次 {abs(r["residual_deg"]):.2f}°'
+                            for r in op["heading_recoveries"] if r["job"]==key)
+        text += (f'{NAME[job["arm"]]}第 {job["episode"]:02d} 题在预检时航向偏差超出 3°，'
+                 f'需要单独恢复的记录为{attempts}。这些尝试未进入计分，且无模型费用。')
+        if key=="F3-41" and op["settling_attempts"]:
+            text += ('在最后一个待计分任务上，沿用第一阶段已有的地面静置设置，解锁前从等待 10 秒改为 36 秒。'
+                     '两组启动准备时长不同，导航和计分从原定起点检查通过后开始。')
+        text += f'实际计分回合的航向偏差为 {abs(job["heading_residual_deg"]):.2f}°。'
     return text
 
 
