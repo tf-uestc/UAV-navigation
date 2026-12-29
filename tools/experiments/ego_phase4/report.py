@@ -147,9 +147,14 @@ def report(d, cases, public):
         "## 5　选点、纠错与地标字段",
         table(["方案","有候选观察","首次有效率","重试次数","重试有效率","最终有效率","直接移动","评分移动","补看","目标复核调用"],
               [[NAME[k],z["opportunity_total"],pct(z["first_pick_rate"]),z["retry_total"],pct(z["retry_rate"]),
-                pct(z["final_pick_rate"]),z["model_move_total"],z["score_move_total"],z["look_total"],z["verifier_calls_total"]]
+                pct(z["final_pick_rate"]),z["direct_motion_total"],z["rank_motion_total"],z["look_total"],z["verifier_calls_total"]]
                for k in ARMS for z in [g[k]]]),
-        "选点率只用有候选且发起提议请求的观察作分母。模型选出的编号、评分排序后执行的航点、实际位移、补充观察和目标复核分别统计。目标框通过格式校验并不确保目标复核通过。",
+        "选点率只用有候选且发起提议请求的观察作分母。直接移动与评分移动都要求发出对应指令、存在样条轨迹且观察间实际位移至少 0.5 米。目标框通过格式校验并不确保目标复核通过。",
+        table(["配置","无选点终止","末次候选为空","有候选且声明不确定","其余最高分低于 0.4","其他","几何回退后移动"],
+              [[NAME[k],sum(q.values()),q.get("empty_list",0),q.get("uncertain",0),q.get("low_score",0),
+                q.get("no_proposal",0)+q.get("other",0),g[k]["geometry_motion_total"]]
+               for k in ARMS for q in [g[k]["no_site_origins"]]]),
+        "无选点终止按最后一次提议的证据分类。先检查候选列表，再检查模型是否显式声明不确定，最后看最高分。模型可以给出合法编号，但仍触发不确定性策略。该表描述当时的状态，不能据此推断强制执行该选点会成功。",
         table(["第四阶段","提议回执","首答新通过","重试新通过","涉及回合","关联动作","直接移动","评分移动","省略但仍无效"],
               [[NAME[k],v["requests"],v["first"],v["second"],v["cases"],v["linked"],v["model_move"],
                 v["score_move"],v["still_invalid"]] for k in ("F3","L1") for v in [g[k]["schema"]]]),
@@ -183,6 +188,15 @@ def report(d, cases, public):
                               f'终点距目标 {r["dts"]:.1f} 米，航程 {r["path_m"]:.1f} 米，'
                               f'成功通过 {r["accepted"]}/{r["plans"]} 次规划请求。'
                               for k in ("F3","L1") for r in [rows[k]]))
+        if i == 14:
+            p3 = sorted([s for s in d["steps"] if s["job_id"] == "F3-14"], key=lambda s:s["step"])
+            p1 = sorted([s for s in d["steps"] if s["job_id"] == "L1-14"], key=lambda s:s["step"])
+            require(len(p3)==2 and all(s["n_choices"]==4 for s in p3) and
+                    [s["max_score"] for s in p3]==[.1,.2] and p3[-1]["uncertain"] is True and
+                    p1[-1]["stop"] and p1[-1]["verified"] and any(q["job_id"]=="L1-14" and
+                    q["changed"] and q["action"]=="stop" for q in d["changes"]), "case 14 changed")
+            points.append("第一阶段 P1 在本题因连续两次省略地标列表而退出。本轮 P1 雷达组最后一次主观察也省略了该字段，但目标框通过复核，控制器发出停止。P3 修复版前两次观察各有 4 个候选，先后给出 A 和 D，最高分为 0.1 和 0.2。首次因低分补看，第二次还明确表示不确定，最终没有前往候选点。两个模型回复都含有效编号。")
+            points.append("这个案例展示了字段校验与移动门槛的区别。两次 P1 飞行走过的轨迹不同，无法据此把成功全部归给字段放宽或点云融合。")
         points.append(f'![第 {i:02d} 题航迹](plots/case-{i:02d}.svg)')
     sec = op["seconds_by_concurrency"]
     points.extend([
@@ -263,6 +277,12 @@ def write_reports(dest, public):
 2. 用 `python -m tools.experiments.ego_phase4.analysis ../ego-phase4-results ../ego-full-results ../ego-phase3-results` 从原始回合重新计算指标。保留 `protocol/queue.csv`、`audit/interruptions.json` 和 `bundles/masks.xz`。
 3. `tools.experiments.ego_phase4.cases` 从完整统计结果选择实例，`tools.experiments.ego_phase4.report` 生成本地与公开报告。单视角图像另由受控导出器校验。
 4. 本地归档仅保留可复核的日志、轨迹、计费回执、位图和必要案例图。不会存入长效凭据、完整场景、依赖目录或全部原始图像。原 15 题和第一阶段仍用原归档核验。分片号与压缩包 SHA-256 均只用于完整性校验。
+
+## 关机与费用
+
+按用户最后的关机要求，先确认全部成绩、压缩分片、账本和选取的图像已经同步且校验通过，再清理临时授权并从 SSH 调用实例自带的关机命令。关机后进行命令行连通性复查，保留实例和数据盘，详见 [关机记录](audit/instance.json)。连接状态和服务商账单是两种证据。若记录中未单独核验账单，不能将断联时间当作账单结算时间。
+
+命令用法可查阅 [AutoDL 的关机说明](https://api.autodl.com/docs/save_money/)。平台关机与数据保留规则见 [官方快速入门](https://www.autodl.com/docs/quick_start)。
 """)
     publish(dest,public)
     print("report", file_hash(dest/"综合研究报告.md"))

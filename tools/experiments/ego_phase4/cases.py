@@ -28,6 +28,9 @@ def choose(d):
 
     spread = lambda a, b: abs(a["dts"]-b["dts"])
     pick("碰撞回合", lambda a, b: a["collision"] or b["collision"], spread)
+    pick("旧格式终止后完成", lambda a, b: b["episode"] in (8, 14) and b["sr"] and
+         b.get("changed_episode") and lookup["P1", b["episode"]]["detail"] == "schema_failure",
+         lambda a, b: b["changed_receipts"])
     pick("省略地标字段", lambda a, b: a["changed_episode"] or b["changed_episode"],
          lambda a, b: a["changed_receipts"]+b["changed_receipts"])
     pick("P3 修复独赢", lambda a, b: a["sr"] and not b["sr"], spread)
@@ -57,7 +60,8 @@ def frame_requests(data, selected):
             if not steps:
                 continue
             changed = {s["step"] for s in data["changes"] if s["job_id"] == job and s["changed"]}
-            affected = [s for s in steps if s["step"] in changed and case["label"] == "省略地标字段"]
+            affected = [s for s in steps if s["step"] in changed and case["label"] in
+                        ("省略地标字段", "旧格式终止后完成")]
             ready = [s for s in steps if s["verified"] and s["view"] in range(4)]
             step = (affected or ready or steps)[-1]
             view = int(step["view"]) if step in ready else 0

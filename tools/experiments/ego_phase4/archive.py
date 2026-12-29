@@ -99,8 +99,13 @@ def check_parts(v,content):
         b=content("bundles/"+it["file"])
         require(len(b)==it["bytes"] and sha(b)==it["sha256"],"bundle digest "+it["file"])
     state=json.loads(content("audit/instance.json"))
-    require(state["online"] and state["temporary_channel_closed"] and not state["shutdown_requested"]
-            and state["completed"]==72,"online handoff")
+    require(state["temporary_channel_closed"] and state["completed"]==72 and
+            state["backup_verified"] and state["shutdown_requested"] and
+            state["command"]=="/usr/bin/shutdown" and state["dispatched"] and
+            state["elapsed_seconds"]<=48*3600 and state["storage_preserved_requested"],
+            "incomplete handoff")
+    require(state["ssh_checks"] and all(s in ("unreachable","offline","refused","timeout")
+            for s in state["ssh_checks"]),"instance reachability after shutdown")
     tests=json.loads(content("audit/final-tests.json"))
     require(all(x["passed"] for x in tests) and sum(x["n"] for x in tests)>=578,"offline tests")
     for where in ("ui-local","ui-public"):
@@ -175,7 +180,7 @@ def reproduce(path,original,phase3,dataset):
         for info in arc.infolist():
             name=info.filename
             if not (name.startswith(("bundles/","protocol/")) or
-                    name in ("audit/interruptions.json")):
+                    name=="audit/interruptions.json"):
                 continue
             target=root/name
             require(root.resolve() in target.resolve().parents,"bad destination")

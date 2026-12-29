@@ -40,6 +40,31 @@ def tag(row, history, replies):
     count = breakdown(replies)
     require(count["requests"] == row["proposal_calls"] and
             row["proposal_calls"] + row["verifier_calls"] == row["vlm_calls"], "receipt linkage")
+    by_step = {x["step"]:x for x in sorted(replies,key=lambda q:q["request"])}
+    for step in history:
+        q = by_step.get(step["step"], {})
+        step["uncertain"] = q.get("uncertain")
+        step["max_score"] = q.get("max_score")
+    # Model output, controller issue and measurable motion are separate events.
+    row["direct_motion"] = sum(bool(s["model_move"] and s["moved"]) for s in history)
+    row["rank_motion"] = sum(bool(s["score_move"] and s["moved"]) for s in history)
+    row["geometry_motion"] = sum(bool(s["geometric_move"] and s["moved"]) for s in history)
+    for kind in ("direct_motion","rank_motion","geometry_motion"):
+        require(row[kind] <= row["moved"], "flight count outside motion events")
+    last = next((s for s in reversed(sorted(history, key=lambda q:q["step"])) if s["proposal_calls"]), None)
+    row["no_site_origin"] = None
+    if row["reason"] == "no_site":
+        if not last:
+            why = "no_proposal"
+        elif not last["n_choices"]:
+            why = "empty_list"
+        elif last.get("uncertain") is True:
+            why = "uncertain"
+        elif last.get("max_score") is not None and last["max_score"] < .4:
+            why = "low_score"
+        else:
+            why = "other"
+        row["no_site_origin"] = why
     row.update(relaxed=int(row["period"] == 4), missing_landmarks=count["missing"],
                changed_receipts=count["newly_valid"], changed_linked=count["linked"],
                changed_episode=int(bool(count["newly_valid"])), schema_end=int(row["detail"] == "schema_failure"),
@@ -51,8 +76,9 @@ def group(rows, replies, scope):
     data = summarize(rows)
     data.update(scope=scope, schema=breakdown(replies))
     for key in ("proposal_calls", "verifier_calls", "changed_episode", "changed_receipts",
-                "schema_end", "distance_end", "changed_linked"):
+                "schema_end", "distance_end", "changed_linked", "direct_motion", "rank_motion", "geometry_motion"):
         data[key+"_total"] = sum(x[key] for x in rows)
+    data["no_site_origins"] = dict(Counter(r["no_site_origin"] for r in rows if r["no_site_origin"]))
     data["failure_details"] = dict(Counter(r["detail"] for r in rows if not r["sr"]))
     data["unreached"] = data["n"] - data["entered"]
     data["travel_per_observation_m"] = rate(sum(r["path_m"] for r in rows), data["scans_total"])

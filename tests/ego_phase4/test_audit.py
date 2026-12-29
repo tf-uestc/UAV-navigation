@@ -58,6 +58,25 @@ class Contracts(unittest.TestCase):
         self.assertFalse(q["changed"])
         self.assertEqual(q["relaxed_error"], "site")
 
+    def test_low_score_is_not_empty_candidate_list(self):
+        q = reply(dict(self.base, landmarks=[], scores={"A":.1}, uncertain=False), "P3")
+        self.assertEqual((q["max_score"], q["uncertain"], q["source_if_relaxed"]), (.1,False,"low_score"))
+        self.assertEqual(q["intent_if_relaxed"], "LOOK")
+        self.assertTrue(q["valid_named"])
+
+    def test_motion_requires_more_than_an_issued_visit(self):
+        r = dict(sr=0, osr=0, detail="no_site", reason="no_site", issued=1, moved=0, period=4,
+                 proposal_calls=1, verifier_calls=0, vlm_calls=1)
+        s = dict(verified=0, issued=1, n_choices=1, step="step-001", proposal_calls=1, d0_m=60,
+                 score_move=1, model_move=0, geometric_move=0, moved=0, stop=0)
+        q = reply(dict(self.base, landmarks=[], scores={"A":.3}, uncertain=True), "P3")
+        q.update(step=s["step"], request=1)
+        compare.tag(r, [s], [q])
+        self.assertEqual((r["rank_motion"],r["no_site_origin"]),(0,"uncertain"))
+        s["n_choices"]=0
+        compare.tag(r, [s], [q])
+        self.assertEqual(r["no_site_origin"], "empty_list")
+
     def test_legacy_contract_cannot_be_silently_relabelled(self):
         rec = dict(reply=json.dumps(dict(self.base, landmarks=[])), experiment="P1-v3")
         with self.assertRaises((ValueError, AssertionError, RuntimeError)):

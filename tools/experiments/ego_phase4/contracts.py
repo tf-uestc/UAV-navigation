@@ -54,7 +54,10 @@ def comparison(rec, ids, style, strict):
                 malformed=int("landmarks" in raw and not isinstance(raw["landmarks"], list)),
                 changed=int(admitted), error_changed=int(old != new and new is not None),
                 valid_named=int(isinstance(raw.get("site"), str) and raw["site"] in ids),
-                has_target=int(raw.get("target") is not None), intent_if_relaxed=resolved.get("intent"))
+                has_target=int(raw.get("target") is not None), intent_if_relaxed=resolved.get("intent"),
+                source_if_relaxed=resolved.get("source"), uncertain=raw.get("uncertain") if
+                style=="P3" and new is None else None, max_score=max(raw.get("scores",{}).values(),
+                default=None) if style=="P3" and new is None else None)
 
 
 def contracts(attempt, row, steps):
@@ -77,8 +80,8 @@ def contracts(attempt, row, steps):
                       terminal=row["detail"], success=row["sr"], **fields)
         record.update(linked=int(linked), action=action.get("action") if linked else None,
                       source=action.get("source") if linked else None,
-                      model_move=int(linked and bool(action.get("model_move"))),
-                      score_move=int(linked and bool(action.get("score_move"))))
+                      model_move=int(linked and bool(action.get("model_move")) and bool(action.get("moved"))),
+                      score_move=int(linked and bool(action.get("score_move")) and bool(action.get("moved"))))
         result.append(record)
     require(len(result) == row["proposal_calls"], "proposal count")
     return result

@@ -72,7 +72,7 @@ function overall(){
  const desc={left:"左侧独赢",right:"右侧独赢",both:"共同成功",neither:"共同失败"};
  $("bridge").innerHTML='<div><h3>'+(diff===0?"成功数持平":esc(names[diff>0?b:a])+" 多成功 "+Math.abs(diff)+" 题")+'</h3><p>右侧减左侧，成功率 '+delta(y.sr-x.sr)+'，SPL '+delta(y.spl-x.spl)+'。</p><p class="muted">'+proof+'</p></div><div><b>配对结果 · '+ids.length+' 题</b><div class="strip">'+Object.keys(counts).map(k=>'<span class="'+k+'" style="flex:'+counts[k]+'"></span>').join("")+'</div><div class="legend">'+Object.entries(counts).map(([k,v])=>badge(k,desc[k]+" "+v)).join("")+'</div></div>';
  const fields=[
- ["成功率 ↑","sr",pc],["SPL ↑","spl",pc],["进入率 ↑","osr",pc],["进圈未成功 ↓","missed"],["碰撞 ↓","collisions"],["规划终止 ↓","planner_end"],["用完里程","distance_end_total"],["规划请求数","plans_total"],["通过的规划请求","accepted_total"],["未知区拒绝次数","unknown_plans_total"],["无候选观察","no_options_total"],["首次有效选点率 ↑","first_pick_rate",pc],["最终有效选点率 ↑","final_pick_rate",pc],["纠错重试次数","retry_total"],["纠错后回复有效率 ↑","retry_rate",pc],["模型直接选点移动","model_move_total"],["按评分移动","score_move_total"],["主动补看","look_total"],["重复访问率 ↓","repeat_rate",pc],["覆盖增益 m²/m ↑","area_per_m",num],["平均里程 m","path_m",num],["平均飞行耗时 s","wall_s",num],["模型调用","calls_total"],["计分回合 API 费用 ¥","cost_total",v=>num(v,4)]];
+ ["成功率 ↑","sr",pc],["SPL ↑","spl",pc],["进入率 ↑","osr",pc],["进圈未成功 ↓","missed"],["碰撞 ↓","collisions"],["规划终止 ↓","planner_end"],["用完里程","distance_end_total"],["规划请求数","plans_total"],["通过的规划请求","accepted_total"],["未知区拒绝次数","unknown_plans_total"],["无候选观察","no_options_total"],["首次有效选点率 ↑","first_pick_rate",pc],["最终有效选点率 ↑","final_pick_rate",pc],["纠错重试次数","retry_total"],["纠错后回复有效率 ↑","retry_rate",pc],["模型直接选点移动","direct_motion_total"],["按评分移动","rank_motion_total"],["主动补看","look_total"],["重复访问率 ↓","repeat_rate",pc],["覆盖增益 m²/m ↑","area_per_m",num],["平均里程 m","path_m",num],["平均飞行耗时 s","wall_s",num],["模型调用","calls_total"],["计分回合 API 费用 ¥","cost_total",v=>num(v,4)]];
  $("more").innerHTML=list(["指标",names[a],names[b]],fields.map(([label,k,f])=>[label,...[x,y].map(g=>g[k]==null?"—":f?f(g[k]):g[k])]));
 }
 function renderMatrix(){
@@ -117,10 +117,10 @@ function route(){
  '<p>'+esc(r.start_inside?"起点已在评测区。":r.osr?"飞行中曾进入评测区。":"全程未进入评测区。")+(r.over?"触及预算上限。":"")+'</p><p class="muted" id="current'+j+'"></p></div>').join("");
  $("readout").innerHTML=details+'<p class="muted">俯视图的圆为水平投影。评测使用三维距离，垂直方向也影响判定。两次飞行按各自起飞后的计分时间对齐。</p>';
  const selected=rows.flatMap((r,j)=>(d.steps[r.job_id]||[]).map(s=>({s,j,r}))).sort((x,y)=>x.s.capture_s-y.s.capture_s);
- $("decisionTable").innerHTML=list(["时间","方案","观察点","航点数","模型选点","实际来源","实际动作","距目标","复核通过","请求"],selected.map(({s,j,r})=>{
+ $("decisionTable").innerHTML=list(["时间","方案","观察点","航点数","模型选点","最高分","声明不确定","实际来源","实际动作","已移动","距目标","复核通过","选点请求"],selected.map(({s,j,r})=>{
    let site=s.model_site||"—";
    const val=(s.scores||{})[site];if(val!=null)site+=" · "+num(val,2);
-   return ['<button type="button" class="textbtn" data-sec="'+s.capture_s+'">'+timefmt(s.capture_s)+'</button>', '<b class="'+(j?"r":"l")+'">'+names[r.arm]+'</b>',esc(s.step.slice(-3)),s.n_choices,esc(site),esc(sources[s.source]||s.source),esc(!s.issued?"未发出":(verbs[s.action]||s.action)+(s.site?" "+s.site:"")),num(s.d0_m)+" m",s.verified?"是":"—",s.proposal_calls];
+   return ['<button type="button" class="textbtn" data-sec="'+s.capture_s+'">'+timefmt(s.capture_s)+'</button>', '<b class="'+(j?"r":"l")+'">'+names[r.arm]+'</b>',esc(s.step.slice(-3)),s.n_choices,esc(site),num(s.max_score,2),s.uncertain==null?"—":s.uncertain?"是":"否",esc(sources[s.source]||s.source),esc(!s.issued?"未发出":(verbs[s.action]||s.action)+(s.site?" "+s.site:"")),s.moved?"是":"—",num(s.d0_m)+" m",s.verified?"是":"—",s.proposal_calls];
  }));
  $("photos").innerHTML=d.photos.filter(p=>p.episode===id&&(p.arm===a||p.arm===b)).map(p=>'<figure class="card"><img alt="该回合保存的 AirSim 单视角画面" src="'+p.src+'"><figcaption>'+esc(names[p.arm])+" · "+esc(p.step)+" · 视角 "+p.view+" · "+timefmt(p.when)+(p.verified?" · 目标复核通过":" · 观察画面")+'</figcaption></figure>').join("");
  paint();
@@ -188,6 +188,10 @@ function diagnosis(){
  const all=[a,b].map(k=>d.rows.filter(r=>ids.includes(r.episode)&&r.arm===k&&!r.sr));
  const causes=Array.from(new Set(all.flat().map(reason))).sort((u,v)=>all.flat().filter(r=>reason(r)===v).length-all.flat().filter(r=>reason(r)===u).length);
  $("fates").innerHTML='<h3>当前所选 '+ids.length+' 题 · 每个失败回合只计最终原因</h3><div class="scroll">'+list(["原因",names[a],names[b]],causes.map(k=>[esc(k),...all.map(rows=>rows.filter(r=>reason(r)===k).length)]))+'</div><p class="muted">规划中途出现过未知区拒绝，后续仍有机会恢复。达到里程上限表示实际飞行累计距离达到协议限额，并不说明无人机距离目标仍有同样远。</p>';
+ if(gs[a].no_site_origins&&gs[b].no_site_origins){
+   $("fates").innerHTML+='<h3 style="margin-top:20px">无选点终止时，模型看到了什么</h3><div class="scroll">'+list(["末次提议状态",names[a],names[b]],
+    [["候选列表为空","empty_list"],["有候选但声明不确定","uncertain"],["其余最高分低于 0.4","low_score"],["其他","other"],["未提议","no_proposal"]].map(([label,k])=>[label,gs[a].no_site_origins[k]||0,gs[b].no_site_origins[k]||0]))+'</div><p class="muted">模型给出编号后，P3 还会检查评分和不确定性。各行互斥，先检查候选是否为空，再看不确定标志，最后看最高分。</p>';
+ }
  const lidar=gs.L1;
  $("lidar").innerHTML='<h3>雷达在哪里起作用</h3><p>激光点云与深度图一起更新 EGO 的局部障碍地图，影响轨迹碰撞检查和重规划。上层探索仍按原有视觉栅格生成候选点，模型也没有直接读取雷达点云。</p>'+
   (lidar?mini([["参与融合",lidar.n+" 回合"],["融合扫描",Number(lidar.fused).toLocaleString("zh-CN")],["融合点数",num(lidar.points_fused/1e4,1)+" 万"],["未知区拒绝",lidar.unknown_plans_total+" 次"]]):"")+
