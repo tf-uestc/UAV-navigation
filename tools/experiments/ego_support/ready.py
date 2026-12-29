@@ -134,8 +134,11 @@ def recover(root,retry,release,cap):
         q=Queue(root)
         try:
             cfg=read(root/"manifest.json")
-            if cfg.get("phases")==[60]:
-                from tools.experiments.ego_phase3 import cohort
+            if cfg.get("phases") in ([60],[72]):
+                if cfg["phases"]==[72]:
+                    from tools.experiments.ego_phase4 import cohort
+                else:
+                    from tools.experiments.ego_phase3 import cohort
                 cohort.check_carry(root/"wallet.db")
                 expected=cohort.jobs()
             else:

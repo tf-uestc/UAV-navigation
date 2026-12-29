@@ -77,15 +77,18 @@ def select(rows):
 
 
 def proposal(job, winner):
-    if job["phase"]==3:
-        from tools.experiments.ego_phase3.cohort import assert_job
+    if job["phase"] in (3,4):
+        if job["phase"]==4:
+            from tools.experiments.ego_phase4.cohort import assert_job
+        else:
+            from tools.experiments.ego_phase3.cohort import assert_job
         assert_job(job)
         return MODES[job["prompt"]]
     return MODES[job["policy"] if job["phase"]==1 else winner]
 
 
 def command(args, job, slot, winner, dest):
-    lidar=job["lidar"] if job["phase"]==3 else getattr(args,"lidar",False)
+    lidar=job["lidar"] if job["phase"] in (3,4) else getattr(args,"lidar",False)
     return [sys.executable,"-u",str(ROOT/"run.py"),"--platform","airsim","--scene","CabinLake",
             "--episode",job["episode"],"--mode","official4","--policy","A","--seed","42",
             "--motion","ego","--controller","px4_sitl","--stage","mission","--variant",job["variant"],
@@ -120,7 +123,7 @@ def verified(dest, job, winner, rev, sensors):
     a=attempts[0]
     events=[json.loads(s) for s in (a/"events.jsonl").read_text().splitlines()]
     check_fusion(events, "lidar" in sensors)
-    if job["phase"]==3:
+    if job["phase"] in (3,4):
         if ("lidar" in sensors)!=job["lidar"] or ("lidar_summary" in row)!=job["lidar"]:
             raise ValueError("crossed sensor assignment")
         if job["lidar"] and row["lidar_summary"]!=next(x for x in events if x["event"]=="lidar_summary"):
@@ -176,7 +179,7 @@ def launch(a, job, slot, winner):
 def end(q,job,winner,rev):
     dest=q.root/job["folder"]
     sensors=read(q.root/"manifest.json")["planning_sensors"]
-    if job["phase"]==3:
+    if job["phase"] in (3,4):
         sensors=sensors[job["policy"]]
     row=verified(dest,job,winner,rev,sensors)
     if row is not None:
@@ -209,13 +212,21 @@ def freeze(q):
 def manifest(a):
     if {str(x["episode_id"]) for x in read_tasks(a.data,"CabinLake")}!={str(i) for i in range(51)}:
         raise ValueError("wrong validation scene")
-    if getattr(a,"phase3",False):
-        from tools.experiments.ego_phase3 import cohort
-        if a.limit!=60 or a.lidar or (a.out/"winner.json").exists():
-            raise ValueError("phase 3 requires its own 60-trial matrix with per-row sensors")
+    phase3,phase4=getattr(a,"phase3",False),getattr(a,"phase4",False)
+    if phase3 and phase4:
+        raise ValueError("choose one cohort")
+    if phase3 or phase4:
+        if phase4:
+            from tools.experiments.ego_phase4 import cohort
+            total=72
+        else:
+            from tools.experiments.ego_phase3 import cohort
+            total=60
+        if a.limit!=total or a.lidar or (a.out/"winner.json").exists():
+            raise ValueError("use the full follow-up matrix and per-row sensors")
         if a.execute:
             cohort.check_carry(a.wallet)
-        return dict(protocol=SPEC,model=MODEL,revision=revision(),jobs=cohort.jobs(),phases=[60],
+        return dict(protocol=SPEC,model=MODEL,revision=revision(),jobs=cohort.jobs(),phases=[total],
                     scene="CabinLake",views="official4",scheduler="dynamic",wallet=str(a.wallet),
                     modes={arm:MODES[p] for arm,(p,_) in cohort.ARMS.items()},
                     planning_sensors=cohort.profiles(),prior_charges=cohort.PRIOR,
@@ -361,6 +372,7 @@ def main(argv=None):
     p.add_argument("--deadline",type=int,required=True,help="UTC Unix seconds, including shutdown margin")
     p.add_argument("--workers",type=int,default=3,choices=(1,2,3))
     p.add_argument("--lidar",action="store_true",help="use depth + LiDAR on every EGO worker")
+    p.add_argument("--phase4",action="store_true",help="fixed remaining 36 x 2, requires --limit 72")
     p.add_argument("--phase3",action="store_true",help="fixed paired 15 x 4 follow-up, requires --limit 60")
     p.add_argument("--cores",type=int,default=12)
     p.add_argument("--schedule",default="dynamic",choices=["dynamic"])
