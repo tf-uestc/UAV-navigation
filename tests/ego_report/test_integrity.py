@@ -21,7 +21,7 @@ from tools.experiments.ego_report.evidence import safe, push, description, unpac
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
 from tools.experiments.ego_report.breakdown import decompose, overlap
-from tools.experiments.ego_report.audit import screen_prompt
+from tools.experiments.ego_report.audit import screen_prompt, verify_setup
 from tools.experiments.ego_report.insights import prior_actions
 from benchmarks.uav_on.dataset import instruction
 from tools.experiments.ego_support.ready import admission, extended
@@ -31,6 +31,28 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_starting_surface_and_contact_evidence(self):
+        events=[dict(event=k,s=i) for i,k in enumerate(
+            ("stationary","setup_clearance","startup_surface","ground","armed","initial_hover",
+             "registered","ascent_contact","spawn_check"))]
+        events[0].update(mavros=True,armed=False)
+        events[1].update(climb_m=10.)
+        events[2].update(surface_sha256="a"*64,**surface.launch(6))
+        events[7].update(collided=True,stamp=1_000_000_000,sim=4_000_000_000,height_ned=-.12)
+        ok=verify_setup(events,6,-10.)
+        self.assertEqual(ok["setup_contact_age_s"],3.)
+        self.assertEqual(ok["setup_hover"],1)
+        for idx,change in [(2,dict(east=.60)),(7,dict(stamp=2_000_000_001)),
+                           (7,dict(height_ned=.31)),(5,dict(s=7)),(0,dict(armed=True))]:
+            edited=list(events)
+            edited[idx]=dict(events[idx],**change)
+            with self.assertRaises(ValueError):
+                verify_setup(edited,6,-10.)
+        with self.assertRaises(ValueError):
+            verify_setup(events,0,-10.)
+        with self.assertRaises(ValueError):
+            verify_setup(events[:5]+events[6:],6,-10.)
+
     def test_unscored_rock_heading_alignment(self):
         # Preflight world heading +90 deg, local zero. East is local -Y.
         p,h,delta=surface.local_trim([.3,0.,7.,np.pi/2-.24],[0.,0.,7.,np.pi/2],[4.,2.,3.,0.])

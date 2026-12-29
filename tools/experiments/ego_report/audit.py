@@ -14,6 +14,7 @@ from benchmarks.uav_on.continuous_score import RADIUS
 from benchmarks.uav_on.dataset import instruction, read_tasks
 from benchmarks.uav_on.wallet import CAP, RESERVE, MODEL
 from tools.experiments.continuous.full import jobs, select, MODES
+from tools.experiments.ego_support.surface import launch
 
 from .evidence import read, sha, sqlite_view, sources
 
@@ -66,6 +67,50 @@ def session_start(events, trace):
     return next(r["s"] for r in events if r["event"]=="finished")-trace[-1]["s"]
 
 
+def verify_setup(events,episode,start_z):
+    """Reproduce the pre-recording checks under the same site rules in all arms."""
+    site=launch(int(episode))
+    heading=bool(site and site.get("level"))
+    hover=bool(heading or (site and (site["north"] or site["east"])))
+    expected=["stationary","setup_clearance"]
+    if site:
+        expected.append("startup_surface")
+    expected.extend(["ground","armed"])
+    if heading:
+        expected.append("initial_heading")
+    if hover:
+        expected.append("initial_hover")
+    expected.extend(["registered","ascent_contact","spawn_check"])
+    keys=set(expected)|{"startup_surface","initial_heading","initial_hover"}
+    evidence=[r for r in events if r["event"] in keys]
+    require([r["event"] for r in evidence]==expected and
+            all(x["s"]<=y["s"] for x,y in zip(evidence,evidence[1:])), "preflight order")
+    ev={r["event"]:r for r in evidence}
+    require(ev["stationary"]["mavros"] and not ev["stationary"]["armed"], "stationary gate")
+    setup=ev.get("startup_surface",{})
+    if site:
+        require({k:v for k,v in setup.items() if k not in ("s","event","surface_sha256")}==site
+                and re.fullmatch("[a-f0-9]{64}",setup["surface_sha256"]), "changed launch site")
+    if heading:
+        require(abs(ev["initial_heading"]["rotation_deg"])<=30. and
+                0.<=ev["initial_heading"]["shift_m"]<=.75, "initial attitude")
+    climb=ev["setup_clearance"]["climb_m"]
+    require(.8<climb<80., "initial clearance")
+    contact=ev["ascent_contact"]
+    age=height=None
+    if contact["collided"]:
+        # The simulator can return an old contact very near the ground.
+        # Reconstruct its height using the recorded climb and benchmark start.
+        age=(contact["sim"]-contact["stamp"])/1e9
+        height=abs(contact["height_ned"]-(start_z+climb))
+        require(contact["stamp"]>0 and age>=2. and height<=.3, "recent or airborne contact")
+    return dict(setup_checked=True,setup_site=int(bool(site)),setup_hover=int(hover),
+                setup_heading=int(heading),setup_z_ned=setup.get("z"),
+                setup_north_m=setup.get("north"),setup_east_m=setup.get("east"),
+                setup_sha256=setup.get("surface_sha256"),setup_climb_m=climb,
+                setup_contact_age_s=age,setup_contact_offset_m=height)
+
+
 def check_score(a,task,job,expected,rev,trace,events):
     key=job["id"]
     mf=read(a.parent/"manifest.json")
@@ -83,6 +128,7 @@ def check_score(a,task,job,expected,rev,trace,events):
                                      "stream_summary","depth_summary")) and kinds["map_reset"]>0, "flight evidence")
     spawn=next(x for x in events if x["event"]=="spawn_check")
     check(spawn["start_error_m"]<=.5 and spawn["yaw_error_deg"]<=3.,"start")
+    setup=verify_setup(events,job["episode"],task["start_pose"]["start_position"][2])
     check(len(trace)==row["samples"] and len(trace)>0,"sample count")
     t=[x["s"] for x in trace]
     check(not any(x["collision"] for x in trace[:-1]),"flight after collision")
@@ -122,7 +168,7 @@ def check_score(a,task,job,expected,rev,trace,events):
                 start_error_m=spawn["start_error_m"],yaw_error_deg=spawn["yaw_error_deg"],
                 start_m=d[0],closest_m=min(d),first_entry_s=next((s for s,v in zip(t,d) if v<=RADIUS),None),
                 task_m=length,raw_sr=success,sr=success*int(within),spl=fields["spl"]*int(within),
-                over=int(not within),accepted=accepted,**{k:v for k,v in row.items() if k not in
+                over=int(not within),accepted=accepted,**setup,**{k:v for k,v in row.items() if k not in
                       ("episode_id","sr","spl","resources","protocol")})
 
 
