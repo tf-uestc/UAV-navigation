@@ -13,6 +13,8 @@ def parser():
     p.add_argument("--platform", choices=["gazebo", "airsim", "real"], required=True)
     p.add_argument("--motion", choices=["discrete", "waypoint", "ego"])
     p.add_argument("--controller", choices=["simpleflight", "px4_sitl"])
+    p.add_argument("--lidar", action="store_true",
+                   help="AirSim EGO only: fuse 3D LiDAR with the front depth camera (default: depth only)")
     p.add_argument("--stage", choices=["stationary", "smoke", "mission"])
     p.add_argument("--episode", help="single validation ID, same-host simulation only")
     p.add_argument("--upstream", type=Path, help="UAV_ON source checkout for template validation")

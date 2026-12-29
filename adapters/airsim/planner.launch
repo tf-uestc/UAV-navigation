@@ -1,4 +1,5 @@
 <launch>
+  <arg name="use_lidar" default="false"/>
   <!-- Independent local ENU map. Relaunch at rest only, with new map/goal session IDs. -->
   <include file="$(find uav_vln_bringup)/launch/planner_verified.launch">
     <arg name="with_camera_bridge" value="false"/>
@@ -12,6 +13,7 @@
   </include>
   <!-- AirSim stops to survey. Opt in only here, never in the hardware launch. -->
   <param name="/ego_planner_node/manager/stop_to_stop" value="true" type="bool"/>
+  <param name="/ego_planner_node/grid_map/airsim_lidar" value="$(arg use_lidar)" type="bool"/>
   <param name="/ego_planner_node/grid_map/fx" value="128.0"/>
   <param name="/ego_planner_node/grid_map/fy" value="128.0"/>
   <param name="/ego_planner_node/grid_map/cx" value="127.5"/>

@@ -25,6 +25,7 @@ class Motion:
         # server. Once in flight the independent sampler enforces 0.4 s gaps.
         self.rpc = connect(timeout=18) if stack.px4 else connect()
         self.telemetry = self.planner = self.depth = self.monitor = None
+        self.lidar_worker = None
         self.servo = None
         self.registration = None
         self.airborne = False
@@ -60,6 +61,8 @@ class Motion:
                 raise RuntimeError("SITL arm state lost")
         if self.depth:
             self.depth.check()
+        if self.lidar_worker:
+            self.lidar_worker.check()
         if self.servo:
             self.servo.check()
         if self.monitor:
@@ -118,6 +121,11 @@ class Motion:
             raise RuntimeError("unstable stationary timebase or pose")
         if self.telemetry and self.telemetry.link[1].armed:
             raise RuntimeError("unexpected simulated arm state")
+        if self.stack.lidar:
+            from .lidar import preflight
+            preflight(self.rpc, self.telemetry, self.check, self.log)
+            if self.telemetry.link[1].armed:
+                raise RuntimeError("unexpected arm during LiDAR preflight")
         self.log("stationary", snapshots=3, mavros=bool(self.telemetry), armed=False)
 
     def enable(self, launch_delta=None):
@@ -203,9 +211,17 @@ class Motion:
         if self.planner:
             self.depth = DepthWorker(self.planner)
             self.depth.thread.start()
+            if self.stack.lidar:
+                from .lidar import LidarWorker
+                self.lidar_worker = LidarWorker(self.planner)
+                self.lidar_worker.thread.start()
             self.planner.ensure(self.check)
             time.sleep(1.)
             self.check()
+            if self.stack.lidar:
+                if not self.planner.prepared():
+                    raise RuntimeError("LiDAR or depth lost after warm-up")
+                self.log("lidar_ready", **self.planner.lidar.summary())
 
     def remaining(self):
         return BUDGET["distance_m"]-self.monitor.travel
@@ -309,5 +325,9 @@ class Motion:
             if self.airborne and self.stack.procs.get("ue") and self.stack.procs["ue"].poll() is None:
                 self.rpc.hoverAsync(vehicle_name=DRONE)
         finally:
-            if self.depth:
-                self.depth.stop()
+            try:
+                if self.lidar_worker:
+                    self.lidar_worker.stop()
+            finally:
+                if self.depth:
+                    self.depth.stop()

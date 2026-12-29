@@ -1,0 +1,324 @@
+diff --git a/src/planner/plan_env/include/plan_env/grid_map.h b/src/planner/plan_env/include/plan_env/grid_map.h
+--- a/src/planner/plan_env/include/plan_env/grid_map.h
++++ b/src/planner/plan_env/include/plan_env/grid_map.h
+@@ -10,6 +10,7 @@
+ #include <nav_msgs/Odometry.h>
+ #include <queue>
+ #include <ros/ros.h>
++#include <std_msgs/Header.h>
+ #include <tuple>
+ #include <visualization_msgs/Marker.h>
+ 
+@@ -175,6 +176,10 @@
+   ros::WallTime map_wall_;
+   bool depth_pose_valid_ = false;
+   bool inputFresh(double timeout) {
++    if (use_lidar_) {
++      const double age = (ros::Time::now() - lidar_fused_).toSec();
++      if (lidar_fused_.isZero() || age < 0.0 || age >= timeout) return false;
++    }
+     const double age = (ros::WallTime::now()-map_wall_).toSec();
+     return depth_pose_valid_ && hasDepthObservation() && !map_wall_.isZero() &&
+       age >= 0.0 && age < timeout;
+@@ -192,6 +197,30 @@
+ private:
+   MappingParameters mp_;
+   MappingData md_;
++
++  // Additional measured rays, never the upstream independent-cloud map reset.
++  bool use_lidar_ = false;
++  using LidarSync = message_filters::TimeSynchronizer<sensor_msgs::PointCloud2,
++                                                      geometry_msgs::PoseStamped>;
++  shared_ptr<message_filters::Subscriber<sensor_msgs::PointCloud2>> lidar_sub_;
++  shared_ptr<message_filters::Subscriber<geometry_msgs::PoseStamped>> lidar_pose_sub_;
++  shared_ptr<LidarSync> lidar_sync_;
++  ros::Publisher lidar_ack_;
++  ros::Time lidar_fused_, lidar_pending_;
++  Eigen::Vector3d lidar_origin_;
++  vector<Eigen::Vector3d> lidar_rays_;
++  // 0 unknown, 1 observed clear, 2..4 occupied. Independent of depth log odds.
++  vector<uint8_t> lidar_evidence_;
++  void lidarCallback(const sensor_msgs::PointCloud2ConstPtr& cloud,
++                     const geometry_msgs::PoseStampedConstPtr& pose);
++  bool integrateLidar();
++  inline bool lidarOccupied(int idx) const {
++    return use_lidar_ && lidar_evidence_[idx] > 1;
++  }
++  inline void forgetVoxel(int idx) {
++    md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++    if (use_lidar_) lidar_evidence_[idx] = 0;
++  }
+ 
+   // get depth image and camera pose
+   void depthPoseCallback(const sensor_msgs::ImageConstPtr& img,
+@@ -264,7 +293,9 @@
+ inline bool GridMap::isUnknown(const Eigen::Vector3i& id) {
+   Eigen::Vector3i id1 = id;
+   boundIndex(id1);
+-  return md_.occupancy_buffer_[toAddress(id1)] < mp_.clamp_min_log_ - 1e-3;
++  const int adr = toAddress(id1);
++  return md_.occupancy_buffer_[adr] < mp_.clamp_min_log_ - 1e-3 &&
++         (!use_lidar_ || !lidar_evidence_[adr]);
+ }
+ 
+ inline bool GridMap::isUnknown(const Eigen::Vector3d& pos) {
+@@ -280,7 +311,8 @@
+ 
+   // return md_.occupancy_buffer_[adr] >= mp_.clamp_min_log_ &&
+   //     md_.occupancy_buffer_[adr] < mp_.min_occupancy_log_;
+-  return md_.occupancy_buffer_[adr] >= mp_.clamp_min_log_ && md_.occupancy_buffer_inflate_[adr] == 0;
++  return (md_.occupancy_buffer_[adr] >= mp_.clamp_min_log_ ||
++          (use_lidar_ && lidar_evidence_[adr] == 1)) && md_.occupancy_buffer_inflate_[adr] == 0;
+ }
+ 
+ inline bool GridMap::isKnownOccupied(const Eigen::Vector3i& id) {
+@@ -321,7 +353,8 @@
+   Eigen::Vector3i id;
+   posToIndex(pos, id);
+ 
+-  return md_.occupancy_buffer_[toAddress(id)] > mp_.min_occupancy_log_ ? 1 : 0;
++  const int adr = toAddress(id);
++  return md_.occupancy_buffer_[adr] > mp_.min_occupancy_log_ || lidarOccupied(adr) ? 1 : 0;
+ }
+ 
+ inline int GridMap::getInflateOccupancy(Eigen::Vector3d pos) {
+@@ -338,7 +371,8 @@
+       id(2) < 0 || id(2) >= mp_.map_voxel_num_(2))
+     return -1;
+ 
+-  return md_.occupancy_buffer_[toAddress(id)] > mp_.min_occupancy_log_ ? 1 : 0;
++  const int adr = toAddress(id);
++  return md_.occupancy_buffer_[adr] > mp_.min_occupancy_log_ || lidarOccupied(adr) ? 1 : 0;
+ }
+ 
+ inline bool GridMap::isInMap(const Eigen::Vector3d& pos) {
+diff --git a/src/planner/plan_env/src/grid_map.cpp b/src/planner/plan_env/src/grid_map.cpp
+--- a/src/planner/plan_env/src/grid_map.cpp
++++ b/src/planner/plan_env/src/grid_map.cpp
+@@ -1,4 +1,7 @@
+ #include "plan_env/grid_map.h"
++#include <cstring>
++#include <stdexcept>
++#include <unordered_set>
+ 
+ // #define current_img_ md_.depth_image_[image_cnt_ & 1]
+ // #define last_img_ md_.depth_image_[!(image_cnt_ & 1)]
+@@ -125,6 +128,22 @@
+   indep_odom_sub_ =
+       node_.subscribe<nav_msgs::Odometry>("/grid_map/odom", 10, &GridMap::odomCallback, this);
+ 
++  }
++
++  node_.param("grid_map/airsim_lidar", use_lidar_, false);
++  if (use_lidar_) {
++    if (enable_independent_cloud || mp_.pose_type_ != POSE_STAMPED ||
++        mp_.frame_id_ != "map" || !(mp_.max_ray_length_ > 0.0 && mp_.max_ray_length_ <= 4.5))
++      throw std::runtime_error("AirSim lidar requires the managed local depth/pose map");
++    lidar_evidence_.resize(buffer_size, 0);
++    lidar_sub_.reset(new message_filters::Subscriber<sensor_msgs::PointCloud2>(
++        node_, "/airsim/lidar/points", 3));
++    lidar_pose_sub_.reset(new message_filters::Subscriber<geometry_msgs::PoseStamped>(
++        node_, "/airsim/lidar/pose", 3));
++    lidar_sync_.reset(new LidarSync(*lidar_sub_, *lidar_pose_sub_, 5));
++    lidar_sync_->registerCallback(boost::bind(&GridMap::lidarCallback, this, _1, _2));
++    lidar_ack_ = node_.advertise<std_msgs::Header>("/airsim/lidar/fused", 3);
++    node_.setParam("grid_map/lidar_model", 1);
+   }
+ 
+   occ_timer_ = node_.createTimer(ros::Duration(0.05), &GridMap::updateOccupancyCallback, this);
+@@ -541,6 +560,93 @@
+   return camera_pt + (min_t - 1e-3) * diff;
+ }
+ 
++void GridMap::lidarCallback(const sensor_msgs::PointCloud2ConstPtr &cloud,
++                            const geometry_msgs::PoseStampedConstPtr &pose)
++{
++  // Packed, little-endian XYZ32 in the sensor's FLU axes. The pose is interpolated
++  // MAVROS odometry in this local map, never the simulator's world pose.
++  const ros::Time stamp = cloud->header.stamp;
++  const double age = (ros::Time::now() - stamp).toSec();
++  if (stamp <= lidar_fused_ || stamp <= lidar_pending_ || age < 0.0 || age > 0.35 ||
++      pose->header.stamp != stamp || pose->header.frame_id != mp_.frame_id_ ||
++      cloud->header.frame_id != "airsim_lidar" || cloud->height != 1 ||
++      cloud->width < 8 || cloud->width > 16384 || cloud->is_bigendian ||
++      cloud->point_step != 12 || cloud->row_step != cloud->width * 12 ||
++      cloud->data.size() != cloud->row_step || cloud->fields.size() != 3) return;
++  for (size_t i = 0; i < 3; ++i) {
++    const auto &field = cloud->fields[i];
++    if (field.name != string(1, "xyz"[i]) || field.count != 1 || field.offset != 4*i ||
++        field.datatype != sensor_msgs::PointField::FLOAT32) return;
++  }
++  const auto &p = pose->pose.position;
++  const auto &q = pose->pose.orientation;
++  const Eigen::Vector3d origin(p.x, p.y, p.z);
++  const Eigen::Quaterniond rotation(q.w, q.x, q.y, q.z);
++  if (!origin.allFinite() || !isInMap(origin) || !rotation.coeffs().allFinite() ||
++      fabs(rotation.norm() - 1.0) > 0.001) return;
++  const Eigen::Matrix3d axes = rotation.normalized().toRotationMatrix();
++  vector<Eigen::Vector3d> rays;
++  rays.reserve(cloud->width);
++  for (size_t i = 0; i < cloud->width; ++i) {
++    float xyz[3];
++    std::memcpy(xyz, &cloud->data[i * 12], sizeof(xyz));
++    const Eigen::Vector3d ray(xyz[0], xyz[1], xyz[2]);
++    if (!ray.allFinite() || ray.squaredNorm() < 0.0025 || ray.norm() > 100.01) return;
++    rays.push_back(axes * ray);
++  }
++  lidar_rays_.swap(rays);
++  lidar_origin_ = origin;
++  lidar_pending_ = stamp;
++}
++
++bool GridMap::integrateLidar()
++{
++  // Depth updates must keep previously observed side/rear obstacles inflated
++  // even on ticks without a new scan. Use the existing bounded local volume.
++  Eigen::Vector3i lo, hi;
++  posToIndex(md_.camera_pos_ - mp_.local_update_range_, lo);
++  posToIndex(md_.camera_pos_ + mp_.local_update_range_, hi);
++  md_.local_bound_min_ = md_.local_bound_min_.cwiseMin(lo);
++  md_.local_bound_max_ = md_.local_bound_max_.cwiseMax(hi);
++  boundIndex(md_.local_bound_min_);
++  boundIndex(md_.local_bound_max_);
++  if (lidar_pending_ <= lidar_fused_) return false;
++  const double age = (ros::Time::now() - lidar_pending_).toSec();
++  if (age < 0.0 || age > 0.35 || (lidar_origin_ - md_.camera_pos_).norm() > 0.9)
++    return false;
++
++  // Sample only measured segments. Never manufacture returns for empty azimuths,
++  // clear an occluded region, or turn a range-clipped endpoint into a wall.
++  const double step = 0.5 * mp_.resolution_;
++  unordered_set<int> misses;
++  vector<int> hits;
++  for (const auto &ray : lidar_rays_) {
++    const double range = ray.norm();
++    const double limit = std::min(range, mp_.max_ray_length_);
++    const Eigen::Vector3d delta = ray * (step / range);
++    Eigen::Vector3d sample = lidar_origin_ + 0.5 * delta;
++    for (double t = 0.5 * step; t < limit; t += step, sample += delta) {
++      Eigen::Vector3i id;
++      posToIndex(sample, id);
++      if (!isInMap(id)) break;
++      const int addr = toAddress(id);
++      if (lidar_evidence_[addr] == 0) lidar_evidence_[addr] = 1;
++      else if (lidarOccupied(addr)) misses.insert(addr);
++    }
++    const Eigen::Vector3d end = lidar_origin_ + ray;
++    if (range <= mp_.max_ray_length_ && isInMap(end)) {
++      Eigen::Vector3i id;
++      posToIndex(end, id);
++      hits.push_back(toAddress(id));
++    }
++  }
++  // A hit wins against all free samples in the same scan. Three distinct later
++  // scans are needed to remove it. Depth occupancy is never overwritten here.
++  for (int addr : misses) --lidar_evidence_[addr];
++  for (int addr : hits) lidar_evidence_[addr] = 4;
++  return true;
++}
++
+ void GridMap::clearAndInflateLocalMap()
+ {
+   /*clear outside local*/
+@@ -570,13 +676,13 @@
+       for (int z = min_cut_m(2); z < min_cut(2); ++z)
+       {
+         int idx = toAddress(x, y, z);
+-        md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++        forgetVoxel(idx);
+       }
+ 
+       for (int z = max_cut(2) + 1; z <= max_cut_m(2); ++z)
+       {
+         int idx = toAddress(x, y, z);
+-        md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++        forgetVoxel(idx);
+       }
+     }
+ 
+@@ -587,13 +693,13 @@
+       for (int y = min_cut_m(1); y < min_cut(1); ++y)
+       {
+         int idx = toAddress(x, y, z);
+-        md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++        forgetVoxel(idx);
+       }
+ 
+       for (int y = max_cut(1) + 1; y <= max_cut_m(1); ++y)
+       {
+         int idx = toAddress(x, y, z);
+-        md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++        forgetVoxel(idx);
+       }
+     }
+ 
+@@ -604,13 +710,13 @@
+       for (int x = min_cut_m(0); x < min_cut(0); ++x)
+       {
+         int idx = toAddress(x, y, z);
+-        md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++        forgetVoxel(idx);
+       }
+ 
+       for (int x = max_cut(0) + 1; x <= max_cut_m(0); ++x)
+       {
+         int idx = toAddress(x, y, z);
+-        md_.occupancy_buffer_[idx] = mp_.clamp_min_log_ - mp_.unknown_flag_;
++        forgetVoxel(idx);
+       }
+     }
+ 
+@@ -636,13 +742,15 @@
+       for (int z = md_.local_bound_min_(2); z <= md_.local_bound_max_(2); ++z)
+       {
+ 
+-        if (md_.occupancy_buffer_[toAddress(x, y, z)] > mp_.min_occupancy_log_)
++        const int addr = toAddress(x, y, z);
++        if (md_.occupancy_buffer_[addr] > mp_.min_occupancy_log_ || lidarOccupied(addr))
+         {
+           inflatePoint(Eigen::Vector3i(x, y, z), inf_step, inf_pts);
+ 
+           for (int k = 0; k < (int)inf_pts.size(); ++k)
+           {
+             inf_pt = inf_pts[k];
++            if (use_lidar_ && !isInMap(inf_pt)) continue;
+             int idx_inf = toAddress(inf_pt);
+             if (idx_inf < 0 ||
+                 idx_inf >= mp_.map_voxel_num_(0) * mp_.map_voxel_num_(1) * mp_.map_voxel_num_(2))
+@@ -687,8 +795,17 @@
+   raycastProcess();
+   // t3 = ros::Time::now();
+ 
++  const bool scanned = use_lidar_ && depth_pose_valid_ && md_.local_updated_ &&
++                       md_.proj_points_cnt > 0 && integrateLidar();
+   if (md_.local_updated_)
+     clearAndInflateLocalMap();
++  if (scanned) {
++    lidar_fused_ = lidar_pending_;
++    std_msgs::Header ack;
++    ack.stamp = lidar_fused_;
++    ack.frame_id = mp_.frame_id_;
++    lidar_ack_.publish(ack);
++  }
+ 
+   // t4 = ros::Time::now();
+ 
+@@ -875,7 +992,8 @@
+     for (int y = min_cut(1); y <= max_cut(1); ++y)
+       for (int z = min_cut(2); z <= max_cut(2); ++z)
+       {
+-        if (md_.occupancy_buffer_[toAddress(x, y, z)] < mp_.min_occupancy_log_)
++        const int addr = toAddress(x, y, z);
++        if (md_.occupancy_buffer_[addr] < mp_.min_occupancy_log_ && !lidarOccupied(addr))
+           continue;
+ 
+         Eigen::Vector3d pos;
+@@ -966,7 +1084,7 @@
+       for (int z = min_cut(2); z <= max_cut(2); ++z)
+       {
+ 
+-        if (md_.occupancy_buffer_[toAddress(x, y, z)] < mp_.clamp_min_log_ - 1e-3)
++        if (isUnknown(Eigen::Vector3i(x, y, z)))
+         {
+           Eigen::Vector3d pos;
+           indexToPos(Eigen::Vector3i(x, y, z), pos);

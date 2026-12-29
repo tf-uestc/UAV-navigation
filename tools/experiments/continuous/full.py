@@ -16,7 +16,7 @@ from benchmarks.common.monitor import cpu, resource_sample
 from benchmarks.common.scheduler import exclusive
 from benchmarks.common.state import Queue, append, read, save
 from benchmarks.common.worker import start, stop
-from benchmarks.uav_on.continuous import revision, SPEC
+from benchmarks.uav_on.continuous import revision, SPEC, planning_sensors, check_fusion
 from benchmarks.uav_on.continuous_score import bounded
 from benchmarks.uav_on.dataset import read_tasks
 from benchmarks.uav_on.wallet import Wallet, MODEL, RESERVE
@@ -83,7 +83,8 @@ def command(args, job, slot, winner, dest):
             "--motion","ego","--controller","px4_sitl","--stage","mission","--variant",job["variant"],
             "--proposal-mode",MODES[p],"--call-limit","32","--model",MODEL,"--port",str(ports(slot)["rpc"]),
             "--data",str(args.data),"--upstream",str(args.upstream),"--ue-bin",str(args.ue_bin),
-            "--ue-user","uavsim","--sitl-build",str(args.sitl_build),"--out",str(dest)]
+            "--ue-user","uavsim","--sitl-build",str(args.sitl_build),"--out",str(dest),
+            *(["--lidar"] if getattr(args,"lidar",False) else [])]
 
 
 def result_at(dest, job, winner):
@@ -92,13 +93,15 @@ def result_at(dest, job, winner):
     return path/"result.json"
 
 
-def verified(dest, job, winner, rev):
+def verified(dest, job, winner, rev, sensors):
     path=result_at(dest,job,winner)
     if not path.is_file():
         return None
     manifest=read(path.parent/"manifest.json")
     expected=MODES[job["policy"] if job["phase"]==1 else winner]
     row=read(path)
+    if manifest.get("planning_sensors") != sensors or row.get("lidar") is not ("lidar" in sensors):
+        raise ValueError("wrong sensor profile for this batch")
     if (manifest["revision"]!=rev or manifest["proposal"]!=expected or manifest["variant"]!=job["variant"]
             or row["episode_id"]!=job["episode"] or row["protocol"]!=SPEC["protocol"]
             or row["samples"]<1 or row["cost_cny"] is None or not row["complete_sampling"]
@@ -109,6 +112,7 @@ def verified(dest, job, winner, rev):
         raise ValueError("unexpected attempts in slot")
     a=attempts[0]
     events=[json.loads(s) for s in (a/"events.jsonl").read_text().splitlines()]
+    check_fusion(events, "lidar" in sensors)
     if not {"stationary","armed","registered","spawn_check","map_reset","finished"} <= {x["event"] for x in events}:
         raise ValueError("missing SITL milestone")
     if sum(x["event"]=="model" for x in events)!=row["vlm_calls"]:
@@ -155,7 +159,8 @@ def launch(a, job, slot, winner):
 
 def end(q,job,winner,rev):
     dest=q.root/job["folder"]
-    row=verified(dest,job,winner,rev)
+    sensors=read(q.root/"manifest.json")["planning_sensors"]
+    row=verified(dest,job,winner,rev,sensors)
     if row is not None:
         return q.finish(job,result=row),row["reason"]
     log=dest/"console.log"
@@ -188,7 +193,7 @@ def manifest(a):
         raise ValueError("wrong validation scene")
     return dict(protocol=SPEC,model=MODEL,revision=revision(),jobs=jobs(),criterion=RULE,
                 phases=[153,102],scene="CabinLake",views="official4",scheduler="dynamic",
-                wallet=str(a.wallet),modes=MODES)
+                wallet=str(a.wallet),modes=MODES,planning_sensors=planning_sensors(a))
 
 
 def run(a,config,q):
@@ -326,6 +331,7 @@ def main(argv=None):
         p.add_argument("--"+k,type=Path,required=True)
     p.add_argument("--deadline",type=int,required=True,help="UTC Unix seconds, including shutdown margin")
     p.add_argument("--workers",type=int,default=3,choices=(1,2,3))
+    p.add_argument("--lidar",action="store_true",help="use depth + LiDAR on every EGO worker")
     p.add_argument("--cores",type=int,default=12)
     p.add_argument("--schedule",default="dynamic",choices=["dynamic"])
     p.add_argument("--limit",type=int,default=255)
@@ -339,6 +345,7 @@ def main(argv=None):
     cfg=manifest(a)
     if not a.execute:
         print(json.dumps(dict(total=len(cfg["jobs"]),phases=cfg["phases"],limit=a.limit,
+                              planning_sensors=cfg["planning_sensors"],
                               slots=[ports(i) for i in range(a.workers)],revision=cfg["revision"],
                               example=command(a,cfg["jobs"][0],0,None,a.out))))
         return 0
