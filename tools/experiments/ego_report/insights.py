@@ -15,6 +15,8 @@ NAMES={"A4-fixed":"历史离散 A4","A4":"原始提示","P1":"提示和纠错","
        "B1":"拒选回退","B9":"终止前接管"}
 CAUSES={"unknown_trajectory":"样条穿过未知区","invalid_or_occupied_goal":"终点无效或被占用",
         "planner_timeout":"等待规划超时","spline_outside_limits":"样条超限","unstable_hold":"悬停不稳",
+        "stale_map_or_session":"地图或规划会话已失效","occupied_trajectory":"样条穿过占用区",
+        "tracking_timeout":"跟踪超时","expired_or_retired_spline":"过期或已撤回的样条",
         "unknown_goal":"目标点未知","unknown_start":"起点未知","spline_expired":"样条过期",
         "outside_20m":"距目标超过 20 米","distance_limit":"到达里程上限","wall_limit":"用时达到上限",
         "observation_limit":"观测次数上限","call_limit":"调用次数上限","step_limit":"动作次数上限",

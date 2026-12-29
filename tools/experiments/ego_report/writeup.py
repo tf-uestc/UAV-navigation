@@ -195,6 +195,15 @@ def failure_notes(d,ins,p):
       "最后的终止码只能说明程序在哪里停下。目标预测偏离、候选质量不佳或局部地图不完整，可能早于最后一次规划失败。单题重放时，先核对指令和第一处行为分叉，再看是否实际产生了可跟踪轨迹。"]
     if ins["planner"]:
         fig.append("局部规划类失败的主要细节包括"+top(ins["planner"],5)+"。可用逐次规划表确认失败前是否已有成功轨迹和重新规划。")
+        fig.extend(["### 最后一次规划在做什么",
+            table(["动作","规划中止 / 动作数","其中已移动","曾进范围","等待超时","穿过未知区","样条超限","其余中止"],
+                [[q["name"],frac(q["ended"],q["n"]),q["earlier_motion"],q["ever_entered"],q["timeout"],
+                  q["unknown"],q["limits"],q["other_end"]] for q in ins["planning_actions"] if q["arm"]=="all"]),
+            "合并五组统计。分母是上层发出的动作，每次动作可能连续申请多段局部轨迹。每个规划中止的回合只记最后一个动作。"
+            "“其中已移动”要求该动作收到了样条并产生至少 0.5 米位移，“曾进范围”检查整个回合，二者可以重叠。右边四列按最后一次失败原因互斥计数。",
+            "等待超时表示最后一段局部规划在规定时间内未收到可执行的首条样条。此前向同一航点飞行的其他段可能已经成功。穿过未知区表示规划轨迹没有通过已知空间检查。"
+            "样条超限涵盖局部位置、速度和加速度的检查。这些记录不能单独确定是算力、地图还是航点造成中止。"
+            "各类动作在不同情形下触发，比例适合排查故障，不宜据此比较动作优劣。详见[分组明细](summary/planning_actions.csv)。"])
     if points["n"]:
         fig.extend(["### 相对位移与航向注册",*[z for z in p["story"]["readout"] if "拟合角" in z],
           "![同一轨迹在两种坐标处理下的实测误差](plots/alignment.svg)",
@@ -299,7 +308,7 @@ def build(out,preview=False,public=None):
                 shutil.copyfile(src,public/"plots"/src.name)
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
-                     "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap"):
+                     "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)

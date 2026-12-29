@@ -85,6 +85,7 @@
   <article class="card"><h2>模型回复是否可用</h2><div id="receiptTable"></div><p class="note">首次选点率只统计存在候选且发出请求的观测。明确提出目标、请求补看或不选点都不计作选中。重试合格只要求通过输出校验。双次拒选指两次返回均未通过校验，可能涉及格式或内容。</p></article>
   <article class="card"><h2>回退触发后，无人机做了什么</h2><div id="policyTable"></div><div id="policyText" class="notes"></div></article>
   <article class="card"><h2>探索和局部规划</h2><div id="searchTable"></div><p class="note">新增面积按已观测平面网格的并集扣除首观测，再除以总实飞长度。回访指后续观测位置与此前任一观测的水平距离不超过 2.5 米，包含有意复核。更多探索或更短路径都不保证成功。</p></article>
+  <article class="card"><h2>最后一次规划在做什么？</h2><div id="endAction"></div><p class="note">分母是各组累计发出的动作数，一个动作可多次请求规划。每个规划中止的回合仅计一次。“其中已移动”指最后的动作收到样条并产生至少 0.5 米位移。“曾进范围”检查整个回合。最右四列为互斥的终止原因。不同动作的触发场景不同，不能据此直接排出优劣。</p></article>
   <article class="card"><h2>目标报告和停止机会</h2><div id="targetTable"></div><p class="note">报告指通过模型复核并送入决策的三维位置。误差超过 20 米只说明定位距离大，不能单凭距离推断误识别。精确率的分母是主动停止数。</p></article>
   <article class="card"><h2>里程计坐标和仿真世界的偏差</h2><div id="alignment"></div><p class="note">在轨迹页勾选“叠加导航估计轨迹”即可查看。误差诊断使用已结束的轨迹，未将校正位置或标注回传给导航。</p></article>
  </section>

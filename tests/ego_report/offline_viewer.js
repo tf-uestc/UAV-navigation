@@ -23,7 +23,8 @@ async function main(){
       const root=await page.locator('#records').evaluate(el=>{
         const x=JSON.parse(el.textContent)
         return {n:x.audit.sealed,arms:Object.keys(x.totals).length,episodes:Object.keys(x.subjects).length,
-          pictures:x.photos.length,examples:x.cases.length,complete:x.audit.complete_matrix}
+          pictures:x.photos.length,examples:x.cases.length,complete:x.audit.complete_matrix,
+          finalActions:x.insights.planning_actions.filter(r=>r.arm==='all').length}
       })
       assert.deepEqual(errors,[])
       if(root.complete){assert.equal(root.episodes,51);assert.equal(root.arms,6);assert.equal(root.n,255)}
@@ -104,6 +105,7 @@ async function main(){
         }
         if(id==='diagnose'){
           assert((await page.locator('#searchTable tbody tr').count())>0)
+          assert.equal(await page.locator('#endAction tbody tr').count(),root.finalActions)
           await shot(id)
           if(width>500){
             const graph=page.locator('#alignment .chart svg')

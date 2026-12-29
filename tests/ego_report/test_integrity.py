@@ -20,7 +20,7 @@ from tools.experiments.ego_report.stats import exact, bootstrap, holm, paired, w
 from tools.experiments.ego_report.evidence import safe, push, description, unpack, sources, sha
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
-from tools.experiments.ego_report.breakdown import decompose, overlap
+from tools.experiments.ego_report.breakdown import decompose, overlap, planning_actions
 from tools.experiments.ego_report.audit import screen_prompt, verify_setup
 from tools.experiments.ego_report.insights import prior_actions
 from benchmarks.uav_on.dataset import instruction
@@ -31,6 +31,20 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_count_last_action_not_all_replans(self):
+        row=dict(arm="B1",job_id="B1-04",plans=7,osr=1,dts=21.,
+                 failure="planner",detail="unknown_trajectory")
+        first=dict(job_id="B1-04",plans=4,splines=3,action="visit",triggered=1,approach=0,moved=1)
+        second=dict(first,plans=3,splines=0,triggered=0,approach=1,moved=0)
+        subsets={v["kind"]:v for v in planning_actions([row],[first,second]) if v["arm"]=="all"}
+        self.assertEqual(subsets["recovery"]["ended"],0)
+        self.assertEqual(subsets["approach"]["unknown"],1)
+        self.assertEqual(subsets["approach"]["earlier_motion"],0)
+        self.assertEqual(subsets["approach"]["ever_entered"],1)
+        self.assertEqual(subsets["approach"]["ended_inside"],0)
+        with self.assertRaises(ValueError):
+            planning_actions([row],[first])
+
     def test_starting_surface_and_contact_evidence(self):
         events=[dict(event=k,s=i) for i,k in enumerate(
             ("stationary","setup_clearance","startup_surface","ground","armed","initial_hover",

@@ -1,4 +1,5 @@
 """Secondary descriptive analyses. No runtime imports by a policy or launcher."""
+from collections import Counter, defaultdict
 from statistics import mean, median
 
 import numpy as np
@@ -62,6 +63,51 @@ def overlap(rows):
     return records
 
 
+def planning_actions(rows,steps):
+    """Count one terminal reason per flight and keep partial motion visible.
+
+    A visit may receive many replans. The denominator is the issued high-level
+    action, not the raw number of requests submitted to EGO.
+    """
+    by_job=defaultdict(list)
+    for s in steps:
+        by_job[s["job_id"]].append(s)
+    counts=defaultdict(Counter)
+    kinds={"explore":"常规候选航点","approach":"接近复核位置","recovery":"接管后移动",
+           "other":"其他规划环节"}
+    for r in rows:
+        events=by_job[r["job_id"]]
+        require(sum(s["plans"] for s in events)==r["plans"],"unassigned plan request")
+        for i,s in enumerate(events):
+            end=i==len(events)-1 and r["failure"]=="planner"
+            if s["action"]!="visit":
+                if not (end or s["plans"]):
+                    continue
+                kind="other"
+            else:
+                kind="recovery" if s["triggered"] else "approach" if s["approach"] else "explore"
+            for arm in ("all",r["arm"]):
+                c=counts[arm,kind]
+                c.update(n=1,plans=s["plans"],moved=s["moved"],splines=s["splines"])
+                if end:
+                    cause={"planner_timeout":"timeout","unknown_trajectory":"unknown",
+                           "spline_outside_limits":"limits"}.get(r["detail"],"other_end")
+                    c.update([cause])
+                    c.update(ended=1,earlier_motion=s["moved"],ever_entered=r["osr"],
+                             ended_inside=int(r["dts"]<=20.))
+    data=[]
+    fields="n plans moved splines ended earlier_motion ever_entered ended_inside timeout unknown limits other_end"
+    for arm in ["all"]+sorted({r["arm"] for r in rows}):
+        for kind,name in kinds.items():
+            c=counts.get((arm,kind))
+            if c:
+                data.append(dict(arm=arm,kind=kind,name=name,**{k:c[k] for k in fields.split()},
+                                 end_per_action=rate(c["ended"],c["n"])))
+    require(sum(r["ended"] for r in data if r["arm"]=="all")==
+            sum(r["failure"]=="planner" for r in rows),"unassigned planning termination")
+    return data
+
+
 def summary(d,dest=None):
     arms=list(d["totals"])
     by={(r["arm"],r["episode"]):r for r in d["rows"]}
@@ -122,10 +168,13 @@ def summary(d,dest=None):
                     ties=sum(abs(v)<1e-9 for v in gap),motion=len(move),
                     n_closer=sum(s["net_progress_m"]>0 for s in move),
                     avg_closer_m=mean(s["net_progress_m"] for s in move) if move else None))
-    burden=overlap([x for x in d["rows"] if x["arm"]!="A4-fixed" and "three_share" in x])
+    live=[x for x in d["rows"] if x["arm"]!="A4-fixed"]
+    planning=planning_actions(live,d["steps"])
+    burden=overlap([x for x in live if "three_share" in x])
     if dest is not None:
         for name,rows in [("decomposition",breakdown),("entry_pairs",phases),("prior_outcomes",prior),
-                         ("efficiency",efficiency),("semantic_scores",ranked),("overlap",burden)]:
+                         ("efficiency",efficiency),("semantic_scores",ranked),("overlap",burden),
+                         ("planning_actions",planning)]:
             write_csv(dest/(name+".csv"),rows)
     return dict(decomposition=breakdown,entry_pairs=phases,efficiency=efficiency,history=prior,
-                scores=ranked,overlap=burden)
+                scores=ranked,overlap=burden,planning_actions=planning)
