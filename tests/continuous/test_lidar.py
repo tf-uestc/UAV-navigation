@@ -168,8 +168,20 @@ class LidarDataTests(unittest.TestCase):
         np.testing.assert_allclose(xyz[:2], [[1.,-2.,.3],[3.,4.,-1.]])
         self.assertEqual(xyz.dtype, np.dtype("<f4"))
         self.assertTrue(xyz.flags.c_contiguous)
-        self.assertEqual(hits_flu(room("clear")).shape, (7500,3))
+        self.assertEqual(hits_flu(room("clear")).shape, (3750,3))
         self.assertTrue(np.all(np.linalg.norm(hits_flu(room("room")),axis=1)<10.))
+
+    def test_paired_profile_preserves_angular_and_vertical_support(self):
+        conf=settings()
+        self.assertEqual((conf["NumberOfChannels"],conf["RotationsPerSecond"],
+                          conf["PointsPerSecond"]), (25,10,37500))
+        scan=hits_flu(room("clear")).reshape(25,150,3)
+        azimuth=np.rad2deg(np.unwrap(np.arctan2(scan[12,:,1],scan[12,:,0])))
+        np.testing.assert_allclose(np.diff(azimuth),-2.4,atol=.001)
+        elevation=np.rad2deg(np.arcsin(scan[:,0,2]/9.))
+        np.testing.assert_allclose(elevation,np.arange(24,-25,-2),atol=.001)
+        forward=hits_flu(room("front_wall"))
+        self.assertGreater(np.count_nonzero(np.linalg.norm(forward,axis=1)<2.),10)
 
     def test_invalid_payloads(self):
         for data in ([],[1.]*2,[1.,0.,0.]*7,[1.,0.,0.]*8+[1.],

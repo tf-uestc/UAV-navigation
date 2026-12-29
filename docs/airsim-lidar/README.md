@@ -60,7 +60,7 @@ python -B run.py --platform airsim --scene CabinLake --episode 0 --motion ego --
 
 ## 输入、坐标和保护
 
-使用 AirSim 的传感器局部坐标系 `SensorLocalFrame`，配置为 25 线、每秒 10 转、每秒 75,000 个采样方向、垂直 ±24°、水平 0 到 359.999°。雷达在机体上方 8 厘米。传感器量程 100 米，EGO 沿用 4.5 米局部射线范围。采样方向数和真实回波数会因遮挡、扫描调度和场景而不同。配置字段见 [AirSim 官方 LiDAR 文档](https://microsoft.github.io/AirSim/lidar/)。水平角在模拟器中会按 360° 取模。[AirSim Unreal 雷达实现](https://github.com/microsoft/AirSim/blob/main/Unreal/Plugins/AirSim/Source/UnrealSensors/UnrealLidarSensor.cpp)
+使用 AirSim 的传感器局部坐标系 `SensorLocalFrame`，配置为 25 线、每秒 10 转、垂直 ±24°、水平 0 到 359.999°。第三阶段分支将每秒采样方向从原测试的 75,000 调为 37,500，两个雷达组使用相同配置，详见[实验协议](../ego-phase3/实验协议.md)。雷达在机体上方 8 厘米。传感器量程 100 米，EGO 沿用 4.5 米局部射线范围。采样方向数和真实回波数会因遮挡、扫描调度和场景而不同。配置字段见 [AirSim 官方 LiDAR 文档](https://microsoft.github.io/AirSim/lidar/)。水平角在模拟器中会按 360° 取模。[AirSim Unreal 雷达实现](https://github.com/microsoft/AirSim/blob/main/Unreal/Plugins/AirSim/Source/UnrealSensors/UnrealLidarSensor.cpp)
 
 1. 解锁前读取实际设置，确认名称、坐标系、外参、通道和扫描参数，要求三帧不同时间的有效扫描。刚开始采集时，如果先取到的扫描早于最早的时钟样本，会丢弃并记录为 `lidar_unbracketed`。只读取 `time_stamp` 和 `point_cloud`，忽略模拟器返回的全局位姿和分割标签，不读任务目标真值。
 2. 雷达读取使用独立的本机 RPC 连接。用扫描前后的仿真时钟样本把扫描时间换算到 MAVROS 的时间轴。按时间插值位置和四元数，将前右下转换到前左上，再使用机体姿态和安装偏移计算传感器在局部 ENU 地图中的位姿。不拿到达时间直接代替采样时间。
