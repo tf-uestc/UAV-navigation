@@ -45,6 +45,7 @@ def operation_text(d):
         f'正式队列从北京时间 {moment(o["began"])} 运行至 {moment(o["ended"])}，历时 {o["hours"]:.2f} 小时。三槽同时占用 {by["3"]/60:.1f} 分钟、两槽 {by["2"]/60:.1f} 分钟、一槽 {by["1"]/60:.1f} 分钟。槽位占用包含启动与退出。'
         f'调度器降档 {o["admission_events"].get("decrease",0)} 次、升档 {o["admission_events"].get("increase",0)} 次。显存观测峰值 {o["max_vram_mib"]:,} MiB，GPU 观测最高 {o["max_temp_c"]} °C。',
         f'一共启动 {o["attempts"]} 次，完成 60 次正式计分，另有 {o["attempts"]-60} 次为没有封存成绩的中断。已计分的失败从未重跑。中断不进成功率分母，其费用和耗时计入总消耗。'
+        f'其中 {o["preflight_interruptions"]} 次发生在通过起点检查之前，{o["interruption_categories"].get("vulkan_device_lost",0)} 次在渲染日志中查到 Vulkan 设备丢失。中断合计占用 {o["interrupted_s"]/60:.1f} 槽位分钟，并行时会有重叠。'
         '恢复可能改变当次视觉输入与模型回复。若中断与负载或场景相关，重启幸存的回合仍可能带有偏差。',
         f'正式成绩合计 {v["calls"]} 条计量回执，其中主策略 {v["proposal_texts"]} 次，包含纠错 {v["repeat_texts"]} 次，独立目标复核 {v["verification_calls"]} 次。未计分中断另有 {o["extra_calls"]} 次。'
         f'第三阶段约 {o["actual_cny"]:.7f} 元，分为计分 {v["finished_cny"]:.7f} 元和中断 {o["extra_cny"]:.7f} 元。前两阶段 {o["previous_calls"]:,} 次请求共 {o["previous_cny"]:.6f} 元。'
@@ -169,6 +170,10 @@ def report(d,discussion,public):
                lambda x:[x[k] for k in ("n","exists_closer","compared","highest_gain","chosen_closer","chosen_farther","candidate_gap")],HEADS),
            "为减少候选变化带来的混淆，还筛选了两组都派发候选、候选编号完全相同且对应相对位置相差不超过 0.75 米的题目。"+
            "。".join(f'{q["a"]} 与 {q["b"]} 首次同选 {q["same"]}/{q["applicable"]} 题'for q in d["initial"]["paired"])+"。",
+           table(["对照","成功状态翻转","首次动作类别不同","翻转且首次已分歧"],[
+               [q["a"]+" → "+q["b"],ids(q["flipped"]),ids(q["action_changed"]),ids(q["flipped_and_changed"])]
+               for q in d["initial"]["paired"]]),
+           f'首次分歧包括两组派发了不同类别的动作，或在可比的候选集上派发了不同选点。接近已核实的目标与前往探索点分别计数。两组若都选择探索但候选布局不同，就无法按编号判断。未发现首次分歧也不表示整条路线相同。详见[首次动作配对]({tables}/first_actions.csv)。',
            f'第 25 题中，四组第一次都选了探索增益最高的 A 点。按位置估算，A 点会远离目标约 5.2 米，C 点会靠近约 4.9 米。四条轨迹在下一次主要观察时均已远离目标约 5 米。绕行有时是必要的，不能据此认定改选 C 就会成功。详见[首帧对照]({tables}/first_view.csv)。',
            "## 5　选题与敏感性",
            "选题只读取第一阶段 A4、P1、P3 的失败类型及未知空间拒绝次数。9 题来自任一组因未知区域终止，另外 6 题要求 P1 与 P3 均因规划失败，分层覆盖超时、超限和无效终点。不同方案在同题上可能成功。样本有意富集旧失败，历史对照存在回归均值和选择偏差。四组顺序使用种子 42 打乱任务后轮换，实际的运行顺序受动态补位影响。",

@@ -16,7 +16,8 @@ from .verify import FLIGHT
 
 
 HERE=Path(__file__).resolve().parent
-TABLES=("groups","trials","contrasts","pairs","effects","failures","subgroups","sensors","transitions","first_view")
+TABLES=("groups","trials","contrasts","pairs","effects","failures","subgroups","sensors","transitions",
+        "first_view","first_actions")
 PUBLIC_FIELDS=("job_id","period","episode","name","arm","profile","prompt","sr","spl","osr","start_inside",
     "reason","failure","detail","over","collision","task_m","path_m","wall_s","start_m","dts","closest_m",
     "plans","accepted","unknown_plans","unknown_first","unknown_observe","unknown_retry_pass",

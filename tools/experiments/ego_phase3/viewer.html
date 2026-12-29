@@ -71,6 +71,7 @@
 <p class="note">重复访问以距历史观察点 2.5 米内为准，含原地补看。探索效率为首帧后新增的可见网格面积除以飞行距离。费用由回执计量，包含模型主请求和复核，额外中断费用在验收页单列。</p></div>
 <div class="panel"><h2>首次选点与目标方向</h2><div class="scroll" id="initialTable"></div>
 <p class="note">这是看到第 25 题表现后追加的离线诊断。以首帧实测位置平移到候选点，固定高度，距目标三维距离至少缩短 1 米算靠近，至少增加 1 米算远离。没有派发候选的观察不计为选中。绕行和获取新视角有时需要先远离。</p>
+<div id="matchTable" class="scroll"></div><p class="note">首次分歧指派发动作类别不同，或在可比候选集上选了不同点。接近已核实的目标与选择探索点分开计数。候选编号相同且对应相对位置均相差不超过 0.75 米才比较选点。首次已分歧的题目，无法把终局变化完全归因于局部规划。</p>
 <button class="link" data-task="25" data-a="F1" data-b="L1">看第 25 题的轨迹与首次选择 →</button></div>
 <div class="panel"><h2>换一组题还成立吗</h2><div id="sensitivity"></div></div>
 </section>

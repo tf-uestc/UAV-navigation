@@ -18,6 +18,7 @@ from .verify import FLIGHT,COMMISSION
 BASIC={"阅读指南.md","交互式报告.html","综合研究报告.md","研究判断.md","复核说明.md",
        "protocol/实验协议.md","protocol/selection.csv","protocol/queue.csv",
        "audit/commission.json.xz","audit/verification.json","audit/instance.json","audit/frames.json",
+       "audit/interruptions.json",
        "audit/release-scan.json","audit/final-tests.json","audit/ui-local/checks.json","audit/ui-public/checks.json",
        "summary/cases.json","summary/dataset.json","cases/frames/selected.json",
        "bundles/parts.json","bundles/checkpoint.json","bundles/checkpoint.tar.xz","bundles/masks.xz"}

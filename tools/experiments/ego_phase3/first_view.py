@@ -28,7 +28,8 @@ def initial(step,targets):
     best=max((v["delta_m"] for v in choices),default=None)
     gain=max((v["gain"] for v in choices),default=None)
     return dict(job_id=step["job_id"],arm=step["arm"],episode=step["episode"],source=step["source"],
-                step=step["step"],num=len(choices),action=step["action"],first_d_m=original,
+                step=step["step"],num=len(choices),action=("approach" if step["source"]=="approach"
+                                                        else step["action"]),first_d_m=original,
                 issued=step["issued"],compared=int(bool(chosen)),choice=chosen["site"] if chosen else None,
                 highest_gain=int(bool(chosen) and chosen["gain"]==gain),assigned=bool(valid),
                 best_m=best,chosen_m=chosen["delta_m"] if chosen else None,
@@ -48,7 +49,7 @@ def compare(a,b):
     return a["choice"]==b["choice"] if delta<=.75 else None
 
 
-def first_observations(steps,subjects):
+def first_observations(steps,subjects,rows=None):
     candidates=defaultdict(list)
     for step in steps:
         if step["arm"] in ARMS:
@@ -63,9 +64,35 @@ def first_observations(steps,subjects):
         totals[k]={"n":len(group),**{f:sum(r[f] for r in group)for f in (
                     "compared","highest_gain","exists_closer","chosen_closer","chosen_farther","candidate_gap")}}
     agreement=[]
+    actions=[]
+    outcomes={(v["episode"],v["arm"]):v["sr"] for v in (rows or [])}
     for a,b in [("F1","L1"),("F3","L3"),("F1","F3"),("L1","L3")]:
         vals={i:compare(store[i,a],store[i,b]) for i in TASKS if (i,a)in store and (i,b) in store}
+        group=[]
+        for i,equal_site in vals.items():
+            x,y=store[i,a],store[i,b]
+            emitted=bool(x["issued"] and y["issued"])
+            if not emitted:
+                relation="missing"
+            elif x["action"]!=y["action"]:
+                relation="different_action"
+            elif x["action"]=="visit" and equal_site is not None:
+                relation="same_site" if equal_site else "different_site"
+            elif x["action"]=="visit":
+                relation="layout_or_approach"
+            else:
+                relation="same_action_type"
+            changed=relation in ("different_action","different_site")
+            delta=outcomes[i,b]-outcomes[i,a] if (i,b)in outcomes and (i,a)in outcomes else None
+            group.append(dict(base=a,arm=b,episode=i,action_a=x["action"],action_b=y["action"],
+                              site_a=x["choice"],site_b=y["choice"],relation=relation,
+                              different_initial=int(changed),success_delta=delta))
+        actions.extend(group)
         agreement.append(dict(a=a,b=b,applicable=sum(x is not None for x in vals.values()),
                               same=sum(x is True for x in vals.values()),
-                              different=[i for i,v in vals.items() if v is False]))
-    return dict(trials=records,totals=totals,paired=agreement)
+                              different=[i for i,v in vals.items() if v is False],
+                              action_changed=[r["episode"] for r in group if r["relation"]=="different_action"],
+                              flipped=[r["episode"] for r in group if r["success_delta"]],
+                              flipped_and_changed=[r["episode"] for r in group if r["success_delta"]
+                                                   and r["different_initial"]]))
+    return dict(trials=records,totals=totals,paired=agreement,actions=actions)

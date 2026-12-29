@@ -23,6 +23,9 @@ class TestReadout(unittest.TestCase):
         self.assertFalse(empty["compared"])
         self.assertIsNone(empty["chosen_m"])
         self.assertIsNone(compare(ref,empty))
+        target=initial(dict(step,source="approach",site=None),[[14,3,4]])
+        self.assertEqual(target["action"],"approach")
+        self.assertFalse(target["compared"])
 
     def test_same_leg_recovery_not_next_waypoint(self):
         trace=[dict(s=0.,sim_ns=1000,ned=[1,2,3]),dict(s=1.,sim_ns=800001000,ned=[2,3,4])]

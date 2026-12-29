@@ -109,6 +109,14 @@ def build(dest,previous,dataset,partial=False):
         official,completed,attempts,entries,ops=verify_batch(f,annotations)
         coverage=load(dest/"bundles"/"masks.xz")
         require(set(official)==set(coverage),"missing masks or mixed jobs")
+        faults=read(dest/"audit"/"interruptions.json")
+        other=[a for a in attempts if a["state"]!="COMPLETED"]
+        require(len(faults)==len(other) and all(
+                (x["id"],x["n"],x["slot"],x["elapsed"])==(a["id"],a["n"],a["slot"],a["duration"])
+                for x,a in zip(faults,other)),"different interrupted attempts")
+        ops.update(preflight_interruptions=sum(not x["scoring"] for x in faults),
+                   interruption_categories=dict(Counter(x["category"] for x in faults)),
+                   interrupted_s=sum(x["elapsed"] for x in faults))
     live,plans,steps,tracks,contacts=[],[],[],{},[]
     for item in trials(f,annotations,official,entries):
         row,events,track,history,contact=live_row(item,coverage,historical)
@@ -152,8 +160,9 @@ def build(dest,previous,dataset,partial=False):
     steps.extend(x for x in old["steps"] if x["job_id"] in references)
     tracks.update({k:old["tracks"][k] for k in references})
     subjects={str(i):old["subjects"][str(i)] for i in TASKS}
-    initial=first_observations(steps,subjects)
+    initial=first_observations(steps,subjects,live)
     write_csv(directory/"first_view.csv",initial["trials"])
+    write_csv(directory/"first_actions.csv",initial["actions"])
     rows=sorted(prior+live,key=lambda r:(r["episode"],ORDER.index(r["arm"])))
     groups={k:summarize([r for r in rows if r["arm"]==k]) for k in ORDER}
     tests,all_pairs=contrasts(rows)
