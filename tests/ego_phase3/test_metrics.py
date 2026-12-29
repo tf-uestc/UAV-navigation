@@ -61,6 +61,18 @@ class TestReadout(unittest.TestCase):
         measures.motion_diagnostics(row,events,trace)
         self.assertEqual(row["unknown_retry_pass"],1)
 
+    def test_interrupted_starts_count_once_per_task(self):
+        r=dict(job_id="F1-00",sr=1,attempt=3,total_s=20.,three_share=.5)
+        rows=[r,dict(r,job_id="F1-01",total_s=80.,three_share=0.,attempt=1)]
+        a=dict(id="F1-00",category="vulkan_device_lost",scoring=False,elapsed=30)
+        faults=[a,dict(a,category="link",scoring=True)]
+        res=measures.reliability(rows,faults)
+        self.assertEqual((res["unscored"],res["unscored_after_start"],res["unscored_vk"]),(2,1,1))
+        self.assertEqual((res["restarted_tasks"],res["wins_after_restart"],res["unscored_seconds"]),(1,1,60))
+        self.assertAlmostEqual(res["three_slot_fraction"],.1)
+        with self.assertRaises(ValueError):
+            measures.reliability(rows,faults[:1])
+
     def test_multiplicity_by_question(self):
         tests=[dict(phase=k,p_exact=p,n=15) for k,p in
                (("lidar",.1),("lidar",.04),("prompts",.045),("prompts",.047),("history",.01))]

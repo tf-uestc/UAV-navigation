@@ -196,6 +196,10 @@ def report(d,discussion,public):
     parts.extend(["## 7　修复和联调记录",*s["repairs"],
         "## 8　执行与复核",
         operation_text(d),
+        arm_table(g,["重启题数","其中最终成功","未计分中断","起点检查后中断","渲染设备丢失","中断分钟","计分启动中三槽共用时间占比"],
+            lambda x:[x["restarted_tasks"],x["wins_after_restart"],x["unscored"],x["unscored_after_start"],
+                      x["unscored_vk"],num(x["unscored_seconds"]/60,1),pct(x["three_slot_fraction"])],HEADS),
+        "同一题可能多次中断，按题与按次分别统计。最后一列用各组产生成绩的启动记录计算，三路同时运行的槽位秒数除以该组总槽位秒数，含启动与退出。给各组的计算资源未按时间配平，此列用于识别负载差异。",
         f'计分从规定起点通过检查后开始。执行中按里程计约束 200 米，评分按模拟器的完整三维位置采样复核 200 米、900 秒、24 次观测、32 次调用限制。因此表中可能出现超过 200 米的记录。共 {v["beyond_limit"]} 条超限，全部保留并将成功及 SPL 记零。'
         '模拟器目标坐标、参考路长和真实距目标值不参与选点、地图构造、航向修复或目标复核。机载初始位姿来自规定起点和飞控估计。真实位姿用于起飞检查、计分及离线分析。',
         f'查看[分组表]({tables}/groups.csv)、[逐题表]({tables}/trials.csv)、[配对差值]({tables}/pairs.csv)、[传感器记录]({tables}/sensors.csv)和[复验顺序]({prefix}queue.csv)。'])

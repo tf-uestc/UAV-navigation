@@ -138,6 +138,9 @@ function audit(){
  ['本阶段模型费用',num(V.finished_cny,6)+' 元计分用量 + '+num(ops.extra_cny,6)+' 元未计分用量，共 '+num(ops.actual_cny,6)+' 元。'],
  ['累计模型费用',num(ops.previous_cny,6)+' 元历史用量 + 本次用量，共 '+num(ops.total_cny,6)+' 元。按用量估算，未计 GPU 费用，实际金额以服务商账单为准。'],
  ['飞行代码 SHA-256',V.revision]]);
+ $('interruptTable').innerHTML=table(['方案','重启题数','其中成功','中断次数','起点检查后中断','设备丢失','中断分钟','三路占比'],
+    ['F1','L1','F3','L3'].map(k=>{const x=G[k];return [arm(k),x.restarted_tasks,x.wins_after_restart,x.unscored,
+      x.unscored_after_start,x.unscored_vk,num(x.unscored_seconds/60,1),pct(x.three_slot_fraction)];}));
  $('selection').innerHTML=table(['题目','选题层','A4','P1','P3','P1 与 P3 未知拒绝次数'],data.selection.map(x=>[esc(task(x.episode)),x.reason==='unknown_trajectory'?'未知空间':'其他规划',
   ...['A4','P1','P3'].map(k=>esc(x[k]==='success'?'成功':details[x[k]]||x[k])),x.unknown_P1_P3]));
  $('definitions').innerHTML=definition(Object.values(metrics).map(r=>[r[0],r[2]]));

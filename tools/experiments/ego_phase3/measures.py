@@ -116,6 +116,21 @@ def summarize(rows):
     return out
 
 
+def reliability(rows,faults):
+    """One row per scored job; retain multiple failed starts as compute overhead."""
+    attempts=Counter(x["id"] for x in faults)
+    require(len({r["job_id"] for r in rows})==len(rows) and
+            set(attempts).issubset({r["job_id"] for r in rows}) and
+            all(attempts[r["job_id"]]+1==r["attempt"] for r in rows),"unmatched unscored attempt")
+    span=sum(r["total_s"] for r in rows)
+    return dict(unscored=len(faults),unscored_after_start=sum(bool(x["scoring"]) for x in faults),
+                unscored_seconds=sum(x["elapsed"] for x in faults),
+                unscored_vk=sum(x["category"]=="vulkan_device_lost" for x in faults),
+                restarted_tasks=len(attempts),
+                wins_after_restart=sum(r["sr"] for r in rows if r["job_id"] in attempts),
+                three_slot_fraction=rate(sum(r["total_s"]*r["three_share"] for r in rows),span))
+
+
 def correct(tests):
     """Two pre-declared Holm families. Historical contrasts stay descriptive."""
     for name in ("lidar","prompts"):
