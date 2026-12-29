@@ -92,6 +92,7 @@ tr:last-child td{border-bottom:0}
 .textbtn{background:none;border:0;padding:3px;color:var(--a);text-decoration:underline;text-underline-offset:3px}
 .actions{gap:8px}
 #cases{display:flex;gap:6px;flex-wrap:wrap}
+#caseNote{margin-bottom:12px;padding:12px 17px;border-left:4px solid var(--a);background:#e6f2f1;border-radius:3px 10px 10px 3px}
 #cases button{border-radius:19px;font-size:13px;margin-bottom:12px}
 .route{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(295px,1fr);gap:21px}
 .chart{min-width:0}

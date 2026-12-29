@@ -79,9 +79,12 @@ async function main(){
       for(const o of [...document.querySelectorAll("#task option")]){
        select("task",o.value);
        const key=o.value.padStart(2,"0");
+       // Arbitrary base64 bytes can contain "NaN". Check all text and geometry,
+       // and decode the actual JPEGs independently below.
+       const markup=document.querySelector("#routes").innerHTML.replace(/src="data:image\/jpeg;base64,[A-Za-z0-9+/=]+"/g,'');
        if(!document.getElementById("routeTitle").textContent.startsWith(key)||
           !document.querySelector("#plot polyline")||
-          /NaN|Infinity|undefined/.test(document.getElementById("routes").innerHTML))throw Error("bad path "+key);
+          /NaN|Infinity|undefined/.test(markup))throw Error("bad path "+key);
        for(const name of [x,y])seen.push(name+"-"+key);
       }
      }
@@ -104,10 +107,11 @@ async function main(){
    await page.click('button[data-scope="new36"]');
    const cases=await page.locator("#cases button").count();
    if(!pre){
-    assert(cases>0&&cases<=6);
+    assert(cases===7);
     let images=0;
     for(let i=0;i<cases;i++){
      await page.locator("#cases button").nth(i).click();
+     assert(await page.locator("#caseNote").isVisible());
      await page.evaluate(()=>Promise.all([...document.images].map(im=>im.decode())));
      images+=await page.locator("#photos img").count();
      await check();

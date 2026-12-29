@@ -34,7 +34,7 @@ def delta(x):
 
 
 def interval(pair):
-    return "至".join(delta(v) for v in pair)
+    return " 至 ".join(delta(v) for v in pair)
 
 
 def listing(items):
@@ -62,7 +62,7 @@ def rank(d, scope):
     if a["success"] == b["success"]:
         return f'两组都成功 {a["success"]} 题，成功数持平。'
     high, low = sorted([a, b],key=lambda x:-x["success"])
-    return f'{NAME[high["arm"]]} 多成功 {high["success"]-low["success"]} 题。'
+    return f'{NAME[high["arm"]]}多成功 {high["success"]-low["success"]} 题。'
 
 
 def totals(d, scope):
@@ -115,6 +115,9 @@ def interruptions(d):
             "clock":"时钟异常","preflight_hold":"起飞前悬停不稳","stationary":"静止校准异常",
             "takeoff":"起飞异常","process":"仿真进程异常","port":"端口等待","motion":"运动异常",
             "odometry":"里程计异常","survey_unavailable":"观察不可用","other":"其他","rpc":"仿真通信异常"}
+    if (op["interruption_categories"].get("other")==1 and
+            op["interruptions"].get("RuntimeError: missing calibrated EGO depth camera")==1):
+        labels["other"]="缺少已校准的 EGO 深度相机"
     counts="、".join(f'{labels.get(key,key)} {value} 次' for key,value in op["interruption_categories"].items())
     text=f'未计分尝试包括{counts}。' if counts else "无未计分尝试。"
     for key in sorted({r["job"] for r in op["heading_recoveries"]}):
@@ -128,6 +131,71 @@ def interruptions(d):
                      '两组启动准备时长不同，导航和计分从原定起点检查通过后开始。')
         text += f'实际计分回合的航向偏差为 {abs(job["heading_residual_deg"]):.2f}°。'
     return text
+
+
+def recommendation(d):
+    old, new = [joined(d,"mixed51")[k] for k in ("P1","L1")]
+    if (old["success"] == new["success"] and old["spl"] >= new["spl"] and
+            old["calls_total"] <= new["calls_total"] and old["wall_s"] < new["wall_s"] and
+            old["collisions"] == new["collisions"] and old["planner_end"] > new["planner_end"]):
+        return (f'**建议继续以原 P1 作为连续导航主基线。** 两个 P1 版本在 51 题上都成功 {old["success"]} 题。'
+                f'原 P1 的 SPL 为 {pct(old["spl"])}，修复加雷达为 {pct(new["spl"])}。'
+                f'修复加雷达把规划终止从 {old["planner_end"]} 题降到 {new["planner_end"]} 题，但平均航程从 '
+                f'{old["path_m"]:.1f} 米增至 {new["path_m"]:.1f} 米，平均每题多用 {new["wall_s"]-old["wall_s"]:.1f} 秒，'
+                f'合计多调用模型 {new["calls_total"]-old["calls_total"]} 次。建议保留这组做局部规划研究。'
+                '两组修复方案之间的差异同时包含提示策略和传感器，不能单独归给雷达。')
+    return "版本选择需综合同题成功、碰撞、路径效率和运行成本，雷达作用需另看同一提示下的开关对照。"
+
+
+def mileage(d):
+    rows = [r for r in d["rows"] if r["period"]==4 and r["detail"]=="distance_limit"]
+    if not rows:
+        return "本轮没有回合因里程耗尽终止。"
+    def span(key):
+        vals=[r[key] for r in rows]
+        return f'{min(vals):.2f} 至 {max(vals):.2f} 米'
+    return (f'**为什么限额是 200 米，表里会有 209 米？** 本轮 {len(rows)} 次里程耗尽中，'
+            f'机载里程计累计 {span("odometry_path_m")}，AirSim 真实轨迹累计 {span("path_m")}。'
+            '飞行程序按里程计控制剩余航程，余量小到无法再接下一段时也会结束。评分另用真实采样复核 200 米上限。'
+            f'这批回合中有 {sum(r["osr"] for r in rows)} 次曾进入目标范围，均未在预算内完成有效停止。')
+
+
+def case_note(i,rows,d):
+    a,b = rows["F3"], rows["L1"]
+    if i==14:
+        return ("P3 两次都有四个候选点，也都给出了编号。最高分分别只有 0.1、0.2，第二次还声明不确定。"
+                "P1 雷达组最后一次回复省略了地标列表，目标框复核通过后成功停止。")
+    if i==49:
+        observations = [sorted((s for s in d["steps"] if s["job_id"] == row["job_id"]),
+                               key=lambda s:s["step"]) for row in (a,b)]
+        require(all(len(q)>=2 and q[0]["look"] and all(not v["n_choices"] for v in q[:2])
+                    for q in observations) and observations[0][1]["action"]=="halt" and
+                observations[1][1]["verified"] and observations[1][1]["approach"] and
+                observations[1][1]["moved"] and b["sr"], "case 49 recovery")
+        return ("两组起初都没有候选点，都补看了一次。第二次观察时列表仍为空。P3 修复版终止，"
+                "P1 雷达组确认了目标后直接接近，随后复核并停止。这次移动来自目标估计，不能算作模型选中了探索航点。")
+    if i==39:
+        s = sorted((s for s in d["steps"] if s["job_id"]==a["job_id"]),key=lambda s:s["capture_s"])
+        before = max(x["capture_s"] for x in s if x["capture_s"] < a["first_entry_s"])
+        after = min(x["capture_s"] for x in s if x["capture_s"] > a["first_entry_s"])
+        require(a["entry_stage"]=="no_decision" and a["decisions_inside"]==0, "case 39 timing")
+        return (f'P3 修复版在第 {a["first_entry_s"]:.1f} 秒首次进入 20 米范围，前后两次主观察分别在第 '
+                f'{before:.1f} 秒和第 {after:.1f} 秒。圈内没有一次与主观察对应的已发出决策。'
+                '这提示后续应检查长距离接近时何时重新观察，尤其是估计目标位置随飞行发生偏移的情况。')
+    if i==7:
+        return (f'P3 修复版遇到 {a["unknown_plans"]} 次未知区拒绝，补看后有 {a["unknown_retry_pass"]} 次重新通过。'
+                '末次观察仍然没有候选点。雷达组在复核目标后停止。单次局部重规划通过，无法保证后续的搜索方向正确。')
+    if i==6:
+        return ('雷达组有两次提议省略地标，均通过新校验。两组最接近时仍在 20 米范围外，'
+                '说明格式问题得到处理后，搜索本身仍可能失败。')
+    if i==30:
+        return (f'两组都在预算内停止。P3 修复版少飞 {b["path_m"]-a["path_m"]:.1f} 米，'
+                f'少用 {b["wall_s"]-a["wall_s"]:.1f} 秒。这是同题均成功时可以直接比较路径开销的例子。')
+    if i==33:
+        return (f'两组分别记录了 {a["unknown_plans"]} 和 {b["unknown_plans"]} 次未知区拒绝。'
+                '后续仍有轨迹可执行，最终都没有进入 20 米范围。第一阶段原 P1 与原 P3 在该题均成功，'
+                '建议优先核查首次观察后的分岔和后续目标估计。')
+    return ""
 
 
 def report(d, cases, public):
@@ -151,6 +219,7 @@ def report(d, cases, public):
         "评估修复效果时，还要追踪避开规划失败后能否找到目标并及时停止。",
         f'把第三阶段已经飞过的 15 题合进来，P3 修复版为 {all51["F3"]["success"]}/51，P1 修复加雷达为 {all51["L1"]["success"]}/51。'
         f'{rank(d,"mixed51")}合计混用了两版回复校验。主要对照仍看新增 36 题。',
+        recommendation(d),
         f'两组共同成功 {t["both_success"]} 题、共同失败 {t["both_fail"]} 题。P3 修复版独赢 {t["losses"]} 题，P1 修复加雷达独赢 {t["wins"]} 题。'
         f'双侧精确 McNemar 检验 p = {t["p_exact"]:.4f}。{decision}',
         "![按题集分开的对照图](plots/comparison.svg)",
@@ -165,7 +234,8 @@ def report(d, cases, public):
         f'以 P1 修复加雷达减去 P3 修复版，SR 差 {delta(t["delta_sr"])} 个百分点，同题自助法 95% 区间为 {interval(t["sr_ci"])} 个百分点。'
         f'按目标类别整组重抽样时为 {interval(t["cluster_sr_ci"])} 个百分点。SPL 差 {delta(t["delta_spl"])} 个百分点，区间为 {interval(t["spl_ci"])} 个百分点。',
         "自助法固定种子 42，重抽样 20,000 次。区间描述这组任务的取样波动，没有估计同一任务反复飞行的随机性。只对新增 36 题的主比较给出显著性检验。跨阶段与合计差值仅作描述。",
-        f'仅 P3 修复版成功的题号为 {listing(t["lost"])}。仅 P1 修复加雷达成功的题号为 {listing(t["gained"])}。',
+        (f'仅 P3 修复版成功的题号为 {listing(t["lost"])}。' if t["lost"] else 'P3 修复版成功的任务，P1 修复加雷达也都成功。')+
+        f'仅 P1 修复加雷达成功的题号为 {listing(t["gained"])}。',
         f'首帧存在可比复核请求的同题共有 {t["verifier_available"]} 对，其中四幅输入图逐字节相同的有 {t["identical_views"]} 对。'
         "同题与同种子能约束任务条件，无法让全部感知、生成和控制时序保持一致。",
         "### 与原策略的同题变化",
@@ -177,7 +247,9 @@ def report(d, cases, public):
     ]
     for a, b in (("P3","F3"),("P1","L1")):
         q = find(d,"new36",a,b)
-        points.append(f'**{NAME[a]} → {NAME[b]}**　新增成功题号为 {listing(q["gained"])}，原本成功而本次未成的题号为 {listing(q["lost"])}。'
+        points.append(f'**{NAME[a]} → {NAME[b]}**　'+
+                      (f'新增成功题号为 {listing(q["gained"])}。' if q["gained"] else '没有由败转胜的任务。')+
+                      f'原本成功而本次未成的题号为 {listing(q["lost"])}。'
                       +planner_followup(d,a,b))
     points.extend([
         "### 新增 36 题中所有成败互换的任务",
@@ -195,8 +267,8 @@ def report(d, cases, public):
         "接近目标、前往候选点、补看和停止等动作分开统计。同属前往候选点时不比较字母，因为两次生成的位置可能不同。"
         "完整输入包括当前估计位置、候选信息和图像。相同模板与随机种子不能保证输入相同。",
         "在原版成功、修复组失败，且首帧由通过复核变为未通过的任务中，"
-        + "，".join(f'{NAME[b]}涉及 {listing(find(d,"new36",a,b)["lost_both_verification_and_success"])}'
-                     for a,b in (("P3","F3"),("P1","L1"))) +
+        + "，".join((f'{NAME[b]}涉及 {listing(ids)}' if ids else f'{NAME[b]}没有此类任务')
+                     for a,b in (("P3","F3"),("P1","L1")) for ids in [find(d,"new36",a,b)["lost_both_verification_and_success"]]) +
         "。这些题在首段规划前就出现感知差异。仅凭最终成败无法把差异单独归因于 EGO 修复。",
         "## 3　拆开看失败原因",
         table(["方案","起点在圈内","圈外起飞成功","全程未进圈","进圈未成功","规划终止","里程耗尽","格式终止","预算超限"],
@@ -207,6 +279,7 @@ def report(d, cases, public):
         table(["最终原因","P3 修复版","P1 修复加雷达","原 P3","原 P1"],
               [[REASONS.get(k,k)]+[g[arm]["failure_details"].get(k,0) for arm in ARMS] for k in
                sorted(set().union(*(g[a]["failure_details"] for a in ARMS)))]),
+        mileage(d),
         "### 进了范围却没有得分",
         table(["方案","进圈未成","无主决策","未确认目标","只接近","复看未停","已停未得分"],
               [[NAME[k],g[k]["missed"]]+[g[k]["miss_"+v] for v in ("no_decision","no_confirmation",
@@ -244,8 +317,12 @@ def report(d, cases, public):
 
     for k in ("F3","L1"):
         v = g[k]["schema"]
-        moves = "、".join(f"{key} {value} 次" for key,value in v["actions"].items()) or "无"
-        points.append(f'{NAME[k]} 的新通过回复涉及任务 {listing(v["episodes"])}。关联动作记录为 {moves}。'
+        if not v["newly_valid"]:
+            points.append(f'{NAME[k]}的 {v["requests"]} 条提议回执没有一条因为地标改为选填而新增通过。')
+            continue
+        action_names = {"check":"目标复核","stop":"停止","halt":"终止","visit":"前往","look":"补看"}
+        moves = "、".join(f"{action_names.get(key,key)} {value} 次" for key,value in v["actions"].items()) or "无"
+        points.append(f'{NAME[k]}的新通过回复涉及任务 {listing(v["episodes"])}。关联动作记录为{moves}。'
                       f'这些任务中最终成功 {v["successful_cases"]} 题，无法将其全部归因于字段变化。')
     points.extend([
         "基于 725 条旧提议回执单独复核，只有 18 条会由旧规则拒绝转为通过，全部来自 P1 系列。其中 8 条提出移动航点、10 条要求复核目标。原 P1 的 08 与 14、第三阶段 P1 修复加雷达的 02 曾在同一步连续两次只缺地标列表。第四阶段没有重复跑第 02 题。",
@@ -257,7 +334,7 @@ def report(d, cases, public):
         table(["历史配置","成功数","SR","SPL","OSR","碰撞"],
               [[q["label"],q["success"],pct(q["sr"]),pct(q["spl"]),pct(q["osr"]),q["collisions"]]
                for q in d["history"]]),
-        "每一行覆盖同一组 51 个题号。第三阶段重复出现在历史对照和这里的 15 题只计一次。离散 A4、第一阶段三组和第二阶段 B1、B9 全部复用旧记录。离散和连续评测的运动与预算口径有差别，离散成绩只供背景参考。",
+        "每一行覆盖同一组 51 个题号。修复组各复用第三阶段 15 条记录，加上本轮各 36 条，题号没有重叠。离散 A4、第一阶段三组和第二阶段 B1、B9 全部复用旧记录。离散和连续评测的运动与预算口径有差别，离散成绩只供背景参考。",
         "## 8　典型任务",
         "示例按发生碰撞、地标列表省略、两侧各自独赢、共同成功、进圈后失败等类型自动挑选，用来定位过程。主统计始终使用全部配对任务。"
     ])
@@ -266,9 +343,12 @@ def report(d, cases, public):
         points.append(f'### 第 {i:02d} 题 · {case["name"]} · {case["label"]}')
         rows = {r["arm"]:r for r in d["rows"] if r["episode"] == i}
         points.append("".join(f'{NAME[k]}{reason(r)}，最近距目标 {r["closest_m"]:.1f} 米，'
-                              f'终点距目标 {r["dts"]:.1f} 米，航程 {r["path_m"]:.1f} 米，'
-                              f'成功通过 {r["accepted"]}/{r["plans"]} 次规划请求。'
+                              f'终点距目标 {r["dts"]:.1f} 米，航程 {r["path_m"]:.1f} 米，'+
+                              (f'规划请求通过 {r["accepted"]}/{r["plans"]} 次。' if r["plans"] else "没有发起规划请求。")
                               for k in ("F3","L1") for r in [rows[k]]))
+        note = case_note(i,rows,d) if i!=14 else ""
+        if note:
+            points.append(note)
         if i == 14:
             p3 = sorted([s for s in d["steps"] if s["job_id"] == "F3-14"], key=lambda s:s["step"])
             p1 = sorted([s for s in d["steps"] if s["job_id"] == "L1-14"], key=lambda s:s["step"])
@@ -279,6 +359,10 @@ def report(d, cases, public):
             points.append("第一阶段 P1 在本题因连续两次省略地标列表而退出。本轮 P1 雷达组最后一次主观察也省略了该字段，但目标框通过复核，控制器发出停止。P3 修复版前两次观察各有 4 个候选，先后给出 A 和 D，最高分为 0.1 和 0.2。首次因低分补看，第二次还明确表示不确定，最终没有前往候选点。两个模型回复都含有效编号。")
             points.append("这个案例展示了字段校验与移动门槛的区别。两次 P1 飞行走过的轨迹不同，无法据此把成功全部归给字段放宽或点云融合。")
         points.append(f'![第 {i:02d} 题航迹](plots/case-{i:02d}.svg)')
+    if not any(c["episode"]==49 for c in cases):
+        subset = {r["arm"]:r for r in d["rows"] if r["episode"]==49}
+        points.extend(["### [第 49 题 · 遮阳伞 · 没有候选点也能接近目标](plots/case-49.svg)",
+                       case_note(49,subset,d)])
     sec = op["seconds_by_concurrency"]
     points.extend([
         "## 9　运行审计和费用",
@@ -297,10 +381,10 @@ def report(d, cases, public):
         "费用按模型回执的输入、缓存和生成用量与原定单价核算，不含 GPU 租用费用。账本包含此前用量，汇总 51 题没有二次计费。"
         f'飞行代码 SHA-256 为 `{audit["revision"]}`。原始回执、账本、采样与案例图保存在独立本地结果目录。公开版只含筛选后的数值记录、图表和方法。',
         "## 10　下一步如何验证",
-        "1. 先复核本次成功转失败的配对，区分候选为空、模型决策变化、先进入后离开和规划终止。仅在同一版本重复独赢样本能更好估计单次波动。",
+        "1. 优先排查 09、11、13、36、42 题。两组均在没有执行过有效航点移动时结束，最后都没有候选点。先对照局部视觉栅格、起点障碍和可通行区域，不应直接放宽安全净空。再检查 39 题一类长距离接近中缺少主观察的情况。",
         "2. 要检验地标列表规则的净效应，优先针对 08、14 和 02 固定同一模型、传感器与 EGO 版本，仅切换是否必填。记录首答、重试和最终动作，避免把旧回复复核当成新飞行。",
         "3. 要检验雷达，保持 P1 或 P3 不变，只切换点云融合，并比较每百次规划拒绝、可执行距离、碰撞和成功。若主要失败发生在上层候选生成，应独立研究候选栅格更新。",
-        "4. 只有在校验版本统一、重复观察一致后，再考虑复现实验或其他场景。以上均为后续建议，本轮未追加这些飞行。"
+        "4. 核对上述机制后，建议用统一校验版本和重复种子测成败互换的题，随机保留一部分同胜或同败任务作参照。评估泛化时加入独立场景。以上均为后续建议，本轮未追加这些飞行。"
     ])
     return "\n\n".join(points)
 
@@ -338,6 +422,9 @@ def write_reports(dest, public):
             "# 第四阶段 · 连续导航补测",
             f'**新增 36 题**　P3 修复版 {subset["F3"]["success"]}/36，P1 修复加雷达 {subset["L1"]["success"]}/36。{rank(data,"new36")}',
             f'先看 [交互式报告]({html})，选择同一题即可同步回放两条路径、距离曲线和决策过程。详细指标、配对变化和费用见 [研究报告]({study})。',
+            recommendation(data),
+            '建议先看 [14 题](plots/case-14.svg) 的不确定性决策、[39 题](plots/case-39.svg) 的进圈后漏停和 [49 题](plots/case-49.svg) 的无候选补看。'
+            '在交互报告里点“由胜转败”的题数，可以单独比较原版和修复版。',
             "先比较第四阶段的 36 题，再查看第三阶段的 15 题。修复版本合计覆盖 51 题，其中旧 15 题地标字段必填，新增 36 题允许省略。原 P1 与原 P3 全部复用第一阶段。",
             "![配置对照](plots/comparison.svg)",
             "## 分题航迹",
@@ -361,11 +448,13 @@ def write_reports(dest, public):
 
 ## 关机与费用
 
-按用户最后的关机要求，先确认全部成绩、压缩分片、账本和选取的图像已经同步且校验通过，再清理临时授权并从 SSH 调用实例自带的关机命令。关机后进行命令行连通性复查，保留实例和数据盘，详见 [关机记录](audit/instance.json)。连接状态和服务商账单是两种证据。若记录中未单独核验账单，不能将断联时间当作账单结算时间。
+本轮先在 Windows 校验 72 份成绩、压缩分片和账本，关闭临时授权通道，再取回 12 张案例图，对照两端 16 个文件的完整性摘要。北京时间 2026 年 12 月 30 日 03:15:13 经 SSH 执行实例自带的 `/usr/bin/shutdown`，未操作桌面，未释放实例或删除数据盘。命令发出时实例进程已运行约 27.42 小时。三次后续 SSH 复查均未能建立会话。详见 [关机记录](audit/instance.json)。本轮没有访问服务商账单，不能将断联时间当作实际结算时间。
 
-命令用法可查阅 [AutoDL 的关机说明](https://api.autodl.com/docs/save_money/)。平台关机与数据保留规则见 [官方快速入门](https://www.autodl.com/docs/quick_start)。
+命令用法可查阅 [AutoDL 的关机说明](https://api.autodl.com/docs/save_money/)。按量实例在关机时结束计算计费，实际账户结算以平台记录为准。[官方计费规则](https://www.autodl.com/docs/price/)
 """)
-    publish(dest,public)
+    highlights={i:case_note(i,{r["arm"]:r for r in data["rows"] if r["episode"]==i},data)
+                for i in sorted({c["episode"] for c in cases}|{49})}
+    publish(dest,public,highlights)
     print("report", file_hash(dest/"综合研究报告.md"))
 
 

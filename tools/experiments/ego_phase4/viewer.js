@@ -101,7 +101,9 @@ function renderMatrix(){
  $("count").textContent=visible.length+" / "+ids.length+" 题"+(visible.length?"":"，本筛选没有匹配任务");
  $("episodes").innerHTML=list(["编号","目标",names[a],names[b],"左侧 SPL","右侧 SPL","左侧路径 m","右侧路径 m"],visible.map(i=>{const p=pair(i);return [jobButton(i),esc(name(i)),...p.map(x=>esc(outcome(x))),...p.map(x=>pc(x.spl)),...p.map(x=>num(x.path_m))]}));
  $("task").innerHTML=ids.map(i=>opt(i,number(i)+" · "+name(i))).join("");$("task").value=id;
- $("cases").innerHTML=d.cases.filter(c=>ids.includes(c.episode)).map(c=>'<button data-id="'+c.episode+'" type="button" class="'+(id===c.episode?"active":"")+'">'+number(c.episode)+"　"+esc(c.label)+'</button>').join("");
+ const samples=d.cases.slice();
+ if(d.highlights?.[49]&&!samples.some(c=>c.episode===49))samples.push({episode:49,label:"无候选时接近目标"});
+ $("cases").innerHTML=samples.filter(c=>ids.includes(c.episode)).map(c=>'<button data-id="'+c.episode+'" type="button" class="'+(id===c.episode?"active":"")+'">'+number(c.episode)+"　"+esc(c.label)+'</button>').join("");
 }
 let paths=[], frame=null;
 function delta3(v,target){return Math.hypot(v[1]-target[0],v[2]-target[1],v[3]-target[2])}
@@ -139,6 +141,9 @@ function inspectGrid(observations){
 function route(){
  stop();const rows=pair(id),subject=d.subjects[id],target=subject.target[0];
  $("routeTitle").textContent=number(id)+"　"+name(id)+" · "+subject.name;
+ const note=[a,b].every(k=>["F3","L1"].includes(k))&&d.highlights?.[id];
+ $("caseNote").hidden=!note;
+ $("caseNote").textContent=note||"";
  $("task").value=id;
  paths=rows.map(r=>d.tracks[r.job_id]);
  const bounds=paths.flat().map(p=>p.slice(1,3));
@@ -154,7 +159,7 @@ function route(){
  $("trackLegend").innerHTML=badge("left",names[a])+badge("right",names[b])+badge("both","目标 · 半径 20 m");
  const details=rows.map((r,j)=>'<div class="light-'+(j?'r':'l')+'"><div class="who"><h3 class="'+(j?"r":"l")+'">'+esc(names[r.arm])+'</h3><b>'+esc(outcome(r))+'</b></div><small>'+periodLabel(r)+'</small>'+
  mini([["最近距离",num(r.closest_m)+" m"],["终点距离",num(r.dts)+" m"],["SPL",pc(r.spl)],["路径",num(r.path_m)+" m"],["未知区拒绝",r.unknown_plans+" 次"],["模型调用",r.vlm_calls+" 次"]])+
- '<p>'+esc(r.start_inside?"起点已在评测区。":r.osr?"飞行中曾进入评测区。":"全程未进入评测区。")+(r.over?"触及预算上限。":"")+'</p><p class="muted" id="current'+j+'"></p></div>').join("");
+ '<p>'+esc(r.start_inside?"起点已在评测区。":r.osr?"飞行中曾进入评测区。":"全程未进入评测区。")+(r.detail==="distance_limit"&&r.odometry_path_m!=null?"里程计累计 "+num(r.odometry_path_m)+" m。":r.over?"触及预算上限。":"")+'</p><p class="muted" id="current'+j+'"></p></div>').join("");
  $("readout").innerHTML=details+'<p class="muted">俯视图的圆为水平投影。评测使用三维距离，垂直方向也影响判定。两次飞行按各自起飞后的计分时间对齐。</p>';
  const selected=rows.flatMap((r,j)=>(d.steps[r.job_id]||[]).map(s=>({s,j,r}))).sort((x,y)=>x.s.capture_s-y.s.capture_s);
  inspectGrid(selected);
@@ -228,7 +233,7 @@ function diagnosis(){
  $("schema").innerHTML=summary;
  const all=[a,b].map(k=>d.rows.filter(r=>ids.includes(r.episode)&&r.arm===k&&!r.sr));
  const causes=Array.from(new Set(all.flat().map(reason))).sort((u,v)=>all.flat().filter(r=>reason(r)===v).length-all.flat().filter(r=>reason(r)===u).length);
- $("fates").innerHTML='<h3>当前所选 '+ids.length+' 题 · 每个失败回合只计最终原因</h3><div class="scroll">'+list(["原因",names[a],names[b]],causes.map(k=>[esc(k),...all.map(rows=>rows.filter(r=>reason(r)===k).length)]))+'</div><p class="muted">规划中途出现过未知区拒绝，后续仍有机会恢复。达到里程上限表示实际飞行累计距离达到协议限额，并不说明无人机距离目标仍有同样远。</p>';
+ $("fates").innerHTML='<h3>当前所选 '+ids.length+' 题 · 每个失败回合只计最终原因</h3><div class="scroll">'+list(["原因",names[a],names[b]],causes.map(k=>[esc(k),...all.map(rows=>rows.filter(r=>reason(r)===k).length)]))+'</div><p class="muted">规划中途出现过未知区拒绝，后续仍有机会恢复。200 米限制累计航程。飞行控制按机载里程计判断，评测按仿真真实轨迹复算，因此路径列有时会超过 200 米。</p>';
  if(gs[a].no_site_origins&&gs[b].no_site_origins){
    $("fates").innerHTML+='<h3 style="margin-top:20px">无选点终止时，模型看到了什么</h3><div class="scroll">'+list(["末次提议状态",names[a],names[b]],
     [["候选列表为空","empty_list"],["有候选但声明不确定","uncertain"],["其余最高分低于 0.4","low_score"],["其他","other"],["未提议","no_proposal"]].map(([label,k])=>[label,gs[a].no_site_origins[k]||0,gs[b].no_site_origins[k]||0]))+'</div><p class="muted">模型给出编号后，P3 还会检查评分和不确定性。各行互斥，先检查候选是否为空，再看不确定标志，最后看最高分。</p>';

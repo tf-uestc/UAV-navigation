@@ -14,7 +14,7 @@ ROWS = """job_id episode arm name period sr osr spl collision raw_sr over start_
     plans accepted unknown_plans planner_end unknown_observe depth_frames fused points_fused vlm_calls cost_cny
     reason detail start_m missed proposal_calls verifier_calls retry model_move score_move look changed_receipts
     issued has_report coverage_m2 added_m2 xy_revisit no_options surveys task_m target_reports
-    direct_motion rank_motion geometry_motion no_site_origin""".split()
+    direct_motion rank_motion geometry_motion no_site_origin odometry_path_m""".split()
 STEPS = """step action issued capture_s t source site first_site model_site n_choices proposal_calls verified
     intent d0_m d1_m telemetry scores selected_path_m xy_revisit blocked_origin uncertain max_score moved look plans""".split()
 GROUPS = """arm n success sr osr entered missed spl collisions calls_total cost_total vlm_calls path_m wall_s
@@ -96,12 +96,13 @@ def before(dest, original, phase3):
     render(dest/"status/补测前对照.html", report)
 
 
-def publish(dest, public):
+def publish(dest, public, highlights=None):
     data = read(dest/"summary/dataset.json")
     cases = read(dest/"summary/cases.json")
     items = read(dest/"audit/frames.json")
-    render(dest/"交互式报告.html", pack(data, cases, local_frames(dest, items)))
-    render(public/"index.html", pack(data, cases, []))
+    show = dict(pack(data, cases, []), highlights=highlights or {})
+    render(dest/"交互式报告.html", dict(show, photos=local_frames(dest, items)))
+    render(public/"index.html", show)
 
 
 if __name__ == "__main__":
