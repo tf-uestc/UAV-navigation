@@ -158,10 +158,29 @@ def live(dest, previous, annotations, prior, partial):
     return rows, steps, tracks, props, inputs, stats, plans, contacts, attempts, ops
 
 
-def input_summary(tests, pairs, inputs):
+def first_decision(s):
+    """Only issued actions count. Local candidate letters cannot be matched across runs."""
+    if not s["issued"]:
+        return "not_issued"
+    return "approach" if s["approach"] else s["action"]
+
+
+def input_summary(tests, pairs, inputs, steps):
+    first = {}
+    for s in steps:
+        if s["step"] == "step-000":
+            require(s["job_id"] not in first, "duplicate first observation")
+            first[s["job_id"]] = s
     for p in pairs:
         i = p["episode"]
-        p.update(compare_inputs(inputs["%s-%02d" % (p["base"], i)], inputs["%s-%02d" % (p["arm"], i)]))
+        keys = ["%s-%02d" % (p[side], i) for side in ("base","arm")]
+        p.update(compare_inputs(*(inputs[k] for k in keys)))
+        p["both_initial"] = int(all(k in first for k in keys))
+        for k, side in zip(keys,("base","arm")):
+            s = first.get(k)
+            p[side+"_first_verified"] = int(s["verified"]) if s else None
+            p[side+"_first_action"] = first_decision(s) if s else None
+            p[side+"_first_choices"] = s["n_choices"] if s else None
     for t in tests:
         rows = [q for q in pairs if (q["phase"], q["base"], q["arm"]) == (t["phase"], t["base"], t["arm"])]
         require(len(rows) == t["n"], "input pairs")
@@ -169,6 +188,14 @@ def input_summary(tests, pairs, inputs):
                     "verifier_available", "verifier_identical_input"):
             t[key] = sum((r[key] or 0) for r in rows)
         t["identical_views"] = sum(r["identical_views"] == 4 for r in rows)
+        cohort_rows = [x for x in rows if x["both_initial"]]
+        t["initial_n"] = len(cohort_rows)
+        for side in ("base","arm"):
+            t[side+"_first_verified"] = sum(x[side+"_first_verified"] for x in cohort_rows)
+        t["first_action_diff"] = sum(x["base_first_action"]!=x["arm_first_action"] for x in cohort_rows)
+        t["lost_first_verification"] = [x["episode"] for x in cohort_rows
+                                        if x["base_first_verified"] and not x["arm_first_verified"]]
+        t["lost_both_verification_and_success"] = [i for i in t["lost_first_verification"] if i in t["lost"]]
 
 
 def references(first, prior):
@@ -213,7 +240,7 @@ def build(dest, original, phase3, dataset, partial=False, parents_only=False):
     for r in rows:
         tag(r, lookup[r["job_id"]], response[r["job_id"]])
     groups, tests, pairs = compare(rows, replies, splits={"old15": SPLITS["old15"]} if parents_only else None)
-    input_summary(tests, pairs, inputs)
+    input_summary(tests, pairs, inputs, steps)
     if parents_only:
         known = {k: aggregate([x for x in rows if x["arm"] == k and x["episode"] in cohort.TASKS])
                  for k in ("P1", "P3")}

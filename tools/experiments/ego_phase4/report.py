@@ -178,6 +178,21 @@ def report(d, cases, public):
         "### 新增 36 题中所有成败互换的任务",
         "点题号查看四条实际轨迹。距离列只展示失败的那一次，便于区分全程未接近目标、进入后离开和停止位置偏差。由胜转败时看修复组，由败转胜时看原版。",
         paired_changes(d),
+        "### 第一次观察时，差异已经出现了吗？",
+        table(["同题对照","两侧有首帧","首帧复核通过","首个动作类型不同","复核四图全同 / 可比","选点完整输入相同 / 可比"],
+              [[NAME[a]+" → "+NAME[b],q["initial_n"],
+                f'{q["base_first_verified"]} → {q["arm_first_verified"]}',q["first_action_diff"],
+                f'{q["identical_views"]}/{q["verifier_available"]}',
+                f'{q["proposal_identical_input"]}/{q["proposal_available"]}']
+               for a,b in (("P3","F3"),("P1","L1"),("F3","L1"))
+               for q in [find(d,"new36",a,b)]]),
+        "首帧指起飞校准后、第一段任务航迹下发前的首次观察。复核通过表示系统确认了一个目标估计，仍可能认错物体。"
+        "接近目标、前往候选点、补看和停止等动作分开统计。同属前往候选点时不比较字母，因为两次生成的位置可能不同。"
+        "完整输入包括当前估计位置、候选信息和图像。相同模板与随机种子不能保证输入相同。",
+        "在原版成功、修复组失败，且首帧由通过复核变为未通过的任务中，"
+        + "，".join(f'{NAME[b]}涉及 {listing(find(d,"new36",a,b)["lost_both_verification_and_success"])}'
+                     for a,b in (("P3","F3"),("P1","L1"))) +
+        "。这些题在首段规划前就出现感知差异。仅凭最终成败无法把差异单独归因于 EGO 修复。",
         "## 3　拆开看失败原因",
         table(["方案","起点在圈内","圈外起飞成功","全程未进圈","进圈未成功","规划终止","里程耗尽","格式终止","预算超限"],
              [[NAME[k], z["start_inside"], f'{z["outside_success"]}/{z["outside_starts"]}',z["unreached"],

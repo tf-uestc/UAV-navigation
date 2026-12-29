@@ -91,6 +91,24 @@ class Contracts(unittest.TestCase):
 
 
 class Pairs(unittest.TestCase):
+    def test_preplanning_change_requires_two_observations(self):
+        from tools.experiments.ego_phase4.analysis import input_summary
+        records = [dict(job_id=k, step="step-000", n_choices=0, action="visit" if v else "look",
+                        verified=v, issued=1, approach=v)
+                   for k,v in (("P3-03",1),("F3-03",0),("P3-04",1))]
+        inputs = {k: dict(proposal=None, verifier=None) for k in ("P3-03","P3-04","F3-03","F3-04")}
+        base = dict(phase="new36",base="P3",arm="F3")
+        tests = [dict(base,n=2,lost=[3,4])]
+        rows = [dict(base,episode=i) for i in (3,4)]
+        input_summary(tests,rows,inputs,records)
+        self.assertEqual(tests[0]["initial_n"],1)
+        self.assertEqual(tests[0]["lost_both_verification_and_success"],[3])
+        self.assertEqual(rows[0]["base_first_action"],"approach")
+        self.assertEqual(rows[0]["arm_first_action"],"look")
+        self.assertIsNone(rows[1]["arm_first_verified"])
+        with self.assertRaises(ValueError):
+            input_summary(tests,rows,inputs,records+records[:1])
+
     def test_identity_and_denominator(self):
         compare.validate(design(), [3])
         for change in ({"period": 3}, {"lidar": True}, {"arm": "P3"}, {"episode": 4}, {"sr": 1, "osr": 0}):
