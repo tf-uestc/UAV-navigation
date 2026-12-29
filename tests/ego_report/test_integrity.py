@@ -18,7 +18,7 @@ import numpy as np
 from tools.experiments.ego_report.coverage import compute, pack
 from tools.experiments.ego_report.stats import exact, bootstrap, holm, paired, wilson
 from tools.experiments.ego_report.evidence import safe, push, description, unpack, sources, sha
-from tools.experiments.ego_report.metrics import failure, recovery, boundaries
+from tools.experiments.ego_report.metrics import failure, recovery, boundaries, rejected_fields
 from tools.experiments.ego_report.framecheck import measure
 from tools.experiments.ego_report.breakdown import decompose, overlap, planning_actions, first_observations
 from tools.experiments.ego_report.audit import screen_prompt, verify_setup, interrupted_bills
@@ -33,6 +33,19 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_field_diagnostic_only_counts_one_auxiliary_omission(self):
+        obj=dict(site="A",target=dict(view=0,box=[50,80,90,120]),reason="round")
+        rec=dict(experiment="P1-v3",reply=json.dumps(obj),invalid="schema")
+        bad=[rec,dict(rec,reply=json.dumps(dict(obj,site="Z"))),dict(rec,experiment="P3-v3"),
+                  dict(rec,reply=json.dumps(dict(obj,landmarks=None))),
+                  dict(rec,reply=json.dumps(dict(obj,target=dict(view=4,box=[]))))]
+        saved=json.dumps(bad)
+        values=rejected_fields(bad,{"A","B"})
+        self.assertEqual([x["empty_landmarks_passes"] for x in values],[True,False,False,False,False])
+        self.assertTrue(values[0]["named_candidate"] and values[0]["has_target"])
+        self.assertEqual(json.dumps(bad),saved)
+        self.assertFalse(rejected_fields([dict(rec,experiment="legacy")],{"A","B"}))
+
     def test_fallback_checks_are_not_dispatches(self):
         q=dict(arm="B9",episode=11,job_id="B9-11",step="step-000",decision_index=0,
                look=1,issued=1,action="look",reason="empty",policy_checked=0)

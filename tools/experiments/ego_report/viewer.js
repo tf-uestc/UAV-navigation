@@ -130,6 +130,8 @@ function diagnosis(){
   const freq=Object.entries(info.planner).slice(0,5).map(([k,v])=>(D.causes[k]||k)+' '+v+' 次')
   if(freq.length)failMessage.push('局部规划中止中，最常出现的终止细节为'+freq.join('、')+'。')
   inject('failureText',paragraph(failMessage))
+  inject('fieldTable',table(['方案','无效回执','仅补空地标即合格','其中写出候选','其中带目标框','两次都仅漏地标的观测'],
+    info.contracts.map(q=>[f(q.arm),q.n,q.only_landmarks,q.named,q.target,q.double])))
   inject('firstTable',table(['子集','方案','首次有效选点','首次双空','纠错','派发候选','派发且移动','几何回退','接近目标','补看'],
     info.first_observations.map(q=>[q.subset==='offered'?'均有候选':'候选位置相近',f(q.arm),
       den(q.first_valid,q.n),q.first_null,q.retry,q.model_move+q.score_move,q.picked_moved,q.geometric_move,q.approach,q.look])))

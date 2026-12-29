@@ -27,7 +27,7 @@ FIXED = (
 TABLES = ("groups historical trials observations plans alignment contrasts pairs strata failures "
           "attempts invoices capacity action_sources candidate_counts decomposition efficiency "
           "entry_pairs interventions prior_outcomes semantic_scores overlap planning_actions first_observations "
-          "screening validation_errors").split()
+          "screening validation_errors response_fields").split()
 JSONS = "validation dataset costs insights cases".split()
 PLOTS = ("outcomes", "paired", "slots", "failures", "alignment", "screening")
 CATALOG = "SHA256SUMS.txt"

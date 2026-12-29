@@ -83,6 +83,8 @@ def summarize(data,directory=None):
                     and abs(t["spl"]-s["spl"])<1e-6,"independent score validation")
     arms={}
     reasons=[]
+    fields=[]
+    contracts=[]
     categories=[]
     recovery=[]
     conditions=[]
@@ -124,6 +126,16 @@ def summarize(data,directory=None):
                     budget_outcomes=sum(x["over"] and x["raw_sr"] for x in group))
         for why,n in info["first_invalid"].items():
             reasons.append(dict(arm=k,reason=why,n=n))
+        if k!="A4":
+            group_fields=[dict(arm=k,job_id=s["job_id"],step=s["step"],both_invalid=s["reject"],
+                          intervention=s["triggered"],**reason) for s in st for reason in s["invalid_fields"]]
+            fields.extend(group_fields)
+            repairable=[q for q in group_fields if q["empty_landmarks_passes"]]
+            contracts.append(dict(arm=k,n=len(group_fields),only_landmarks=len(repairable),
+                       named=sum(x["named_candidate"] for x in repairable),
+                       target=sum(x["has_target"] for x in repairable),
+                       double=sum(s["reject"] and len(s["invalid_fields"])==2 and
+                         all(q["empty_landmarks_passes"] for q in s["invalid_fields"]) for s in st)))
         for source in sorted(info["sources"]):
             batch=[s for s in st if s["source"]==source]
             flying=[s for s in batch if s["moved"]]
@@ -168,7 +180,7 @@ def summarize(data,directory=None):
          stamp_max=val(live,"sync_max_s",max))
     counts=sorted_counts(x["failure"] for x in live if not x["sr"])
     plan_counts=sorted_counts(x["detail"] for x in live if x["failure"]=="planner")
-    stats=dict(arms=arms,alignment=alignment,causes=counts,planner=plan_counts,sources=categories,
+    stats=dict(arms=arms,alignment=alignment,causes=counts,planner=plan_counts,sources=categories,contracts=contracts,
         failures=sum(counts.values()),unique=len({x["name"] for x in rows}),all_n=len(live),
         over=sum(x["over"] for x in live),sampled=sum(x["samples"] for x in live),
         retried=sum(x["retry"] for x in live),rejected=sum(x["reject"] for x in live),
@@ -179,6 +191,7 @@ def summarize(data,directory=None):
     if directory is not None:
         write_csv(directory/"action_sources.csv",categories)
         write_csv(directory/"validation_errors.csv",reasons)
+        write_csv(directory/"response_fields.csv",fields)
         write_csv(directory/"candidate_counts.csv",conditions)
         write_csv(directory/"interventions.csv",recovery)
         atomic(directory/"insights.json",slim(stats))

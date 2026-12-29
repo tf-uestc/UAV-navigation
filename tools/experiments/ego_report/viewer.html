@@ -82,7 +82,8 @@
  <section id="diagnose" class="pane" hidden>
   <div class="pagetitle"><div class="kicker">从回复到执行</div><h1>问题出在选点、规划还是停止？</h1><p>终止码描述最后发生的环节。复核、误识别和路线分叉可能更早发生，需结合每题记录判断。</p></div>
   <article class="card"><div id="failPlot" class="chart"></div><div id="failureText" class="notes"></div><div id="detailTable"></div></article>
-  <article class="card"><h2>模型回复是否可用</h2><div id="receiptTable"></div><p class="note">首次选点率只统计存在候选且发出请求的观测。明确提出目标、请求补看或不选点都不计作选中。重试合格只要求通过输出校验。双次拒选指两次返回均未通过校验，可能涉及格式或内容。</p></article>
+  <article class="card"><h2>模型回复是否可用</h2><div id="receiptTable"></div><p class="note">首次选点率只统计有候选且发出提议请求的观测。首轮回复通过校验且提供了有效编号就计作选中，即使随后转去复核或补看。双次无效指两次返回均未通过校验，可能涉及格式或内容。</p></article>
+  <article class="card"><h2>模型遗漏地标列表，影响了多少次提议？</h2><div id="fieldTable"></div><p class="note">对 v3 的无效提议回执，在副本上只补一个空的 landmarks 列表，重新做格式检查。首次和重试各算一条。合格仅说明其他字段符合要求，不能推断目标框正确或导航成功。原始记录和评分保持不变。</p></article>
   <article class="card"><h2>从同一起点出发，第一次决策变了吗？</h2><div id="firstTable"></div><p class="note">只看第一阶段首轮观测。先比较三组都有候选和提议请求的题，再选取候选编号集合相同、同编号位置两两相差不超过 0.5 米的题。后一项属于事后分析，画面可能存在差异。模型给出有效编号后，控制器还可能转去接近已复核的目标或补看。</p></article>
   <article class="card"><h2>回退触发后，无人机做了什么</h2><div id="policyTable"></div><div id="policyText" class="notes"></div></article>
   <article class="card" id="screeningPanel"><h2>为什么检查过，仍可能停下？</h2><div id="screeningTable"></div><div class="chart" id="screeningPlot"></div><div class="notes" id="screeningNote"></div></article>

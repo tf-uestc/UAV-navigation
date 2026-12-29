@@ -4,6 +4,7 @@ import math
 from bisect import bisect_left
 from statistics import mean
 
+from navigation_core.perception import prompt_decision
 from .audit import RADIUS, closest, enu, goals, read, require, session_start
 
 
@@ -24,6 +25,29 @@ def decoded(r):
 
 def first(d,kind):
     return next((r for r in d if r["event"]==kind),{})
+
+
+def rejected_fields(proposals,ids):
+    """Diagnose a missing auxiliary array using an in-memory copy only.
+
+    This checks the v3 response contract, not projection, identity, independent
+    verification, planner feasibility or any hypothetical new trajectory.
+    """
+    out=[]
+    for i,rec in enumerate(proposals,1):
+        if rec.get("experiment") not in ("P1-v3","P3-v3") or not rec.get("invalid"):
+            continue
+        arm=rec["experiment"][:2]
+        raw=prompt_decision.unpack(rec["reply"])
+        fault=prompt_decision.validate(raw,ids,arm)
+        missing=sorted({"landmarks","site","reason","target"}-set(raw))
+        optional=bool(fault=="schema" and missing==["landmarks"] and
+                      prompt_decision.validate(dict(raw,landmarks=[]),ids,arm) is None)
+        named=isinstance(raw.get("site"),str) and raw["site"] in ids
+        out.append(dict(request=i,code=rec["invalid"],contract=fault,missing=missing,
+                        empty_landmarks_passes=optional,named_candidate=named,
+                        has_target=bool(raw.get("target") is not None)))
+    return out
 
 
 def failure(reason,sr,ev,over=False):
@@ -162,6 +186,7 @@ def decisions(row,task,a,events,trace,grids):
                   model_pick=int(model_site is not None),retry=int(retry),
                   retry_valid=int(retry and flags[-1]),retry_pick=int(retry and model_site is not None),
                   reject=int(double),invalid_first=prop[0].get("invalid","") if prop else "",
+                  invalid_fields=rejected_fields(prop,valid),
                   invalid_last=prop[-1].get("invalid","") if prop else "",
                   first_raw=str(raws[0].get("site")) if raws else "",intent=current.get("intent"),
                   policy_source=current.get("source"),events=flags_policy,

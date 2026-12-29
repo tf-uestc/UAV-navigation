@@ -131,6 +131,15 @@ def mechanism(d,ins,p):
         if a["first_pick_rate"] is not None and b["first_pick_rate"] is not None:
             result.append(f"{name(k)} 相对 A4-EGO 的首次选点率变化 {pp(a['first_pick_rate']-b['first_pick_rate'])}，"
                 f"实际成功率变化 {pp(a['sr']-b['sr'])}。各方案的观测数与候选组成可能不同，首次选点率是条件描述。")
+    if ins["contracts"]:
+        result.extend(["### 回复不合格时，模型到底有没有给出航点",
+            table(["方案","无效提议回执","仅补空地标列表即合格","其中写出有效编号","其中带目标框","连续两次仅漏地标的观测"],
+                [[name(x["arm"]),x["n"],x["only_landmarks"],x["named"],x["target"],x["double"]]
+                 for x in ins["contracts"]]),
+            "对使用 v3 的无效提议回执逐条核查，首次与重试各算一条。只对缺少 landmarks 的副本补入空列表，再用原校验函数检查其他字段。"
+            "有效编号与目标框可以同时出现。表中最后一列按观测计。原始 A4 使用不同的校验器，未纳入此项。",
+            "这项离线检查只判断格式，不能证明目标框正确、路线可行或任务会成功。没有向模型重发请求，也没有把补齐的副本交给导航。"
+            "正式回执、回退触发和评分保持原状。[回执字段检查表](summary/response_fields.csv) 保留每条失败记录的任务号和观测序号。"])
     if ins["first_observations"]:
         starts=ins["first_observations"]
         result.extend(["### 从相同起点看第一次决策",
@@ -253,7 +262,7 @@ def failure_notes(d,ins,p):
 def casebook(d,selection):
     rows={(r["episode"],r["arm"]):r for r in d["rows"]}
     text=["## 7　典型任务回放",
-          "第 29、4、16、11、23、22、25、45 题在阶段一核查时选取，用于解释不同的执行结果。其余例子按触发、胜负变化和最近距离等规则选取，已出现的题号只展示一次。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
+          "第 29、4、16、11、23、22、25、45 题在第一阶段核查时选取。第 3、39 题来自第二阶段，分别展示实际回退和未触发时的差异。其余例子按触发、胜负变化和最近距离等规则选取，已出现的题号只展示一次。总体影响以全量配对为准。下图均为实测轨迹的水平投影。"]
     for c in selection:
         ep=c["episode"]
         sub=d["subjects"][str(ep)]
@@ -342,7 +351,7 @@ def build(out,preview=False,public=None):
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
                      "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions",
-                     "first_observations","screening"):
+                     "first_observations","screening","response_fields"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)
