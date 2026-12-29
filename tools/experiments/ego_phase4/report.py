@@ -107,6 +107,24 @@ def planner_followup(d,base,arm):
     return f'原先因规划而结束、本次避开该终局的有 {len(avoided)} 题。按本次终局分为{summary}。'
 
 
+def interruptions(d):
+    op=d["ops"]
+    labels={"heading_gate":"航向校准未通过","link":"仿真连接断开","sampler":"轨迹采样停滞",
+            "vulkan_device_lost":"渲染设备丢失","preflight":"起飞检查未通过","depth_timeout":"规划深度过期",
+            "depth_failure":"规划相机异常","telemetry":"遥测异常","lidar":"激光雷达数据异常",
+            "clock":"时钟异常","preflight_hold":"起飞前悬停不稳","stationary":"静止校准异常",
+            "takeoff":"起飞异常","process":"仿真进程异常","port":"端口等待","motion":"运动异常",
+            "odometry":"里程计异常","survey_unavailable":"观察不可用","other":"其他","rpc":"仿真通信异常"}
+    counts="、".join(f'{labels.get(key,key)} {value} 次' for key,value in op["interruption_categories"].items())
+    text=f'未计分尝试包括{counts}。' if counts else "无未计分尝试。"
+    for r in op["heading_recoveries"]:
+        job = next(x for x in d["rows"] if x["job_id"]==r["job"])
+        text += (f'{NAME[job["arm"]]}第 {job["episode"]:02d} 题第 {r["n"]} 次尝试航向偏差为 '
+                 f'{abs(r["residual_deg"]):.2f}°，超过 3° 门槛。此前该回合未进入计分，且无模型费用。'
+                 f'在调度器空闲时恢复原任务，最终计分回合的航向偏差为 {abs(job["heading_residual_deg"]):.2f}°。')
+    return text
+
+
 def report(d, cases, public):
     g = joined(d, "new36")
     f, l = g["F3"], g["L1"]
@@ -247,7 +265,7 @@ def report(d, cases, public):
         f'实际计分 72 回合，总尝试 {op["attempts"]} 次，另有 {op["attempts"]-72} 次未计分。'
         f'队列自首次尝试起至末次完成共 {op["hours"]:.2f} 小时。三路、两路、一路并发分别持续 {sec["3"]/3600:.2f}、{sec["2"]/3600:.2f}、{sec["1"]/3600:.2f} 小时。'
         "动态上限为三路，资源压力或基础设施异常时允许降级。未重复计分。",
-        "未计分尝试分类为 "+("、".join(f'{key} {value} 次' for key,value in op["interruption_categories"].items()) or "无")+"。",
+        interruptions(d),
         f'Windows 复算 {audit["samples"]:,} 条飞行采样，核对 {audit["bsplines"]:,} 条样条事件和 {audit["depth_frames"]:,} 帧深度。'
         f'最长采样间隔 {audit["max_gap_s"]:.3f} 秒。逐条重建 {audit["proposal_texts"]} 次提议文本，含 {audit["corrective_texts"]} 次纠错，另核对 {audit["verification_calls"]} 次目标复核。',
         table(["项目","实际调用","回执估算费用，元"],[

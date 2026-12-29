@@ -13,7 +13,7 @@ from tools.experiments.ego_report.audit import close, lines, read, require, writ
 from tools.experiments.ego_report.coverage import load as masks
 from tools.experiments.ego_report.evidence import atomic, file_hash
 from tools.experiments.ego_report.stats import aggregate
-from . import cohort, contracts
+from . import cohort, contracts, heading
 from .compare import ARMS, SPLITS, compare, tag
 from .frontiers import analyze as frontier_checks
 
@@ -56,7 +56,8 @@ def original_rows(first, prior, original, phase3):
 
 def operations(f, dest, annotations, prior):
     official, completed, attempts, ledger, ops = verify_batch(f, annotations, cohort, contracts.FLIGHT)
-    starts = [r for r in lines(f/"events.jsonl") if r["event"] == "start"]
+    history = lines(f/"events.jsonl")
+    starts = [r for r in history if r["event"] == "start"]
     require(starts and all(e["adapter_sha256"] == contracts.ADAPTER and
                            e["dispatcher_sha256"] == contracts.SCHEDULER and
                            e["limit"] == 72 and e["revision"] == contracts.FLIGHT for e in starts),
@@ -68,8 +69,29 @@ def operations(f, dest, annotations, prior):
     require(len(faults) == len(other) and all(
         (x["id"], x["n"], x["slot"], x["elapsed"]) == (a["id"], a["n"], a["slot"], a["duration"])
         for x, a in zip(faults, other)), "different interrupted attempts")
+    corrections = []
+    for evt in (x for x in history if x["event"]=="heading_recovery"):
+        job,n = evt["job"],evt["n"]
+        failed, = [a for a in other if a["id"]==job and a["n"]==n]
+        following, = [a for a in attempts if a["id"]==job and a["n"]==n+1]
+        require(failed["reason"]==evt["prior"]==heading.REJECT and
+                failed["ended"] <= evt["t"] <= following["began"] and
+                evt["recovery_sha256"]==heading.SHA and
+                not any(a["began"] < evt["t"] < a["ended"] for a in attempts) and
+                not any(x["job"]==job and x["began"]<=evt["t"] for x in ledger),
+                "invalid startup recovery")
+        for x in (q for q in faults if q["id"]==job and q["n"]<=n):
+            require(not any(x[k] for k in ("requests","finished","plans","scoring")),
+                    "recorded activity before startup recovery")
+        log, = (f/failed["folder"]).rglob("events.jsonl")
+        gate, = [x for x in lines(log) if x["event"]=="heading_gate"]
+        require(abs(gate["residual_deg"])>3 and close(gate["residual_deg"],evt["residual_deg"]),
+                "different rejected registration")
+        corrections.append(dict(job=job,n=n,residual_deg=gate["residual_deg"]))
     ops.update(preflight_interruptions=sum(not x["scoring"] for x in faults),
-               interruption_categories=dict(Counter(x["category"] for x in faults)),
+               heading_recoveries=corrections,
+               interruption_categories=dict(Counter("heading_gate" if a["reason"]==heading.REJECT
+                                                    else x["category"] for x,a in zip(faults,other))),
                interrupted_s=sum(x["elapsed"] for x in faults),
                campaign_start=prior["ops"]["campaign_start"], previous_ended=prior["ops"]["ended"],
                hours=(ops["ended"]-ops["began"])/3600)
