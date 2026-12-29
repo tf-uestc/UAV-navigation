@@ -1,0 +1,68 @@
+import copy
+import unittest
+
+from tools.experiments.ego_phase3 import cohort, measures
+from tools.experiments.ego_phase3.verify import check_sensors
+
+
+class TestReadout(unittest.TestCase):
+    def test_same_leg_recovery_not_next_waypoint(self):
+        trace=[dict(s=0.,sim_ns=1000,ned=[1,2,3]),dict(s=1.,sim_ns=800001000,ned=[2,3,4])]
+        row=dict(job_id="L1-25",arm="L1",episode=25,failure="limit",detail="wall_limit",plans=3,
+                 accepted=2,unknown_plans=1)
+        events=[dict(event="tracking"),dict(event="plan",s=4.,goal=1,ok=False,ms=1,reason="unknown_trajectory"),
+                dict(event="replan",action="observe_new_bearings"),dict(event="tracking"),
+                dict(event="plan",s=5.,goal=2,ok=True,ms=2),dict(event="tracking"),
+                dict(event="plan",s=5.25,goal=3,ok=True,ms=2),dict(event="finished",s=5.5)]
+        measures.motion_diagnostics(row,events,trace)
+        self.assertEqual(row["rtf"],.8)
+        self.assertEqual(row["unknown_observe"],1)
+        self.assertEqual(row["unknown_retry_pass"],0)
+        del events[3]
+        measures.motion_diagnostics(row,events,trace)
+        self.assertEqual(row["unknown_retry_pass"],1)
+
+    def test_multiplicity_by_question(self):
+        tests=[dict(phase=k,p_exact=p,n=15) for k,p in
+               (("lidar",.1),("lidar",.04),("prompts",.045),("prompts",.047),("history",.01))]
+        measures.correct(tests)
+        self.assertEqual([x.get("p_holm") for x in tests],[.1,.08,.09,.09,None])
+        tests[0]["n"]=14
+        with self.assertRaises(ValueError):
+            measures.correct(tests)
+
+    def test_factorial_resamples_whole_episodes(self):
+        rows=[dict(arm=k,episode=i,sr=int(k=="L3")) for k in measures.HEADS for i in cohort.TASKS]
+        a,b,c=measures.factorial(rows)
+        self.assertEqual([a["delta"],b["delta"],c["delta"]],[.5,.5,1])
+        self.assertEqual(a["ci"],[.5,.5])
+        self.assertEqual(c["tasks"],15)
+        self.assertEqual(c["leave_one_out"],[1.]*15)
+        with self.assertRaises(ValueError):
+            measures.contrasts(rows)
+        with self.assertRaises(ValueError):
+            measures.contrasts(rows+rows[0:1])
+
+    def test_fusion_authorization_and_braking(self):
+        events=[dict(event="registered",transform=[[1.,0,0],[0,1.,0],[0,0,1.]]),
+                dict(event="heading_gate",residual_deg=.1),dict(event="depth_summary",accepted=58),
+                dict(event="plan",ok=True,request_m=.25,brake_m=.175),
+                dict(event="settled_leg",gap_m=.23,used_hysteresis=True)]
+        j=cohort.jobs()[0]
+        r={"lidar":False}
+        cfg=dict(planning_sensors=cohort.profiles()[j["policy"]])
+        self.assertEqual(check_sensors(j,cfg,r,events)["settled_wide"],1)
+        for pos,bad in ((4,dict(gap_m=.26)),(4,dict(used_hysteresis=False)),(1,dict(residual_deg=-4.)),
+                        (3,dict(request_m=.19)),(3,dict(brake_m=.18))):
+            sample=copy.deepcopy(events)
+            sample[pos].update(bad)
+            with self.assertRaises(ValueError):
+                check_sensors(j,cfg,r,sample)
+        with self.assertRaises(ValueError):
+            check_sensors(j,cfg,r,events+[dict(event="lidar_ready")])
+        with self.assertRaises(ValueError):
+            check_sensors(j,cfg,dict(lidar=True),events)
+        j=next(x for x in cohort.jobs()if x["lidar"])
+        with self.assertRaises(ValueError):
+            check_sensors(j,dict(planning_sensors=cohort.profiles()[j["policy"]]),
+                          dict(lidar=True,lidar_summary={}),events)
