@@ -131,6 +131,22 @@ def mechanism(d,ins,p):
         if a["first_pick_rate"] is not None and b["first_pick_rate"] is not None:
             result.append(f"{name(k)} 相对 A4-EGO 的首次选点率变化 {pp(a['first_pick_rate']-b['first_pick_rate'])}，"
                 f"实际成功率变化 {pp(a['sr']-b['sr'])}。各方案的观测数与候选组成可能不同，首次选点率是条件描述。")
+    if ins["first_observations"]:
+        starts=ins["first_observations"]
+        result.extend(["### 从相同起点看第一次决策",
+            "为了减小后续路线不同带来的影响，只比较第一阶段三组的第一轮观测。先取三组都有候选且都发出了提议请求的任务。再要求三组候选编号集合相同，同编号航点的平面坐标两两相差不超过 0.5 米。后一项是事后敏感性分析，独立启动的三组画面仍可能有差异。",
+            table(["子集","方案","首次有效选点","首次双空","纠错","派发候选","派发且移动","几何回退","接近目标","补看"],
+                [["均有候选" if x["subset"]=="offered" else "候选位置相近",name(x["arm"]),
+                  frac(x["first_valid"],x["n"]),x["first_null"],x["retry"],x["model_move"]+x["score_move"],
+                  x["picked_moved"],x["geometric_move"],x["approach"],x["look"]] for x in starts]),
+            "派发候选包含按有效编号或按分数发出移动指令。复核后改为接近目标、请求补看或采用几何回退均单列。"
+            "模型第一次填对候选编号后仍可能执行其他动作。[首观测配对表](summary/first_observations.csv) 列出了与 A4 相比首次有效选点发生变化的题号。"])
+        near=[x for x in starts if x["subset"]=="near"]
+        if near:
+            a,b,c=near
+            result.append(f"在候选位置相近的 {a['n']} 题中，P1 相对 A4 首次有效选点增加 {len(b['gained'])} 题，减少 {len(b['lost'])} 题。"
+                f"最终向候选航点派发指令的次数为 A4 {a['model_move']+a['score_move']} 次、P1 {b['model_move']+b['score_move']} 次、P3 {c['model_move']+c['score_move']} 次。"
+                "有效回复、实际派发和最终成功应分开判断。")
     if ins.get("scores"):
         groups={"scored":"有分数","throttled":"补看","selected":"评分派发","changed":"评分改选"}
         result.extend(["### P3 的分数能否带来实际接近",
@@ -308,7 +324,8 @@ def build(out,preview=False,public=None):
                 shutil.copyfile(src,public/"plots"/src.name)
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
-                     "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions"):
+                     "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions",
+                     "first_observations"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)

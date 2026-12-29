@@ -20,7 +20,7 @@ from tools.experiments.ego_report.stats import exact, bootstrap, holm, paired, w
 from tools.experiments.ego_report.evidence import safe, push, description, unpack, sources, sha
 from tools.experiments.ego_report.metrics import failure, recovery, boundaries
 from tools.experiments.ego_report.framecheck import measure
-from tools.experiments.ego_report.breakdown import decompose, overlap, planning_actions
+from tools.experiments.ego_report.breakdown import decompose, overlap, planning_actions, first_observations
 from tools.experiments.ego_report.audit import screen_prompt, verify_setup
 from tools.experiments.ego_report.insights import prior_actions
 from benchmarks.uav_on.dataset import instruction
@@ -31,6 +31,19 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_pair_first_survey_all_three_arms(self):
+        def one(i,k,x):
+            return dict(arm=k,episode=i,step="step-000",opportunity=1,options=[dict(id="A",x=x,y=0.)],
+                first_valid=int(k!="A4"),first_null=0,retry=0,reject=0,model_move=0,score_move=0,
+                geometric_move=0,approach=1,look=0,moved=1)
+        steps=[one(i,k,x) for i in (1,2) for k,x in zip(("A4","P1","P3"),(0.,.25,-.25*i))]
+        starts=first_observations(steps+[dict(steps[0],step="step-001"),dict(steps[0],arm="B9")])
+        self.assertEqual([r["n"] for r in starts],[2,2,2,1,1,1])
+        self.assertEqual(starts[-1]["gained"],[1])
+        self.assertEqual(starts[-1]["picked_moved"],0)
+        with self.assertRaises(ValueError):
+            first_observations(steps+[steps[0]])
+
     def test_count_last_action_not_all_replans(self):
         row=dict(arm="B1",job_id="B1-04",plans=7,osr=1,dts=21.,
                  failure="planner",detail="unknown_trajectory")

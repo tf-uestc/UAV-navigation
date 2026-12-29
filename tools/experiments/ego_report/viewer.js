@@ -130,6 +130,9 @@ function diagnosis(){
   const freq=Object.entries(info.planner).slice(0,5).map(([k,v])=>(D.causes[k]||k)+' '+v+' 次')
   if(freq.length)failMessage.push('局部规划中止中，最常出现的终止细节为'+freq.join('、')+'。')
   inject('failureText',paragraph(failMessage))
+  inject('firstTable',table(['子集','方案','首次有效选点','首次双空','纠错','派发候选','派发且移动','几何回退','接近目标','补看'],
+    info.first_observations.map(q=>[q.subset==='offered'?'均有候选':'候选位置相近',f(q.arm),
+      den(q.first_valid,q.n),q.first_null,q.retry,q.model_move+q.score_move,q.picked_moved,q.geometric_move,q.approach,q.look])))
   inject('endAction',table(['动作','规划中止 / 动作数','其中已移动','曾进范围','等待超时','穿过未知区','样条超限','其余中止'],
     info.planning_actions.filter(q=>q.arm==='all').map(q=>[esc(q.name),den(q.ended,q.n),q.earlier_motion,
       q.ever_entered,q.timeout,q.unknown,q.limits,q.other_end])))

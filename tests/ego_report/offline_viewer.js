@@ -106,6 +106,7 @@ async function main(){
         if(id==='diagnose'){
           assert((await page.locator('#searchTable tbody tr').count())>0)
           assert.equal(await page.locator('#endAction tbody tr').count(),root.finalActions)
+          if(root.complete)assert.equal(await page.locator('#firstTable tbody tr').count(),6)
           await shot(id)
           if(width>500){
             const graph=page.locator('#alignment .chart svg')

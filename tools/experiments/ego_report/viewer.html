@@ -83,6 +83,7 @@
   <div class="pagetitle"><div class="kicker">从回复到执行</div><h1>问题出在选点、规划还是停止？</h1><p>终止码描述最后发生的环节。复核、误识别和路线分叉可能更早发生，需结合每题记录判断。</p></div>
   <article class="card"><div id="failPlot" class="chart"></div><div id="failureText" class="notes"></div><div id="detailTable"></div></article>
   <article class="card"><h2>模型回复是否可用</h2><div id="receiptTable"></div><p class="note">首次选点率只统计存在候选且发出请求的观测。明确提出目标、请求补看或不选点都不计作选中。重试合格只要求通过输出校验。双次拒选指两次返回均未通过校验，可能涉及格式或内容。</p></article>
+  <article class="card"><h2>从同一起点出发，第一次决策变了吗？</h2><div id="firstTable"></div><p class="note">只看第一阶段首轮观测。先比较三组都有候选和提议请求的题，再选取候选编号集合相同、同编号位置两两相差不超过 0.5 米的题。后一项属于事后分析，画面可能存在差异。模型给出有效编号后，控制器还可能转去接近已复核的目标或补看。</p></article>
   <article class="card"><h2>回退触发后，无人机做了什么</h2><div id="policyTable"></div><div id="policyText" class="notes"></div></article>
   <article class="card"><h2>探索和局部规划</h2><div id="searchTable"></div><p class="note">新增面积按已观测平面网格的并集扣除首观测，再除以总实飞长度。回访指后续观测位置与此前任一观测的水平距离不超过 2.5 米，包含有意复核。更多探索或更短路径都不保证成功。</p></article>
   <article class="card"><h2>最后一次规划在做什么？</h2><div id="endAction"></div><p class="note">分母是各组累计发出的动作数，一个动作可多次请求规划。每个规划中止的回合仅计一次。“其中已移动”指最后的动作收到样条并产生至少 0.5 米位移。“曾进范围”检查整个回合。最右四列为互斥的终止原因。不同动作的触发场景不同，不能据此直接排出优劣。</p></article>

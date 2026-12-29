@@ -1,5 +1,7 @@
 """Secondary descriptive analyses. No runtime imports by a policy or launcher."""
 from collections import Counter, defaultdict
+from itertools import combinations
+from math import dist
 from statistics import mean, median
 
 import numpy as np
@@ -61,6 +63,50 @@ def overlap(rows):
                     [x["max_control_gap_s"] for x in group],90))))
     require(sum(r["n"] for r in records if r["arm"]=="all")==len(rows),"exposure coverage")
     return records
+
+
+def first_observations(steps):
+    """Exploratory, matched first surveys before the policies move apart.
+
+    Use candidate sets only for matching. No target labels, model replies or
+    task outcomes enter the geometry threshold. This does not guarantee pixel
+    equality between independently started simulations.
+    """
+    arms=("A4","P1","P3")
+    lookup={k:{} for k in arms}
+    for s in steps:
+        if s["arm"] not in arms or s["step"]!="step-000":
+            continue
+        group=lookup[s["arm"]]
+        require(s["episode"] not in group,"duplicate first survey")
+        group[s["episode"]]=s
+    tasks=sorted(set.intersection(*(set(by) for by in lookup.values())))
+    common=[]
+    similar=[]
+    for i in tasks:
+        batch=[lookup[k][i] for k in arms]
+        if not all(r["opportunity"] for r in batch):
+            continue
+        common.append(i)
+        maps=[{q["id"]:(q["x"],q["y"]) for q in s["options"]} for s in batch]
+        require(all(m and len(m)==len(s["options"]) for m,s in zip(maps,batch)), "candidate ids")
+        if all(a.keys()==b.keys() and all(dist(a[j],b[j])<=.5 for j in a)
+               for a,b in combinations(maps,2)):
+            similar.append(i)
+    out=[]
+    for category,ids in (("offered",common),("near",similar)):
+        if not ids:
+            continue
+        for k in arms:
+            st=[lookup[k][i] for i in ids]
+            fields="first_valid first_null retry reject model_move score_move geometric_move approach look moved"
+            out.append(dict(arm=k,subset=category,n=len(st),episodes=ids,
+                excluded=sorted(set(tasks)-set(ids)),common_survey_n=len(tasks),
+                gained=[i for i in ids if lookup[k][i]["first_valid"]>lookup["A4"][i]["first_valid"]],
+                lost=[i for i in ids if lookup[k][i]["first_valid"]<lookup["A4"][i]["first_valid"]],
+                picked_moved=sum(x["moved"] and (x["model_move"] or x["score_move"]) for x in st),
+                **{f:sum(s[f] for s in st) for f in fields.split()}))
+    return out
 
 
 def planning_actions(rows,steps):
@@ -170,11 +216,12 @@ def summary(d,dest=None):
                     avg_closer_m=mean(s["net_progress_m"] for s in move) if move else None))
     live=[x for x in d["rows"] if x["arm"]!="A4-fixed"]
     planning=planning_actions(live,d["steps"])
+    starts=first_observations(d["steps"])
     burden=overlap([x for x in live if "three_share" in x])
     if dest is not None:
         for name,rows in [("decomposition",breakdown),("entry_pairs",phases),("prior_outcomes",prior),
                          ("efficiency",efficiency),("semantic_scores",ranked),("overlap",burden),
-                         ("planning_actions",planning)]:
+                         ("planning_actions",planning),("first_observations",starts)]:
             write_csv(dest/(name+".csv"),rows)
     return dict(decomposition=breakdown,entry_pairs=phases,efficiency=efficiency,history=prior,
-                scores=ranked,overlap=burden,planning_actions=planning)
+                scores=ranked,overlap=burden,planning_actions=planning,first_observations=starts)
