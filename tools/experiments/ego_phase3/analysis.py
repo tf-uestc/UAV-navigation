@@ -14,7 +14,7 @@ from tools.experiments.ego_report.metrics import decorate
 
 from .cohort import ARMS, PRIOR, TASKS
 from .first_view import first_observations, paired_inputs
-from .measures import ORDER, contrasts, entry_review, factorial, motion_diagnostics, reliability, summarize
+from .measures import ORDER, contrasts, entry_review, factorial, format_review, motion_diagnostics, reliability, summarize
 from .verify import (FLIGHT, HISTORY, check_prior, check_smoke, replay_prompts, scene, trials,
                      verify_batch)
 
@@ -167,6 +167,9 @@ def build(dest,previous,dataset,partial=False):
     for r in rows:
         entry_review(r,[s for s in steps if s["job_id"]==r["job_id"]])
     groups={k:summarize([r for r in rows if r["arm"]==k]) for k in ORDER}
+    for k in ORDER:
+        groups[k].update(format_review([s for s in steps if s["arm"]==k]))
+        groups[k]["schema_ends"]=sum(r["detail"]=="schema_failure" for r in rows if r["arm"]==k)
     for k in ARMS:
         groups[k].update(reliability([r for r in live if r["arm"]==k],
                                      [r for r in faults if r["id"].startswith(k+"-")]))

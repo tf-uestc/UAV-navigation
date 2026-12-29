@@ -104,6 +104,8 @@ function diagnosis(){
  const columns=(keys,headers,build)=>table(headers,keys.map(k=>[arm(k),...build(G[k])]));
  $('initialTable').innerHTML=table(['方案','主观察','有靠近候选','派发候选','选最大增益','选靠近方向','选远离方向','有近选远'],
    ['F1','L1','F3','L3'].map(k=>{const r=data.initial[k];return [arm(k),r.n,r.exists_closer,r.compared,r.highest_gain,r.chosen_closer,r.chosen_farther,r.candidate_gap]}));
+ $('formatTable').innerHTML=columns(order,['方案','提议未通过','已写合法选点编号','只缺地标数组','其中含目标','两次只缺地标','格式终止回合'],
+  g=>[g.invalid_replies,g.invalid_with_candidate,g.only_landmarks,g.only_landmarks_with_target,g.double_missing_landmarks,g.schema_ends]);
  $('matchTable').innerHTML=table(['对照','首次同选 / 可比较','首次目标确认不同','终局成败翻转','翻转且首次已分歧','分歧翻转题号'],
    data.agreement.map(x=>[x.a+' → '+x.b,x.same+' / '+x.applicable,x.verification_changed.length,x.flipped.length,x.flipped_and_changed.length,
     x.flipped_and_changed.map(i=>'<button class="link" data-task="'+i+'" data-a="'+x.a+'" data-b="'+x.b+'">#'+number(i)+'</button>').join(' ')||'—']));

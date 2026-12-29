@@ -78,8 +78,13 @@ function decisions(){
  const content=seen.map((s,i)=>{
   const scores=s.scores?Object.entries(s.scores).map(([letter,v])=>esc(letter)+' '+num(v,2)).join('　'):'—';
   const start=+s.capture_s;
-  const initial=s.proposal_calls?esc(s.first_site||'空'):'—';
-  const proposal=initial+(s.retry?' → '+esc(s.model_site||'空'):'');
+  const proposalSite=(n,id)=>{
+   const invalid=s.invalid_fields.find(x=>x.request===n);
+   if(invalid)return (invalid.named_candidate?'已选点 · ':'')+(invalid.empty_landmarks_passes?'缺地标数组':'未通过校验');
+   return esc(id||'无有效选点');
+  };
+  const initial=s.proposal_calls?proposalSite(1,s.first_site):'—';
+  const proposal=initial+(s.retry?' → '+proposalSite(2,s.model_site):'');
   const confirmed=!s.issued?'—':s.verified?'通过'+(s.view!=null?' · 视图 '+s.view:''):'未确认';
   return [i+1,'<button class="link" data-sec="'+start+'">'+num(start)+' s</button>',s.n_choices,proposal,scores,
    s.proposal_calls?(s.proposal_target?'有':'无'):'—',confirmed,esc(sources[s.source]||s.source),esc(s.site||'—'),
@@ -87,7 +92,7 @@ function decisions(){
    s.plans,num(s.step_distance_m)+' m',signed(s.net_progress_m)+' m'];
  });
  $('decisions').innerHTML=table(['观察','定位','候选数','初选 → 纠错','独立评分','提议含目标','目标复核','动作来源','派发选点','真距 m','估距 m','两次确认差 m','规划次数','净位移','接近目标'],content)+
- '<p class="note">模型可先选探索点，再由独立复核确认目标并改为接近。箭头仅在纠错时显示，空表示未取得有效选点。真距只用于离线评测，估距按采集时的机载位置计算。控制器在发出动作时再次检查 12 米距离与 3.25 米连续确认门槛。净位移比较本次观察与下次观察或终局，接近目标为距离减少量，负数可能来自绕行。</p>';
+ '<p class="note">模型可先选探索点，再由独立复核确认目标并改为接近。箭头只在纠错时出现。回复含选点也可能未通过字段检查。真距只用于离线评测，估距按采集时的机载位置计算。控制器在发出动作时再次检查 12 米距离与 3.25 米连续确认门槛。净位移比较本次观察与下次观察或终局，接近目标为距离减少量，负数可能来自必要绕行。</p>';
 }
 for(const id of ['estimate','radius','rejections','surveys'])$(id).onchange=plot;
 $('progress').oninput=plot;

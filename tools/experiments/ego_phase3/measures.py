@@ -166,6 +166,16 @@ def summarize(rows):
     return out
 
 
+def format_review(steps):
+    """Describe the existing V3 field diagnosis. Never rewrite a proposal."""
+    bad=[v for s in steps for v in s["invalid_fields"]]
+    optional=[v for v in bad if v["empty_landmarks_passes"]]
+    return dict(invalid_replies=len(bad),invalid_with_candidate=sum(v["named_candidate"] for v in bad),
+                only_landmarks=len(optional),only_landmarks_with_target=sum(v["has_target"] for v in optional),
+                double_missing_landmarks=sum(bool(s["reject"] and len(s["invalid_fields"])==2 and
+                    all(v["empty_landmarks_passes"] for v in s["invalid_fields"])) for s in steps))
+
+
 def reliability(rows,faults):
     """One row per scored job; retain multiple failed starts as compute overhead."""
     attempts=Counter(x["id"] for x in faults)

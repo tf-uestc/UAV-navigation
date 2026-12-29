@@ -90,6 +90,14 @@ class TestReadout(unittest.TestCase):
         measures.entry_review(row,[sample,dict(near,step="step-002")])
         self.assertEqual(row["stable_approaches_inside"],0)
 
+    def test_named_but_rejected_candidates(self):
+        issue=dict(named_candidate=True,empty_landmarks_passes=True,has_target=True)
+        data=[dict(reject=1,invalid_fields=[issue,issue]),
+              dict(reject=0,invalid_fields=[dict(issue,empty_landmarks_passes=False)])]
+        r=measures.format_review(data)
+        self.assertEqual((r["invalid_replies"],r["invalid_with_candidate"],r["only_landmarks"]),(3,3,2))
+        self.assertEqual(r["double_missing_landmarks"],1)
+
     def test_interrupted_starts_count_once_per_task(self):
         r=dict(job_id="F1-00",sr=1,attempt=3,total_s=20.,three_share=.5)
         rows=[r,dict(r,job_id="F1-01",total_s=80.,three_share=0.,attempt=1)]

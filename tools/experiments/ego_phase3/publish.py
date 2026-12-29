@@ -31,7 +31,7 @@ PUBLIC_FIELDS=("job_id","period","episode","name","arm","profile","prompt","sr",
 STEP_FIELDS=("job_id","episode","step","arm","capture_s","telemetry","n_choices","model_site","scores",
              "source","site","retry","plans","step_distance_m","net_progress_m","verified","issued",
              "first_site","proposal_target","proposal_calls","view","d0_m","predicted_range_m",
-             "previous_target_shift_m")
+             "previous_target_shift_m","invalid_fields")
 
 
 def pick(x,fields):
@@ -103,6 +103,11 @@ def check_data(root,d):
             [round(v,2) for v in (before["dts"],after["closest_m"],before["rms_xy_m"],after["rms_xy_m"],
                                   after["odometry_path_m"],after["path_m"])]==[12.14,24.30,4.16,.16,200.07,208.06],
             "distance and initial choice example does not match records")
+    boat=next(r for r in d["rows"] if r["job_id"]=="L1-02")
+    issues=next(s["invalid_fields"] for s in d["steps"] if s["job_id"]=="L1-02" and s["step"]=="step-003")
+    require(boat["detail"]=="schema_failure" and round(boat["dts"],2)==5.8 and len(issues)==2 and
+            all(v["empty_landmarks_passes"] and v["named_candidate"] and v["has_target"] for v in issues),
+            "proposal format example does not match records")
 
 
 def save(root,public=None):
