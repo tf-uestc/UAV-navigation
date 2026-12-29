@@ -1,12 +1,10 @@
 """Chinese study report. Requires all 60 paired scores and post-run interpretation."""
-from collections import Counter
 from datetime import datetime,timedelta,timezone
 from statistics import mean
 
-from tools.experiments.ego_report.audit import require
 from .cases import choose
-from .explain import ids, pct, ci, num, points, resolution, synopsis
-from .figures import ARMS,NAMES,DETAIL,label
+from .explain import ids, pct, ci, num, resolution, synopsis
+from .figures import ARMS,NAMES,label
 from .measures import HEADS,ORDER
 
 ZONE=timezone(timedelta(hours=8))
@@ -165,6 +163,13 @@ def report(d,discussion,public):
                        x["geometric_move_total"],x["proposal_calls_total"],x["verifier_calls_total"],x["calls_total"],
                        num(x["cost_total"],5),num(x["cost_per_success"],4)]),
            "目标位置报告与最近标注相距超过 20 米只提示定位或识别存在风险。没有逐帧人工标注，无法从中分离实例误认、深度投影误差和定位误差。每成功估算费用用全部计分回合的费用除以成功数，未包括未计分中断。",
+           "### 首次选择是否向目标靠近",
+           "看到第 25 题四组都走到里程上限后，增加了一项探索性离线分析。仅使用第三阶段每题第一次主要观察。把候选相对位移加到实测观察位置，保持高度，算出三维直线距离变化。至少减少 1 米计为靠近，至少增加 1 米计为远离。未派发候选的观察不计为选中，未用于修改导航或计分。",
+           arm_table(d["initial"]["totals"],["主观察","有靠近候选","派发候选","选最大探索增益","选靠近方向","选远离方向","有近选远"],
+               lambda x:[x[k] for k in ("n","exists_closer","compared","highest_gain","chosen_closer","chosen_farther","candidate_gap")],HEADS),
+           "为减少候选变化带来的混淆，还筛选了两组都派发候选、候选编号完全相同且对应相对位置相差不超过 0.75 米的题目。"+
+           "。".join(f'{q["a"]} 与 {q["b"]} 首次同选 {q["same"]}/{q["applicable"]} 题'for q in d["initial"]["paired"])+"。",
+           f'第 25 题中，四组第一次都选了探索增益最高的 A 点。按位置估算，A 点会远离目标约 5.2 米，C 点会靠近约 4.9 米。四条轨迹在下一次主要观察时均已远离目标约 5 米。绕行有时是必要的，不能据此认定改选 C 就会成功。详见[首帧对照]({tables}/first_view.csv)。',
            "## 5　选题与敏感性",
            "选题只读取第一阶段 A4、P1、P3 的失败类型及未知空间拒绝次数。9 题来自任一组因未知区域终止，另外 6 题要求 P1 与 P3 均因规划失败，分层覆盖超时、超限和无效终点。不同方案在同题上可能成功。样本有意富集旧失败，历史对照存在回归均值和选择偏差。四组顺序使用种子 42 打乱任务后轮换，实际的运行顺序受动态补位影响。",
            s["sensitivity"],
@@ -178,7 +183,7 @@ def report(d,discussion,public):
            table(["编号","目标",*ORDER],[[f"[#{i:02d}](plots/case-{i:02d}.svg)",NAMES[i],
                   *[label(next(r for r in rows if r["episode"]==i and r["arm"]==k)) for k in ORDER]]
                   for i in sorted(map(int,d["subjects"]))]),
-           "典型案例按同题增益、同题损失、碰撞、历史修复、拒绝下降但未成功及提示差异等现象依次筛选，每题最多一次。案例用于解释，统计保留全部样本。下图按每题统一比例展示，红叉是未知空间拒绝时的近似观察位置。"]
+           "除保留队列中最先完成四组的第 25 题外，典型案例按同题增益、同题损失、碰撞、历史修复、拒绝下降但未成功及提示差异等现象依次筛选，每题最多一次。案例用于解释，统计保留全部样本。下图按每题统一比例展示，红叉是未知空间拒绝时的近似观察位置。"]
     for e in choose(d):
         i=e["episode"]
         parts.extend([f'### #{i:02d} {NAMES[i]} · {e["topic"]}',e["text"],

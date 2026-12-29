@@ -1,0 +1,71 @@
+"""Post hoc first-observation diagnostic. Never imported by the queue or navigation pipeline."""
+from collections import defaultdict
+import math
+
+from tools.experiments.ego_report.audit import require
+from .cohort import ARMS,TASKS
+
+
+def initial(step,targets):
+    """Use physical acquisition point plus a relative horizontal displacement.
+
+    Keep altitude fixed. This is not an evaluation of the feasibility, visibility
+    or eventual success of a hypothetical path. Intermediate detours can help.
+    """
+    x,y,z=step["telemetry"]
+    distance=lambda p:min(math.dist(p,q) for q in targets)
+    original=distance((x,y,z))
+    choices=[]
+    valid=bool(step["issued"]) and step["source"] in ("direct","score","geometry") and step["action"]=="visit"
+    for opt in step["options"]:
+        rel=(opt["x"]-step["x"],opt["y"]-step["y"])
+        choices.append(dict(site=opt["id"],dx=rel[0],dy=rel[1],gain=opt["gain"],path_m=opt["path_m"],
+             delta_m=original-distance((x+rel[0],y+rel[1],z)),selected=valid and opt["id"]==step["site"],
+             model=opt["id"]==step["model_site"],score=(step["scores"] or {}).get(opt["id"])))
+    chosen=[r for r in choices if r["selected"]]
+    require(len(chosen)<=1,"duplicate candidate")
+    chosen=chosen[0] if chosen else None
+    best=max((v["delta_m"] for v in choices),default=None)
+    gain=max((v["gain"] for v in choices),default=None)
+    return dict(job_id=step["job_id"],arm=step["arm"],episode=step["episode"],source=step["source"],
+                step=step["step"],num=len(choices),action=step["action"],first_d_m=original,
+                issued=step["issued"],compared=int(bool(chosen)),choice=chosen["site"] if chosen else None,
+                highest_gain=int(bool(chosen) and chosen["gain"]==gain),assigned=bool(valid),
+                best_m=best,chosen_m=chosen["delta_m"] if chosen else None,
+                exists_closer=int(best is not None and best>=1.),
+                chosen_closer=int(bool(chosen) and chosen["delta_m"]>=1.),
+                chosen_farther=int(bool(chosen) and chosen["delta_m"]<=-1.),
+                candidate_gap=int(bool(chosen) and best>=1. and chosen["delta_m"]<=-1.),
+                actual_m=step["net_progress_m"],choices=choices)
+
+
+def compare(a,b):
+    left={x["site"]:x for x in a["choices"]}
+    right={x["site"]:x for x in b["choices"]}
+    if set(left)!=set(right) or not left or not (a["compared"] and b["compared"]):
+        return None
+    delta=max(math.hypot(left[k]["dx"]-right[k]["dx"],left[k]["dy"]-right[k]["dy"]) for k in left)
+    return a["choice"]==b["choice"] if delta<=.75 else None
+
+
+def first_observations(steps,subjects):
+    candidates=defaultdict(list)
+    for step in steps:
+        if step["arm"] in ARMS:
+            candidates[step["job_id"]].append(step)
+    records=[initial(min(v,key=lambda x:x["step"]),subjects[str(v[0]["episode"])]["target"])
+             for _,v in sorted(candidates.items()) if v]
+    store={(r["episode"],r["arm"]):r for r in records}
+    require(len(records)==len(store) and all(r["step"]=="step-000" for r in records),"missing initial observation")
+    totals={}
+    for k in ARMS:
+        group=[r for r in records if r["arm"]==k]
+        totals[k]={"n":len(group),**{f:sum(r[f] for r in group)for f in (
+                    "compared","highest_gain","exists_closer","chosen_closer","chosen_farther","candidate_gap")}}
+    agreement=[]
+    for a,b in [("F1","L1"),("F3","L3"),("F1","F3"),("L1","L3")]:
+        vals={i:compare(store[i,a],store[i,b]) for i in TASKS if (i,a)in store and (i,b) in store}
+        agreement.append(dict(a=a,b=b,applicable=sum(x is not None for x in vals.values()),
+                              same=sum(x is True for x in vals.values()),
+                              different=[i for i,v in vals.items() if v is False]))
+    return dict(trials=records,totals=totals,paired=agreement)

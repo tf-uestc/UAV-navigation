@@ -7,8 +7,8 @@ from collections import defaultdict
 
 from tools.experiments.ego_report.audit import read,require
 from tools.experiments.ego_report.evidence import atomic, file_hash
-from .figures import ARMS, NAMES, label
-from .measures import ORDER, HEADS
+from .figures import ARMS, label
+from .measures import HEADS
 
 
 def describe(a,b):
@@ -40,7 +40,7 @@ def choose(data):
     earlier=expand([("P1","F1"),("P3","F3")])
     prompts=expand([("F1","F3"),("L1","L3")])
     out=[]
-    selected=set()
+    selected={25}  # First task in the frozen queue, examined when all four hit distance_limit.
     def pick(title,options,condition,score):
         options=[(a,b) for a,b in options if a["episode"] not in selected and condition(a,b)]
         if not options:
@@ -62,7 +62,9 @@ def choose(data):
     pick("轨迹估计差异",earlier,lambda a,b:True,lambda a,b:a["end_error_m"]-b["end_error_m"])
     if len(out)<4:
         pick("探索距离差异",same,lambda a,b:True,lambda a,b:abs(a["path_m"]-b["path_m"]))
-    return out[:6]
+    anchor=dict(episode=25,topic="首选与探索方向",a="F1",b="L1",
+                text="四组在第一个观察点都选了探索增益最高的 A。到第二次主观察时，均比起点离目标远约 5 米。四组都用完里程，未曾进入范围。")
+    return out[:5]+[anchor]
 
 
 def frame_requests(data,cases):

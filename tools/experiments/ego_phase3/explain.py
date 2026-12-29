@@ -2,8 +2,8 @@
 from collections import Counter
 
 from tools.experiments.ego_report.audit import require
-from .figures import ARMS, NAMES, DETAIL
-from .measures import HEADS, ORDER
+from .figures import ARMS, NAMES
+from .measures import HEADS
 
 
 def ids(v):

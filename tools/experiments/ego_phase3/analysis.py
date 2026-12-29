@@ -13,6 +13,7 @@ from tools.experiments.ego_report.framecheck import collision_window, measure, s
 from tools.experiments.ego_report.metrics import decorate
 
 from .cohort import ARMS, PRIOR, TASKS
+from .first_view import first_observations
 from .measures import ORDER, contrasts, factorial, motion_diagnostics, summarize
 from .verify import (FLIGHT, HISTORY, check_prior, check_smoke, replay_prompts, scene, trials,
                      verify_batch)
@@ -151,6 +152,8 @@ def build(dest,previous,dataset,partial=False):
     steps.extend(x for x in old["steps"] if x["job_id"] in references)
     tracks.update({k:old["tracks"][k] for k in references})
     subjects={str(i):old["subjects"][str(i)] for i in TASKS}
+    initial=first_observations(steps,subjects)
+    write_csv(directory/"first_view.csv",initial["trials"])
     rows=sorted(prior+live,key=lambda r:(r["episode"],ORDER.index(r["arm"])))
     groups={k:summarize([r for r in rows if r["arm"]==k]) for k in ORDER}
     tests,all_pairs=contrasts(rows)
@@ -171,7 +174,7 @@ def build(dest,previous,dataset,partial=False):
               setup_checked=sum(x["setup_checked"] for x in live),unique_tasks=len(subjects),
               evidence=[dict(file=p.name,sha256=file_hash(p),bytes=p.stat().st_size)
                         for p in sorted((dest/"bundles").glob("*")) if p.is_file()])
-    packet=dict(rows=rows,steps=steps,tracks=tracks,subjects=subjects,selection=selection,
+    packet=dict(rows=rows,steps=steps,tracks=tracks,subjects=subjects,selection=selection,initial=initial,
                 rejected=[x for x in plans if not x["ok"]],
                 groups=groups,tests=tests,subsets=subsets,effects=terms,ops=ops,verification=info,
                 failures=failures,contacts=contacts,diagnostics=diagnostics)

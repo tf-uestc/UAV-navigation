@@ -3,9 +3,27 @@ import unittest
 
 from tools.experiments.ego_phase3 import cohort, measures
 from tools.experiments.ego_phase3.verify import check_sensors
+from tools.experiments.ego_phase3.first_view import initial, compare
 
 
 class TestReadout(unittest.TestCase):
+    def test_first_observation_keeps_missing_decisions_out(self):
+        step=dict(telemetry=[1,3,4],x=11,y=13,job_id="F1-25",episode=25,arm="F1",
+                  source="direct",action="visit",site="A",model_site="A",scores=None,
+                  issued=1,step="step-000",net_progress_m=-3.,
+                  options=[dict(id="A",x=8,y=13,gain=5,path_m=4.),dict(id="B",x=14,y=13,gain=2,path_m=3.)])
+        ref=initial(step,[[14,3,4]])
+        self.assertEqual((ref["candidate_gap"],ref["chosen_m"],ref["best_m"]),(1,-3.,3.))
+        alternate=initial(dict(step,site="B",source="score"),[[14,3,4]])
+        self.assertIs(compare(ref,alternate),False)
+        self.assertIs(compare(ref,ref),True)
+        alternate["choices"][0]["dx"]+=.76
+        self.assertIsNone(compare(ref,alternate))
+        empty=initial(dict(step,source="look",action="look",site=None),[[14,3,4]])
+        self.assertFalse(empty["compared"])
+        self.assertIsNone(empty["chosen_m"])
+        self.assertIsNone(compare(ref,empty))
+
     def test_same_leg_recovery_not_next_waypoint(self):
         trace=[dict(s=0.,sim_ns=1000,ned=[1,2,3]),dict(s=1.,sim_ns=800001000,ned=[2,3,4])]
         row=dict(job_id="L1-25",arm="L1",episode=25,failure="limit",detail="wall_limit",plans=3,

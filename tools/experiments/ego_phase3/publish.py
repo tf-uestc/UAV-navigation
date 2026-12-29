@@ -16,7 +16,7 @@ from .verify import FLIGHT
 
 
 HERE=Path(__file__).resolve().parent
-TABLES=("groups","trials","contrasts","pairs","effects","failures","subgroups","sensors","transitions")
+TABLES=("groups","trials","contrasts","pairs","effects","failures","subgroups","sensors","transitions","first_view")
 PUBLIC_FIELDS=("job_id","period","episode","name","arm","profile","prompt","sr","spl","osr","start_inside",
     "reason","failure","detail","over","collision","task_m","path_m","wall_s","start_m","dts","closest_m",
     "plans","accepted","unknown_plans","unknown_first","unknown_observe","unknown_retry_pass",
@@ -41,6 +41,7 @@ def payload(d,photos):
                        "previous_cny","total_cny"])
     return dict(order=ORDER,labels=figures.ARMS,colors=figures.COLORS,names=figures.NAMES,details=figures.DETAIL,
                 cases=choose(d),groups=d["groups"],tests=d["tests"],subsets=d["subsets"],selection=d["selection"],
+                initial=d["initial"]["totals"],agreement=d["initial"]["paired"],
                 subjects=d["subjects"],tracks=d["tracks"],verification=v,ops=ops,photos=photos,
                 rows=[pick(r,PUBLIC_FIELDS) for r in d["rows"]],steps=[pick(s,STEP_FIELDS) for s in d["steps"]],
                 rejected=[pick(p,("job_id","time_s","reason","observer_enu")) for p in d["rejected"]],
@@ -69,6 +70,10 @@ def check_data(root,d):
     require(read(root/"audit"/"verification.json")==dict(v,ops=d["ops"]),"audit differs")
     require(all(file_hash(root/"bundles"/x["file"])==x["sha256"] for x in v["evidence"]),"bundle changed")
     require(read(root/"summary/cases.json")==choose(d),"changed case selection")
+    egg=[r for r in d["initial"]["trials"] if r["episode"]==25]
+    require(len(egg)==4 and all(r["choice"]=="A" and r["highest_gain"] and -5.4<r["chosen_m"]<-5.0 and
+            -5.4<r["actual_m"]<-5.0 and any(x["site"]=="C" and 4.8<x["delta_m"]<5.0 for x in r["choices"])
+            for r in egg),"initial-view example must match measured outcomes")
 
 
 def save(root,public=None):
