@@ -19,7 +19,7 @@ from adapters.airsim.motion import Motion
 from adapters.airsim.ros_bridge import Telemetry
 from adapters.airsim.stack import Stack, established, wait
 from navigation_core.bspline import BSpline
-from navigation_core.continuous import Journal, MOTION, NoPlan, fly_route
+from navigation_core.continuous import Journal, MOTION, NoPlan
 from navigation_core.storage import write_json
 
 
@@ -99,11 +99,13 @@ class Plant:
         self.stop.set()
         if self.thread.ident is not None:
             self.thread.join(4.)
+        if self.thread.is_alive() or self.error:
+            raise RuntimeError("synthetic plant did not stop cleanly") from self.error
         np.savetxt(self.out/"motion.csv", self.samples, fmt="%.6f", delimiter=",",
                    header="t,x,y,z,yaw,vx,vy,vz", comments="")
 
 
-def sweep(plant, short=False):
+def sweep(plant, short=False, lengths=None):
     """Hold a fixed observed start, vary distance & velocity estimates, never follow a setpoint."""
     from ego_planner.msg import Bspline
     import rospy
@@ -124,6 +126,11 @@ def sweep(plant, short=False):
     distances = [.19, .201, .21, .22, .25, .30, .35, .40, .45, .48, .50, .519, .52, .6, 1.2, 2.4]
     if not short:
         distances = sorted(set(distances + [x/100 for x in range(20, 61)]))
+    if lengths is not None:
+        distances = json.loads(lengths.read_bytes())
+        if not isinstance(distances, list) or not 1 <= len(distances) <= 100 or not all(
+                type(v) in (int,float) and .2 <= v <= 2.4 for v in distances):
+            raise ValueError("expected a bounded list of anonymous local lengths")
     rows = []
     for vx in ([0.] if short else [0., -.05, .05]):
         with plant.mutex:
@@ -159,7 +166,8 @@ def sweep(plant, short=False):
                 raise AssertionError("missing spline recording")
             rows.append(row)
     subscription.unregister()
-    return dict(kind="short_leg_grid", rows=rows, counts=dict(Counter(r['result'] for r in rows)))
+    return dict(kind="short_leg_grid" if lengths is None else "residual_length_grid",
+                rows=rows, counts=dict(Counter(r['result'] for r in rows)))
 
 
 class SyntheticMotion(Motion):
@@ -196,6 +204,7 @@ class SimulatedHold:
 
 
 def loop(plant):
+    from navigation_core.continuous import fly_route
     flight = SyntheticMotion(plant)
     origin = np.asarray(flight.pose()[:3])
     # Short starts, a clipped approach with a short remainder, turns and
@@ -219,7 +228,102 @@ def loop(plant):
                 max_speed_mps=max(math.hypot(*q[-3:]) for q in plant.samples))
 
 
-def run(case, out):
+def drift(plant):
+    """Controlled fault at the first post-tracking hold, in the synthetic plant only.
+
+    Preserve the production turn, tracking, planning and arrival checks. Each
+    condition starts 1.2 m from a new goal. Only the first brake is perturbed.
+    """
+    from navigation_core.continuous import navigate
+    from navigation_core.interfaces import EndEpisode, Frame, Observation, PoseENU
+
+    class Leg:
+        # The old route loop lives inside navigate(). Use that same entry
+        # point on both revisions with a single prescribed local intention.
+        def __init__(self, destination):
+            self.destination = destination
+            self.calls = SimpleNamespace(closed=False)
+
+        def fork(self):
+            return self
+
+        def plan(self, folder):
+            if folder.name == "step-000":
+                return dict(kind="visit", route=[self.destination.tolist()])
+            return dict(kind="halt", reason="fixture_complete")
+
+        def survey(self):
+            p = PoseENU(*flight.pose())
+            frame = Frame("synthetic", 1, p)
+            obs = Observation((128,0,127.5,0,128,127.5,0,0,1), (frame,), origin=p)
+            write_json(self.out/"views.json", obs.record())
+
+    class BrakeExperiment(SyntheticMotion):
+        target = None
+        residual = None
+        followed = False
+
+        def velocity(self, v):
+            self.followed = True
+            super().velocity(v)
+
+        def hold(self):
+            super().hold()
+            if self.residual is not None and self.followed:
+                # A deterministic position-estimate step after braking. Do not
+                # edit the measured position in the adapter or the planner.
+                with plant.mutex:
+                    original = plant.pos.copy()
+                    plant.pos[:] = self.target - [self.residual, 0., 0.]
+                    plant.vel.fill(0.)
+                    shift = math.dist(plant.pos, original)
+                plant.log("synthetic_drift", first_hold_m=self.residual, shift_m=shift)
+                self.residual = None
+                time.sleep(.22)
+                self.check()
+
+    flight = BrakeExperiment(plant)
+    plant.dynamic = True
+    flight.hold()
+    rows = []
+    for ticket, residual in enumerate((.17, .185, .195, .215, .24, .245, .255, .31, .365), 1):
+        offset = len(plant.log.rows)
+        dest = np.array(flight.pose()[:3]) + [1.2, 0., 0.]
+        flight.target = flight.registration.local(dest)
+        flight.followed = False
+        flight.residual = residual
+        begin = time.monotonic()
+        scripted = Leg(dest)
+        directory = plant.out/("condition-%02d" % ticket)
+        directory.mkdir()
+        try:
+            navigate(flight, scripted, scripted, directory, plant.log)
+        except EndEpisode as exc:
+            if str(exc) != "fixture_complete":
+                raise
+        else:
+            raise AssertionError("expected fixture end")
+        elapsed = time.monotonic() - begin
+        events = plant.log.rows[offset:]
+        failures = [e["reason"] for e in events if e["event"] == "replan" and "consecutive" in e]
+        result = failures[-1] if failures else "completed"
+        fault, = [e for e in events if e["event"] == "synthetic_drift"]
+        goals = [e for e in events if e["event"] == "local_goal"]
+        plans = [e for e in events if e["event"] == "plan"]
+        if not plans or not plans[0]["ok"] or flight.residual is not None:
+            raise AssertionError("control leg failed")
+        rows.append(dict(first_hold_m=residual, shift_m=fault["shift_m"], result=result,
+                         local_goals=len(goals), plans=len(plans),
+                         hysteresis=any(e["event"] == "settled_leg" and e["used_hysteresis"] for e in events),
+                         elapsed_s=elapsed, end_gap_m=math.dist(flight.pose()[:3],dest)))
+        flight.hold()
+    return dict(kind="synthetic_brake_step", rows=rows,
+                counts=dict(Counter(r["result"] for r in rows)))
+
+
+def run(case, out, lengths=None):
+    if (case=="lengths") != (lengths is not None):
+        raise ValueError("supply --lengths only for a residual length grid")
     out = out.resolve()
     guard(out)
     out.mkdir(parents=True)
@@ -238,20 +342,26 @@ def run(case, out):
         plant = Plant(stack, out)
         try:
             plant.start()
-            result = loop(plant) if case == "loop" else sweep(plant, case == "quick")
-            result.update(real_planner=True, rendered=False, controller=False, observations=len(plant.samples))
-            write_json(out/"summary.json", result)
-            print(json.dumps({k:v for k,v in result.items() if k!="rows"}), flush=True)
+            if case in ("loop", "drift"):
+                result = (loop if case == "loop" else drift)(plant)
+            else:
+                result = sweep(plant, case == "quick", lengths)
         finally:
-            plant.close()
-            rospy.signal_shutdown("end of isolated bench")
+            try:
+                plant.close()
+            finally:
+                rospy.signal_shutdown("end of isolated bench")
+        result.update(real_planner=True, rendered=False, controller=False, observations=len(plant.samples))
+        write_json(out/"summary.json", result)
+        print(json.dumps({k:v for k,v in result.items() if k!="rows"}), flush=True)
     finally:
         stack.__exit__()
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("case", choices=["quick", "grid", "loop"])
+    ap.add_argument("case", choices=["quick", "grid", "loop", "drift", "lengths"])
     ap.add_argument("out", type=Path)
+    ap.add_argument("--lengths",type=Path)
     args = ap.parse_args()
-    run(args.case, args.out)
+    run(args.case, args.out, args.lengths)

@@ -167,7 +167,10 @@ class Limits:
         return self._distance()
 
 
-def execute(a, flight, instruction, folder, log):
+def execute(a, flight, instruction, folder, log, *, smoke_probe=None):
+    if smoke_probe is not None and (a.stage != "smoke" or a.motion != "ego" or
+                                    a.controller != "px4_sitl" or a.call_limit != 0):
+        raise ValueError("only unscored local EGO smoke probes without model calls")
     flight.stationary()
     if a.stage == "stationary":
         flight.mapping()
@@ -203,7 +206,11 @@ def execute(a, flight, instruction, folder, log):
     with Recorder(flight.telemetry, folder) as recording:
         start = time.monotonic()-log.start
         flight.monitor = Limits(recording)
-        if a.stage == "smoke":
+        if smoke_probe is not None:
+            smoke_probe(flight, camera, folder, log)
+            flight.check()
+            reason = "smoke"
+        elif a.stage == "smoke":
             camera.out = folder/"camera"
             camera.out.mkdir()
             camera.survey()
@@ -245,12 +252,12 @@ def execute(a, flight, instruction, folder, log):
     return dict(trace=recording.trace, reason=reason, events=events, calls=calls)
 
 
-def trial(a, pose, instruction, folder):
+def trial(a, pose, instruction, folder, *, smoke_probe=None):
     log = Journal(folder/"events.jsonl")
     with Monitor(folder/"resources.jsonl") as monitor, Stack(a, pose, folder) as stack:
         flight = Motion(stack, log)
         try:
-            result = execute(a, flight, instruction, folder, log)
+            result = execute(a, flight, instruction, folder, log, smoke_probe=smoke_probe)
         finally:
             flight.close()
     result["load_summary"] = monitor.summary()

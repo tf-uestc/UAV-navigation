@@ -1,6 +1,7 @@
 """Paired PX4 v1.14 none_iris bench. Only sensor packets on a private simulator TCP link."""
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 import csv
 import hashlib
 import json
@@ -33,7 +34,7 @@ def summarize(samples):
     return windows
 
 
-def play(out, stack, build, aligned):
+def play(out, stack, build, aligned, integrated=False):
     import rospy
     from nav_msgs.msg import Odometry
     from adapters.airsim.instances import SLOT, PORTS
@@ -71,20 +72,32 @@ def play(out, stack, build, aligned):
         rospy.init_node("simulated_compass_probe",disable_signals=True)
         monitor = Telemetry()
         sub = rospy.Subscriber("/mavros/local_position/odom", Odometry, record, queue_size=8)
+        coupled = None
+        if integrated:
+            if not aligned:
+                raise ValueError("integrate only the calibrated fixture")
+            from .coupled import CompassPlanner
+            coupled = CompassPlanner(stack, monitor, out)
         stack.start("px4", [str(build/"bin/px4"), "-i", "0", "-d", str(etc)], root,
                     dict(PATH=os.environ["PATH"], HOME=str(root), PX4_SIM_MODEL="none_iris",
                          PX4_UXRCE_DDS_PORT="8888", PX4_SYS_AUTOSTART="10016", PX4_SIM_HOST_ADDR="127.0.0.1"))
         conn, addr = server.accept()
-        with conn:
+        with conn, (coupled or nullcontext()):
             if addr[0] != "127.0.0.1":
                 raise RuntimeError("non-local simulator connection")
             stack.running = True
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             feedback = bytearray()
             conn.settimeout(.5)
+            if coupled:
+                coupled.thread.start()
             until = time.monotonic()
             for i, frame in enumerate(frames, 1):
                 sim_time = .004*i
+                if coupled:
+                    coupled.t = sim_time
+                    if coupled.error:
+                        raise coupled.error
                 conn.sendall(frame)
                 until = max(until+.004,time.monotonic())
                 while True:
@@ -96,11 +109,14 @@ def play(out, stack, build, aligned):
                         raise RuntimeError("simulator wire closed")
                     feedback.extend(buf)
                 if i%100 == 0:
-                    stack.check()
+                    if not coupled or not coupled.thread.is_alive():
+                        stack.check()
                     if monitor.link and monitor.link[1].armed:
                         raise RuntimeError("expected unarmed software loop")
                     if i>=4500:
                         monitor.current()
+            if coupled:
+                coupled.close()
             sub.unregister()
             packets = subprocess.check_output([str(helper),"decode"],input=feedback).decode().splitlines()
             counts = Counter(int(p.split()[0]) for p in packets)
@@ -116,6 +132,7 @@ def play(out, stack, build, aligned):
                 w.writerows(samples)
             result = dict(input_hash=hashlib.sha256(payload).hexdigest(), px4=PX4_REV,
                           mode="dipole" if aligned else "stock", configured_declination_deg=decl,
+                          plans=coupled.records if coupled else [],
                           sensor_stale=startup_log.count("STALE!"), polling_timeouts=startup_log.count("poll timeout"),
                           sensor_frames=len(frames), actuator_telemetry=counts[93], armed=False,
                           mavros_samples=len(samples), windows=summarize(samples), rendered=False)
@@ -123,7 +140,7 @@ def play(out, stack, build, aligned):
             print(json.dumps(result), flush=True)
 
 
-def run(build, out, mode):
+def run(build, out, mode, integrated=False):
     build, out = build.resolve(strict=True), out.resolve()
     revision = subprocess.check_output(["git","-C",str(build.parents[1]),"rev-parse","HEAD"],text=True).strip()
     if (revision != PX4_REV or build.name != "px4_sitl_default" or
@@ -136,7 +153,7 @@ def run(build, out, mode):
     try:
         stack.lock = lease(out, 0)
         idle()
-        play(out, stack, build, mode=="dipole")
+        play(out, stack, build, mode=="dipole", integrated)
     finally:
         stack.__exit__()
 
@@ -146,5 +163,6 @@ if __name__ == "__main__":
     parser.add_argument("build", type=Path)
     parser.add_argument("out",type=Path)
     parser.add_argument("mode",choices=["stock","dipole"])
+    parser.add_argument("--integrated",action="store_true")
     args = parser.parse_args()
-    run(args.build,args.out,args.mode)
+    run(args.build,args.out,args.mode,args.integrated)
