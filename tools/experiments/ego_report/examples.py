@@ -10,7 +10,7 @@ if __package__:
 else:
     from evidence import sha,file_hash,read,safe,push,sealed
 
-PATTERN=re.compile(r"((?:A4|P1|P3|B1|B9)-[0-9]{2})/([0-9]{3})/([0-3])")
+PATTERN=re.compile(r"((?:A4|P1|P3|B1|B9|F1|F3|L1|L3)-[0-9]{2})/([0-9]{3})/([0-3])")
 SIZE=1024**2
 
 

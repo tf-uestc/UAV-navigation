@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>规划修复与激光雷达 · CabinLake 复验</title><style>/* STYLE */</style></head>
+<body>
+<header>
+<div class="frame top">
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006f62"/><path d="M6 23L13 10l5 9 7-12M6 23l12-4" fill="none" stroke="white" stroke-width="1.8"/><circle cx="6" cy="23" r="2.6" fill="#94ebcc"/><circle cx="13" cy="10" r="2.6" fill="white"/><circle cx="18" cy="19" r="2.6" fill="white"/><circle cx="25" cy="7" r="2.6" fill="#94ebcc"/></svg>UAV-ON <span>CabinLake</span></div>
+<nav aria-label="报告目录">
+<a href="#overview">结论</a><a href="#pairs">同题对照</a><a href="#route">轨迹与案例</a><a href="#diagnosis">故障分析</a><a href="#audit">验收记录</a>
+</nav>
+<div class="tag">第三阶段</div>
+</div></header>
+<main class="frame">
+<noscript>请在允许 JavaScript 的浏览器中打开本地 HTML，或直接阅读同目录的中文研究报告。</noscript>
+<section class="page" id="overview">
+<div class="hero">
+<div><div class="label">连续导航实验　/　15 道历史故障题</div>
+<h1>规划修复与激光雷达</h1>
+<div id="lead" class="lead"></div>
+<div class="meta"><span>15 题 × 4 组</span><span>30 条同题旧记录</span><span>三路动态并发</span></div>
+</div><aside class="heroAside" id="effect"></aside>
+</div>
+<div class="guide"><div><strong>先看提示策略</strong><p>P1 优化首次提示，并按错误原因重试。P3 在此基础上为候选航点打分，判断是否需要补看。</p></div>
+<div><strong>再看传感器</strong><p><b class="blue">F</b> 代表修复版 EGO 配规划深度相机。<b class="green">L</b> 在同版 EGO 上加 3D 激光雷达。数字 1 和 3 对应 P1、P3。</p></div>
+<div><strong>最后看成绩</strong><p>进入目标 20 米范围只代表到过。成功还需在范围内主动停止、无碰撞且未超预算。目标位置只参与评测。</p></div></div>
+<div class="panel">
+<div class="head"><div><h2>同题成功数</h2><p>每格是一道题。点击任意一格查看轨迹。同一列始终对应同一道题。</p></div><button id="export">导出汇总表</button></div>
+<div class="legend"><span class="win">成功</span><span class="miss">进入未成功</span><span class="lost">未进入</span><span class="crash">碰撞</span></div>
+<div class="scroll" id="strip"></div>
+<p class="note">灰色组名对应第一阶段旧记录。题目依据旧版故障选出，旧记录只用于回顾。同一提示下比较 F 和 L，更适合判断加入雷达的影响。</p>
+</div>
+<div class="sectiontitle"><h2>哪项变化更值得关注</h2><a href="#pairs">查看逐题得失 →</a></div>
+<div id="findings" class="cards"></div>
+<div class="bar"><div><strong>阅读范围</strong><p>选题包含 9 道未知区域中止题和 6 道其他规划失败题。没有重跑离散基线，也没有重新评估全量 51 题。</p></div><a href="#audit">核对选题和费用 →</a></div>
+</section>
+<section class="page" id="pairs" hidden>
+<div class="intro"><div class="label">01　/　同任务配对</div><h1>新增了哪些成功，丢掉了哪些</h1><p>左侧为参照，右侧为对比组。差值均为右侧减左侧。历史比较用于描述所选样本的变化。</p></div>
+<div class="panel"><div class="head"><h2>逐题得失</h2><label>对照<select id="contrast"></select></label></div>
+<div id="pairSummary"></div><div id="pairDetail" class="scroll"></div>
+<p class="note">同一任务是一个配对单位。成功率用双侧精确 McNemar 检验，分别对两项雷达比较和两项提示比较做 Holm 校正。区间来自按任务重采样 20,000 次，种子为 42。小样本区间仅供理解不确定性。</p></div>
+<div class="panel"><div class="head"><div><h2>六组成绩逐题查</h2><p>编号与原始数据一致，从 00 起算。点击成绩进入该题轨迹。</p></div>
+<div class="controls"><label>任务<select id="subset"><option value="all">全部 15 题</option><option value="unknown">未知区域中止</option><option value="other_planning">其他规划失败</option><option value="initial_outside">起点在 20 米外</option><option value="initial_near">起点已在范围内</option></select></label><label>指标<select id="metric"></select></label></div></div>
+<div id="matrix" class="scroll"></div><div id="explainMetric" class="note"></div></div>
+</section>
+<section class="page" id="route" hidden>
+<div class="intro"><div class="label">02　/　轨迹与决策</div><h1>同一个起点，两种走法</h1><p>两幅图比例相同。实线按仿真实测位置绘制，虚线显示估计位置。横轴向东，纵轴向北。</p></div>
+<div id="examples" class="choices"></div>
+<div class="panel">
+<div class="head"><div class="controls"><button id="prev" aria-label="上一题">←</button><label>题目<select id="task"></select></label><button id="next" aria-label="下一题">→</button></div>
+<div class="controls"><label>左图<select id="left"></select></label><label>右图<select id="right"></select></label></div></div>
+<div class="bar" id="caseWhy"></div>
+<div class="controls toggles"><label><input type="checkbox" id="estimate" checked>估计轨迹</label><label><input type="checkbox" id="rejections" checked>规划拒绝</label><label><input type="checkbox" id="radius" checked>20 米水平参考圈</label><label><input type="checkbox" id="surveys" checked>观察点</label></div>
+<div id="plots" class="plots"></div>
+<div class="controls slider"><label for="progress">真实耗时</label><input id="progress" type="range" min="0" max="900" value="900" step="1"><output id="seconds"></output><button id="reset">看全程</button></div>
+<p class="note">深色方点为起点，实心圆为当前位置，空心圆为主要观察点。红叉表示未知空间拒绝，紫叉表示其他拒绝，位置为请求时无人机所在处的近似值。蓝绿色细圈是离线标注的目标。评分使用三维距离。轨迹仅为显示抽稀，计分使用完整记录。</p>
+</div>
+<div id="photos" class="panel" hidden></div>
+<div class="panel"><div class="head"><div><h2>每次观察后的决定</h2><p>查看模型选点、程序评分、补看与实际运动的区别。点击时间定位到该次观察。</p></div><label>记录<select id="traceArm"></select></label></div><div class="scroll" id="decisions"></div></div>
+</section>
+<section class="page" id="diagnosis" hidden>
+<div class="intro"><div class="label">03　/　从规划到成功</div><h1>拒绝减少后，任务怎样结束</h1><p>一次规划失败允许重试。同一回合可能出现多次拒绝，最终原因只记一次。</p></div>
+<div class="panel"><div class="head"><h2>终局分布</h2></div><div id="outcomes"></div><div class="scroll" id="endTable"></div></div>
+<div class="panel"><h2>按规划请求统计</h2><div class="scroll" id="planTable"></div>
+<p class="note">通过代表 EGO 返回了被接收的轨迹。超时、超限与未知拒绝均按单次请求计数。遇到未知区域后，控制器会转头补看并尝试重规划。补看通过只算同一局部航段随后收到的有效规划。</p></div>
+<div class="panel"><h2>相机、雷达和跟踪</h2><div class="scroll" id="sensorTable"></div>
+<p class="note">融合帧按 EGO 地图回执计数，回波数是已确认帧携带的有效点数，同一地点可重复出现。仿真时间比为仿真时间增量除以实际耗时，越接近 1 越接近实时。水平误差按机载估计与仿真位置的差值计算，只供离线诊断。</p></div>
+<div class="panel"><h2>探索、决策和费用</h2><div class="scroll" id="costTable"></div>
+<p class="note">重复访问以距历史观察点 2.5 米内为准，含原地补看。探索效率为首帧后新增的可见网格面积除以飞行距离。费用由回执计量，包含模型主请求和复核，额外中断费用在验收页单列。</p></div>
+<div class="panel"><h2>换一组题还成立吗</h2><div id="sensitivity"></div></div>
+</section>
+<section class="page" id="audit" hidden>
+<div class="intro"><div class="label">04　/　证据与边界</div><h1>实验怎样执行，哪些结果可以复核</h1><p>AirSim 仿真器、PX4 SITL、MAVROS 和 EGO-Planner 连续运行。只取第一阶段指定子集做配对。</p></div>
+<div id="auditStats" class="cards"></div>
+<div class="panel"><h2>检查与修复</h2><div id="smoke"></div></div>
+<div class="panel"><h2>运行与账本</h2><div id="runStats"></div></div>
+<div class="panel"><h2>为什么是这些题</h2><p>第一阶段任一方案因未知区域中止的 9 题全部保留。另选 P1、P3 均因规划问题中止的 6 题，按超时、样条超限和终点受阻分层。未用新成绩选题。</p><div id="selection" class="scroll"></div></div>
+<div class="panel"><h2>指标速查</h2><div id="definitions"></div></div>
+</section>
+<footer>CabinLake　·　第三阶段　/　离线报告　<span>仿真研究结果，仅适用于所选任务。</span></footer>
+</main><script id="records" type="application/json"><!-- DATA --></script><script>/* JS */</script></body></html>
