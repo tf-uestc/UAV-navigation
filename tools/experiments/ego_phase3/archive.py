@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import re
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -166,14 +167,56 @@ def verify(path):
                 photos=len(pictures))
 
 
+def reproduce(path,previous,dataset):
+    """Rebuild the analysis in isolation, using the sealed inputs but no saved scores table."""
+    from tools.experiments.ego_report.evidence import restore
+    from . import analysis
+    from .cases import choose,frame_requests
+    result=verify(path)
+    with tempfile.TemporaryDirectory(prefix="rt-",dir=str(path.parent)) as scratch, zipfile.ZipFile(path) as arc:
+        root=Path(scratch)
+        for info in arc.infolist():
+            name=info.filename
+            if not (name.startswith(("bundles/","protocol/")) or
+                    name in ("audit/commission.json.xz","audit/interruptions.json")):
+                continue
+            target=root/name
+            require(root.resolve() in target.resolve().parents,"bad destination")
+            target.parent.mkdir(parents=True,exist_ok=True)
+            with target.open("xb") as f:
+                f.write(arc.read(info))
+        restore(root/"bundles",root/"raw",True)
+        analysis.build(root,previous,dataset)
+        for name in ("audit/verification.json","summary/dataset.json"):
+            actual=read(root/name)
+            expected=json.loads(arc.read(name))
+            changed=[k for k in sorted(set(actual)|set(expected)) if k not in actual or k not in expected or
+                     actual[k]!=expected[k]]
+            require(not changed,"independent reanalysis differs for "+name+" "+str(changed))
+        data=read(root/"summary/dataset.json")
+        selected=choose(data)
+        require(selected==json.loads(arc.read("summary/cases.json")) and
+                frame_requests(data,selected)==json.loads(arc.read("audit/frames.json")),"examples changed")
+        result.update(recomputed=len(data["rows"]),scores=data["verification"]["scores"],
+                      paired_comparisons=len(data["tests"]),receipts=data["ops"]["total_calls"],
+                      cumulative_cny=data["ops"]["total_cny"],matching_dataset=True)
+    return result
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action",choices=["build","verify","public"])
+    p.add_argument("action",choices=["build","verify","public","reproduce"])
     p.add_argument("root",type=Path)
     p.add_argument("--public",type=Path,default=Path("docs/ego-phase3"))
+    p.add_argument("--previous",type=Path)
+    p.add_argument("--dataset",type=Path,default=Path("outside/UAV-ON-data"))
     a=p.parse_args()
     out=a.root/"CabinLake-phase3-60.zip"
     if a.action=="public":
         verify_public(a.root,a.public)
+    elif a.action=="reproduce":
+        if not a.previous:
+            p.error("specify the original results with --previous")
+        print(json.dumps(reproduce(out,a.previous,a.dataset)))
     else:
         print(json.dumps(build(a.root,out) if a.action=="build" else verify(out)))

@@ -77,7 +77,14 @@ def guide(d,public):
              "第一阶段" if k[0]=="P" else "修复版","深度 + 雷达" if k[0]=="L" else "深度",
              "历史同题记录" if k[0]=="P" else "第三阶段新运行"] for k in ORDER]),
       "只比较雷达时看 F1 对 L1、F3 对 L3。只比较提示时看 F1 对 F3、L1 对 L3。旧 P1 与 F1、旧 P3 与 F3 的差别还包含选题、场景运行波动和多项工程改动。",
-      "![六组概览](plots/comparison.svg)"]
+      "![六组概览](plots/comparison.svg)",
+      "## 看懂容易混淆的数字",
+      "进入表示飞行途中曾到达距真实目标 20 米内，成功还需要在范围内主动停止、无碰撞且未超预算。无人机看不到真实距离。它按机载估距 12 米和连续两次确认位置相差最多 3.25 米来决定是否停止。",
+      "里程从规定起点累计，绕行和折返也计算在内。机载里程计达到 200 米时结束，仿真器记录的累计路程可能略有差别。单次规划通过只说明轨迹被接受，无法保证飞完，更不保证任务成功。",
+      "## 对应代码与复核",
+      "从 feat/ego-fix 的 `b1007be` 继续开发，第三阶段飞行版本为 `584888b`。实验后续提交用于离线分析。原始控制与停止规则可查看 `navigation_core/continuous.py`。短段制动和末端停稳分别见 `adapters/airsim/ego.py` 与 `external/ego-planner/end-settle.patch`。雷达配置见 `adapters/airsim/lidar_profile.py`。",
+      "第三阶段调度入口为 `tools.experiments.ego_support.dispatch`，使用 `--phase3 --schedule dynamic --workers 3 --limit 60`。这是调度参数摘要。选题、组别和上轮账本校验见 `tools/experiments/ego_phase3/cohort.py`。核验、指标和统计位于同目录的 `verify.py`、`analysis.py` 和 `measures.py`。",
+      "拿到本地归档与前两阶段数据后，可用 `tools.experiments.ego_phase3.archive reproduce` 在临时目录还原证据并对照复算结果。公开表格包含成绩和诊断，无法代替原始证据完成这一步。"]
     if public:
         parts.extend(["GitHub 会显示 HTML 源码。下载单个 index.html 后用浏览器打开即可离线交互。公开版不含实验原图、完整模型回执、系统路径或鉴权信息。",
                      "[前两阶段 255 回合报告](https://github.com/tf-uestc/UAV-navigation/tree/feat/ego-full/docs/ego-full)"])
