@@ -1,4 +1,4 @@
-"""Export only bit-packed horizontal observation masks, compute area on Windows."""
+"""Export bit-packed observation masks and origin cells. Compute area on Windows."""
 import argparse
 import base64
 import hashlib
@@ -18,9 +18,17 @@ def pack(f):
         z=grid["seen"].astype(bool)
         if z.ndim!=2 or z.shape[0]!=z.shape[1] or z.size>10**7:
             raise ValueError("unknown grid")
-        return dict(size=z.shape[0],res=float(grid["resolution"]),origin=grid["origin"].tolist(),
+        record=dict(size=z.shape[0],res=float(grid["resolution"]),origin=grid["origin"].tolist(),
                     bits=base64.b64encode(np.packbits(z).tobytes()).decode(),
                     source=hashlib.sha256(raw).hexdigest(), observed=int(z.sum()))
+        if {"known","clear","wall"}.issubset(grid.files):
+            mid=z.shape[0]//2
+            distance=float(grid["clear"][mid,mid])
+            # A grid with no wall may carry a very large distance sentinel.
+            record["center"]=dict(known=bool(grid["known"][mid,mid]),wall=bool(grid["wall"][mid,mid]),
+                seen=bool(z[mid,mid]),clear_m=distance if math.isfinite(distance)
+                and 0<=distance<=math.sqrt(2)*len(z)*record["res"] else None)
+        return record
 
 
 def compute(records):
@@ -49,6 +57,11 @@ def compute(records):
         cells.update(zip(xx.tolist(),yy.tolist()))
         rows[label]=dict(seen_m2=len(x)*res**2,added_m2=(len(cells)-before)*res**2,
                          total_m2=len(cells)*res**2)
+        if "center" in record:
+            center=record["center"]
+            if center["seen"]!=bool(seen[n//2,n//2]):
+                raise ValueError("center mask mismatch")
+            rows[label]["grid_center"]=dict(center,res_m=res,x=ox,y=oy)
     return rows
 
 

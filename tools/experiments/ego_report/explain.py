@@ -129,6 +129,9 @@ def narrative(d,ins):
     if d["contacts"]:
         advice.insert(0,"先复查碰撞。下一轮用独立的仿真记录器保存碰撞对象、接触点、机体包络、末段局部地图和规划深度时间戳。"
                         "将诊断信息留在评测端，逐项核对障碍覆盖、航向外参、飞行器尺寸与膨胀半径。")
+    if any(q["extra"] and q["center_blocked"] for q in ins["origin_checks"]):
+        advice.append("先核查二维候选地图的尺度和起始格标记。比较同一位置在二维栅格、三维局部地图和深度观测中的含义。"
+                      "当前证据不能说明受限位置实际可通行，不能据此直接清除中心障碍或放宽碰撞约束。")
     if ins["planner"]:
         key,n=next(iter(ins["planner"].items()))
         advice.append("把局部规划与语义判断分开验证。先复查终止细节“"+CAUSES.get(key,key)+"”的 "+str(n)+" 条记录，比较规划耗时、已知空间与目标点可行性，并按当时并发分层。保留未知区拦截。")

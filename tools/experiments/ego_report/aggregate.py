@@ -182,7 +182,8 @@ def make(workspace,dataset,out,partial=False,grid=None):
         transforms.append(dict(job_id=key,arm=row["arm"],episode=row["episode"],path_m=row["path_m"],
                                reason=row["reason"],dts=row["dts"],**offsets))
         if not partial:
-            require(key in coverage and all(x["step"] in coverage[key] for x in history if x["issued"]),
+            require(key in coverage and all(x["step"] in coverage[key] and x.get("grid_center")
+                                          for x in history if x["issued"]),
                     key+" missing masks")
             row.update(total_s=attempts[key]["duration"],three_share=attempts[key]["three_share"])
         times=session_start(ev,tr)

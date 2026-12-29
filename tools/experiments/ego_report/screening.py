@@ -10,6 +10,29 @@ REASONS={"obstacle":"路径有障碍","inflation":"进入膨胀区","unobserved"
          "known":"通过","outward":"通过"}
 
 
+def center_gate(s):
+    """Inspect the archived high-level 2-D mask before the extra sensor mask.
+
+    select_sites uses a threshold of 7 cells under the benchmark fence. The
+    supported grid can only remove cells from 'known'. Continuous recovery
+    checks every sampled cell including the origin, with departing=False.
+    """
+    g=s.get("grid_center")
+    if not g:
+        return {}
+    require(g["res_m"]==.5 and math.dist([g["x"],g["y"]],[s["x"],s["y"]])<1.e-3,
+            "survey and grid origins disagree")
+    distance=g["clear_m"]
+    limit=7*g["res_m"]
+    if distance is not None and abs(distance-limit)>1.e-5:
+        require(g["known"]==(g["seen"] and distance>=limit),"origin threshold mismatch")
+    blocked=not g["known"]
+    require(not blocked or not any(c["feasible"] for c in s["screened"]),
+            "approved path from excluded origin")
+    return dict(center_blocked=blocked,center_clear_m=distance,center_wall=g["wall"],
+                center_seen=g["seen"],clearance_limit_m=limit)
+
+
 def checks(steps):
     """Count evaluations, dispatches and movement separately per observation."""
     rows=[]
@@ -45,7 +68,7 @@ def checks(steps):
                 candidates=len(choices),passed=valid,extra=len(extra),
                 extra_passed=sum(bool(x["feasible"]) for x in extra),blocked=dict(sorted(failed.items())),
                 intervention=s["triggered"],move=s["policy_move"],action=s["action"],
-                reason=s["reason"],chosen=s["site"],offsets=extra))
+                reason=s["reason"],chosen=s["site"],offsets=extra,**center_gate(s)))
         if s["look"] and s["issued"]:
             looks[job]+=1
             last[job]=index
@@ -78,4 +101,18 @@ def summarize(steps,folder=None):
                 and r["episode"] not in {d["episode"] for d in demos}),None)
         if q:
             demos.append(q)
-    return dict(screening=result,screening_examples=demos,screening_names=REASONS)
+    origin=[{k:v for k,v in r.items() if k in ("job_id","episode","arm","step","passed","candidates",
+           "extra","extra_passed","center_blocked","center_clear_m","center_wall","clearance_limit_m")}
+           for r in rows if r["candidates"] and "center_blocked" in r]
+    local=[q for q in origin if q["extra"]]
+    blocked=[q for q in local if q["center_blocked"]]
+    notes=[]
+    if local:
+        notes.append(f"B9 额外搜索脱困方向的 {len(local)} 次观测里，{len(blocked)} 次在规划路线起始格就不满足二维通行条件。"
+                     f"这些观测覆盖 {sum(q['extra'] for q in blocked)} 条脱困路线。"
+                     "终点方向不同，起始格却相同。即使再增加方向数，也无法解决该格的限制。")
+        notes.append("原候选生成器把二维距离门槛设在 7 个网格，每格 0.5 米，即 3.5 米。连续版回退逐格检查整段，包括起始格。"
+                     "路线日志优先报告障碍或观测不足，因此并非每次都显示膨胀区拒绝。这里检查的是上层候选地图，"
+                     "与 EGO 三维局部地图的 0.35 米障碍膨胀相互独立。两个数不能直接互换。")
+    return dict(screening=result,screening_examples=demos,screening_names=REASONS,
+                origin_checks=origin,origin_notes=notes)

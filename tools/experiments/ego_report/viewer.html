@@ -88,6 +88,7 @@
   <article class="card"><h2>从同一起点出发，第一次决策变了吗？</h2><div id="firstTable"></div><p class="note">只看第一阶段首轮观测。先比较三组都有候选和提议请求的题，再选取候选编号集合相同、同编号位置两两相差不超过 0.5 米的题。后一项属于事后分析，画面可能存在差异。模型给出有效编号后，控制器还可能转去接近已复核的目标或补看。</p></article>
   <article class="card"><h2>回退触发后，无人机做了什么</h2><div id="policyTable"></div><div id="policyText" class="notes"></div></article>
   <article class="card" id="screeningPanel"><h2>为什么检查过，仍可能停下？</h2><div id="screeningTable"></div><div class="chart" id="screeningPlot"></div><div class="notes" id="screeningNote"></div></article>
+  <article class="card" id="originPanel"><h2>起始格能否通行？</h2><div class="notes" id="originNote"></div><div id="originTable"></div><p class="note">净距由任务观测生成的二维栅格估算。通行表示起始格通过第一层筛查，后续仍要检查沿途的有效观测、障碍与三维规划。起始格标为障碍也不能直接断定机身发生了碰撞。</p></article>
   <article class="card"><h2>探索和局部规划</h2><div id="searchTable"></div><p class="note">新增面积按已观测平面网格的并集扣除首观测，再除以总实飞长度。回访指后续观测位置与此前任一观测的水平距离不超过 2.5 米，包含有意复核。更多探索或更短路径都不保证成功。</p></article>
   <article class="card"><h2>最后一次规划在做什么？</h2><div id="endAction"></div><p class="note">分母是各组累计发出的动作数，一个动作可多次请求规划。每个规划中止的回合仅计一次。“其中已移动”指最后的动作收到样条并产生至少 0.5 米位移。“曾进范围”检查整个回合。最右四列为互斥的终止原因。不同动作的触发场景不同，不能据此直接排出优劣。</p></article>
   <article class="card"><h2>目标报告和停止机会</h2><div id="targetTable"></div><p class="note">报告指通过模型复核并送入决策的三维位置。误差超过 20 米只说明定位距离大，不能单凭距离推断误识别。精确率的分母是主动停止数。</p></article>

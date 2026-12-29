@@ -192,6 +192,14 @@ def mechanism(d,ins,p):
                     result.append("B9 无航点且不能继续补看的限制包括"+reasons+"。多项可能重叠。首次提示触发的补看与 B9 共享每题两次的上限，且不能连续补看。")
             if ins["screening_examples"]:
                 result.append("![B9 脱困路线在观测位置周围的分布与检查结果](plots/screening.svg)")
+            if ins["origin_checks"]:
+                result.extend(["### 起始格是否允许移动",*ins["origin_notes"],
+                    table(["回合","观测序号","二维栅格净距 m","起始格标障碍","起始格通行","通过 / 全部路线"],
+                          [[q["job_id"],int(q["step"].split("-")[1])+1,show(q["center_clear_m"],2),
+                            "是" if q["center_wall"] else "否","否" if q["center_blocked"] else "是",
+                            frac(q["passed"],q["candidates"])] for q in ins["origin_checks"]]),
+                    "净距为原观测栅格中心到最近障碍像素的距离变换值。候选生成后，回退的额外观测约束只能进一步缩小通行范围。"
+                    "通过起始格检查不保证路线可行。该栅格也不能证明机体已经接触障碍。"])
         result.append("序列按主观测次数对齐，比较是否派发、动作类型、原因、候选编号和候选数量。即使这些字段相同，画面或编号所指的位置也可能不同。接管表还记录首次介入时两次飞行的实际位置差，供逐题复核。")
         result.append(table(["方案","子集","题数","新增成功","失去成功","平均 Δ 路径 m","平均 Δ 调用"],
            [[name(k),title,m["n"],ids(m["gained"]),ids(m["lost"]),diff(m["path"]),diff(m["calls"])]

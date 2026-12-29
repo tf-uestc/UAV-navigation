@@ -163,6 +163,11 @@ function diagnosis(){
     if(causes.length)summary.push(q.arm+' 筛查未通过的原因包括'+causes.join('、')+'。')
   }
   inject('screeningNote',paragraph(summary))
+  $('originPanel').hidden=!info.origin_checks.length
+  inject('originNote',paragraph(info.origin_notes))
+  inject('originTable',table(['回合','第几次观测','二维栅格净距 m','起始格标障碍','起始格通行','通过 / 全部路线'],
+    info.origin_checks.map(q=>[esc(q.job_id),Number(q.step.split('-')[1])+1,fmt(q.center_clear_m,2),
+      q.center_wall?'是':'否',q.center_blocked?'否':'是',den(q.passed,q.candidates)])))
   groupTable('searchTable',['新增 m² / m','接近量 m / m','回访率','回环次数','规划通过率','局部规划','实际样条','未知区拒绝','均用时 s'],
     g=>[fmt(g.area_per_m,2),fmt(g.progress_per_m,3),percent(g.repeat_rate),g.cycle_total,percent(g.plan_rate),
        g.plans_total,g.bsplines_total,g.unknown_plans_total,fmt(g.wall_s)])

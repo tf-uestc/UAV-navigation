@@ -24,7 +24,7 @@ from tools.experiments.ego_report.breakdown import decompose, overlap, planning_
 from tools.experiments.ego_report.audit import screen_prompt, verify_setup, interrupted_bills
 from benchmarks.uav_on.wallet import MODEL
 from tools.experiments.ego_report.insights import prior_actions
-from tools.experiments.ego_report.screening import summarize as screen_actions
+from tools.experiments.ego_report.screening import summarize as screen_actions, center_gate
 from benchmarks.uav_on.dataset import instruction
 from tools.experiments.ego_support.ready import admission, extended
 from tools.experiments.ego_support import dispatch
@@ -33,6 +33,24 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_archived_grid_center_can_block_all_escape_directions(self):
+        with tempfile.TemporaryDirectory() as d:
+            f=Path(d)/"navigation-grid.npz"
+            z=np.ones((5,5),np.uint8)
+            np.savez_compressed(f,seen=z,known=1-z,wall=1-z,clear=z*2.1,
+                                origin=[1.,2.],resolution=.5)
+            point=compute({"step-001":pack(f)})["step-001"]["grid_center"]
+        step=dict(grid_center=point,x=1.,y=2.,screened=[dict(feasible=False)])
+        gate=center_gate(step)
+        self.assertTrue(gate["center_blocked"])
+        self.assertAlmostEqual(gate["clearance_limit_m"],3.5)
+        with self.assertRaises(ValueError):
+            center_gate(dict(step,screened=[dict(feasible=True)]))
+        with self.assertRaises(ValueError):
+            center_gate(dict(step,x=1.2))
+        with self.assertRaises(ValueError):
+            center_gate(dict(step,grid_center=dict(point,known=True)))
+
     def test_local_collision_geometry_not_clock_synchronization(self):
         obs=[dict(collision=i==30,s=.1*i,local_enu=[2.+i/10,3.03,4.04]) for i in range(31)]
         e=[dict(event="map_reset",s=1.,local_origin=[2.,3.,4.]),
