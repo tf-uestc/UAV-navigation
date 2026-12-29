@@ -96,10 +96,11 @@ def run(args):
     # read_tasks checks the local file against the UAV-ON manifest. Keep only
     # its first prescribed start. No reference target or language prompt.
     pose = Pose.start(read_tasks(args.data, "CabinLake")[0]["start_pose"])
-    cfg = profile(args.upstream, "CabinLake", pose, "px4_sitl", ego=True)
+    lidar = getattr(args, "lidar", False)
+    cfg = profile(args.upstream, "CabinLake", pose, "px4_sitl", ego=True, lidar=lidar)
     plan = dict(scene="CabinLake", start_index=0, controller="px4_sitl", motion="ego",
                 call_limit=0, stage="smoke", scored=False, turns_deg=TURNS,
-                offsets_m=CORNERS, declination_deg=scene_declination(cfg))
+                offsets_m=CORNERS, declination_deg=scene_declination(cfg), lidar=lidar)
     if not args.execute:
         return dict(plan, executed=False)
     if SLOT or any(os.environ.get(k) for k in ("UAV_EGO_POOL", "UAV_EGO_JOB", "UAV_EGO_SOCKET", "UAV_EGO_WALLET")):
@@ -114,7 +115,12 @@ def run(args):
         return [json.loads(line) for line in (args.out/name).read_bytes().splitlines()]
     try:
         result = trial(session, pose, "Local planner smoke test", args.out, smoke_probe=probe)
-        checks = evaluate(result, log("events.jsonl"), log("trajectory.jsonl"))
+        from benchmarks.uav_on.continuous import check_fusion
+        events = log("events.jsonl")
+        check_fusion(events, lidar)
+        checks = evaluate(result, events, log("trajectory.jsonl"))
+        if lidar:
+            checks["lidar_summary"] = next(e for e in events if e["event"] == "lidar_summary")
     except Exception as exc:
         write_json(args.out/"probe-result.json", dict(passed=False, error=type(exc).__name__, scored=False))
         raise
@@ -133,6 +139,7 @@ def parser():
     p.add_argument("--ue-bin", type=Path)
     p.add_argument("--ue-user")
     p.add_argument("--sitl-build", type=Path)
+    p.add_argument("--lidar", action="store_true", help="require verified depth + LiDAR fusion")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", dest="execute", action="store_false")
     mode.add_argument("--execute", action="store_true")

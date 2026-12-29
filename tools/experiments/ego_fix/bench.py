@@ -44,6 +44,7 @@ class Plant:
         self.vel = np.zeros(3)
         self.speed = np.zeros(3)
         self.dynamic = False
+        self.front_m = 9.
         self.samples = []
         self.thread = threading.Thread(target=self.feed, daemon=True)
 
@@ -81,8 +82,9 @@ class Plant:
                 body.x, body.y, body.z = att.T @ vel
                 self.state.publish(State(connected=True, armed=False))
                 self.odom.publish(msg)
-                if len(self.samples) % 3 == 0:
-                    self.planner.depth(stamp.to_nsec(), pos, att, 9.*RAY_NORM)
+                front = self.front_m
+                if len(self.samples) % 3 == 0 and front is not None:
+                    self.planner.depth(stamp.to_nsec(), pos, att, front*RAY_NORM)
                 self.samples.append([now-self.log.start, *pos, yaw, *vel])
                 self.stop.wait(.02)
         except BaseException as exc:

@@ -49,10 +49,10 @@ def launch(ep):
 def profile(factory,site):
     if site.get("level"):
         return factory
-    def make(upstream,scene,pose,controller,ego=False):
+    def make(upstream,scene,pose,controller,ego=False,*,lidar=False):
         if scene!="CabinLake" or controller!="px4_sitl" or not ego:
             raise ValueError("isolated local simulation required")
-        config=factory(upstream,scene,pose,controller,ego)
+        config=factory(upstream,scene,pose,controller,ego,**({"lidar": True} if lidar else {}))
         v=config["Vehicles"]["Drone_1"]
         if (v["VehicleType"]!="PX4Multirotor" or v["Z"]!=0 or
                 not pose.ned[2]+.8<site["z"]<0 or

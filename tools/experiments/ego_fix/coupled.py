@@ -24,6 +24,7 @@ class CompassPlanner:
         self.planner = Planner(stack, monitor, self.log)
         self.last_stamp = self.t = 0
         self.records = []
+        self.lidar_worker = None
         self.error = None
         self.end = threading.Event()
         self.thread = threading.Thread(target=self.probe,daemon=True)
@@ -35,6 +36,8 @@ class CompassPlanner:
         p, r = self.monitor.current()
         if self.monitor.link[1].armed:
             raise RuntimeError("only disarmed simulation allowed")
+        if self.lidar_worker:
+            self.lidar_worker.check()
         stamp = self.monitor.latest[1]
         if stamp-self.last_stamp >= 60000000:
             self.planner.depth(stamp, p, r, 9.*RAY_NORM)
@@ -52,7 +55,19 @@ class CompassPlanner:
             raise PlanReady()
         try:
             self.wait_to(11.)
+            if self.stack.lidar:
+                from adapters.airsim.lidar import LidarWorker, preflight
+                from adapters.airsim.stream import connect
+                rpc = connect(timeout=3)
+                try:
+                    preflight(rpc, self.monitor, self.check, self.log)
+                finally:
+                    rpc.client.close()
+                self.lidar_worker = LidarWorker(self.planner)
+                self.lidar_worker.thread.start()
             self.planner.ensure(self.check)
+            if self.lidar_worker:
+                self.log("lidar_ready", **self.planner.lidar.summary())
             for ref, start, length in zip((0.,90.,180.,270.,0.), (19.,27.,35.,43.,52.),
                                           (.24,.42,.48,1.2,2.4)):
                 self.wait_to(start+.5)
@@ -81,6 +96,11 @@ class CompassPlanner:
         except Exception as exc:
             self.error = exc
         finally:
+            if self.lidar_worker:
+                try:
+                    self.lidar_worker.stop()
+                except Exception as exc:
+                    self.error = self.error or exc
             # The launcher is tied to this Linux thread via PDEATHSIG. Stop
             # its process group here while the parent and master still live.
             try:

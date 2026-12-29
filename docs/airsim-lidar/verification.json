@@ -1,0 +1,485 @@
+{
+  "base": "e62a408ace9b3d5450351d92cfa7117da4a34c53",
+  "code": "f141538714a57389ef1fdb42d413932862dea808",
+  "airsim_python_client": "1.8.1",
+  "rpc": "synthetic loopback",
+  "ros": "Noetic",
+  "platform": "aarch64",
+  "rendered": false,
+  "model_calls": 0,
+  "formal_tasks": 0,
+  "regression": [
+    {
+      "suite": "adaptive",
+      "n": 122,
+      "seconds": 24.718,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "continuous",
+      "n": 48,
+      "seconds": 7.547,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "ego_fix",
+      "n": 29,
+      "seconds": 3.094,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "ego_report",
+      "n": 31,
+      "seconds": 5.015,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "localization",
+      "n": 25,
+      "seconds": 2.0,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "offline",
+      "n": 179,
+      "seconds": 6.672,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "prompt_decision",
+      "n": 33,
+      "seconds": 2.656,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "refactor",
+      "n": 25,
+      "seconds": 16.875,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "uavon",
+      "n": 39,
+      "seconds": 92.579,
+      "passed": true,
+      "skipped": 0
+    },
+    {
+      "suite": "airsim_sitl",
+      "n": 7,
+      "seconds": 1.156,
+      "passed": true,
+      "skipped": 0
+    }
+  ],
+  "profiles": {
+    "scene": "CabinLake",
+    "starts": 51,
+    "slots": 3,
+    "compared_pairs": 153,
+    "baseline_check": {
+      "tasks": 51,
+      "profiles_checked": 153,
+      "start_height_m": [
+        6.3,
+        20.3
+      ],
+      "max_yaw_error_rad": 8.881784197001252e-16,
+      "profiles_sha256": "bc38fd9a853c7e1f67f5009236a7e4cbd1fd2cdd264df98ef141d18da4672601"
+    },
+    "settings": {
+      "SensorType": 6,
+      "Enabled": true,
+      "ExternalController": false,
+      "DataFrame": "SensorLocalFrame",
+      "NumberOfChannels": 25,
+      "RotationsPerSecond": 10,
+      "PointsPerSecond": 75000,
+      "Range": 100,
+      "HorizontalFOVStart": 0.0,
+      "HorizontalFOVEnd": 359.999,
+      "VerticalFOVUpper": 24.0,
+      "VerticalFOVLower": -24.0,
+      "DrawDebugPoints": false,
+      "X": 0.0,
+      "Y": 0.0,
+      "Z": -0.08,
+      "Roll": 0.0,
+      "Pitch": 0.0,
+      "Yaw": 0.0
+    },
+    "depth_sha256": "04dd3c1abea0414063559836e73889bfd1d5de5473ce5a4e912adf5f13b666f6",
+    "fusion_sha256": "cfca9711f8af3bba3ca1e44ba7f72a46709b208dfb18365fbb82e88c7320d82d",
+    "rendered": false,
+    "controller": false,
+    "model_calls": 0,
+    "default_identical_to_ego_fix": true
+  },
+  "previews": 24,
+  "placement": {
+    "starts": 11,
+    "pairs": 33,
+    "rendered": false
+  },
+  "dynamic": {
+    "command_lines": 1530,
+    "control_pairs": 765,
+    "job_templates": 255,
+    "slots": 3,
+    "model_calls": 0,
+    "executed": 0,
+    "stage2_placeholder": "P1"
+  },
+  "pinned_ego": "bfda51284c8c1b476043255a8145ef925a3778a5",
+  "grid_sources_sha256": {
+    "src/planner/plan_env/include/plan_env/grid_map.h": "a63ad0e79dd48d7e901fc7e7ad5e33d05c1f4e0cff58f5f273f621d449af2f5f",
+    "src/planner/plan_env/src/grid_map.cpp": "65e9cb7a88c0c637484813fc294c655d48c0daa0971049125c9c55c04437aa61"
+  },
+  "patch_sha256": "271bf5a3ff7a24f58bebb439cc23a9eeb5b1c8f5789ef33d7250f0b15ef3284f",
+  "runs": {
+    "conflict": {
+      "case": "conflict",
+      "probes": {
+        "lidar_only_wall": "invalid_or_occupied_goal",
+        "absent_rays": "invalid_or_occupied_goal",
+        "observed_clear": "spline",
+        "depth_only_wall": "invalid_or_occupied_goal"
+      },
+      "lidar": true,
+      "rendered": false,
+      "synthetic_inputs": true,
+      "real_ego": true,
+      "px4": false,
+      "armed": false,
+      "model_calls": 0,
+      "depth_frames": 92,
+      "fusion": {
+        "maps": 1,
+        "published": 59,
+        "fused": 44,
+        "points_fused": 315710,
+        "current_map_fused": 44
+      },
+      "rpc_reads": 179,
+      "source_attempt": "conflict-03",
+      "code_revision": "f141538714a57389ef1fdb42d413932862dea808",
+      "discarded": {
+        "lidar_unbracketed": 2
+      },
+      "receipts_sha256": {
+        "summary": "12abde7ff8e2ad17ac7a87c6dcd3c81dd950e8134acfccfaf7c0863375164337",
+        "events": "434f325ab111eee9d519645d1d7e3d30fb2edf70206900d7909df1a664dde25d"
+      }
+    },
+    "depth": {
+      "case": "directions",
+      "probes": {
+        "front": "spline",
+        "left_wall": "unknown_trajectory",
+        "right": "unknown_trajectory",
+        "rear_gap": "unknown_trajectory"
+      },
+      "lidar": false,
+      "rendered": false,
+      "synthetic_inputs": true,
+      "real_ego": true,
+      "px4": false,
+      "armed": false,
+      "model_calls": 0,
+      "depth_frames": 42,
+      "fusion": null,
+      "rpc_reads": 0,
+      "source_attempt": "depth-02",
+      "code_revision": "89bdede6b1a0dbe1794fa76383b1b158446c621d",
+      "receipts_sha256": {
+        "summary": "b1e384f623e2c77f3124bdb6780bb5714c09120f01418e40f195fa1c5981c40c",
+        "events": "14348cd92a949d5e242a2beff861cd002b1e6434309e06b956001842d0c22522"
+      }
+    },
+    "fusion": {
+      "case": "directions",
+      "probes": {
+        "front": "spline",
+        "left_wall": "invalid_or_occupied_goal",
+        "right": "spline",
+        "rear_gap": "unknown_trajectory",
+        "inflation": "invalid_or_occupied_goal",
+        "rotated_wall": "invalid_or_occupied_goal",
+        "rotated_right": "spline",
+        "rotated_gap": "unknown_trajectory",
+        "missing_depth": "blocked",
+        "restored_depth": "spline",
+        "frozen_scan": "blocked",
+        "depth_frames_during_freeze": 19
+      },
+      "lidar": true,
+      "rendered": false,
+      "synthetic_inputs": true,
+      "real_ego": true,
+      "px4": false,
+      "armed": false,
+      "model_calls": 0,
+      "depth_frames": 56,
+      "fusion": {
+        "maps": 2,
+        "published": 76,
+        "fused": 35,
+        "points_fused": 212485,
+        "current_map_fused": 14
+      },
+      "rpc_reads": 259,
+      "source_attempt": "fusion-03",
+      "code_revision": "f141538714a57389ef1fdb42d413932862dea808",
+      "discarded": {
+        "lidar_unbracketed": 4
+      },
+      "receipts_sha256": {
+        "summary": "46005ecfb4f8ef25de45eac1f2588e5563580928417a191f6672342e44351284",
+        "events": "6feb8a27f2e96a537911e188130525efac99edea5ae3deae66cffa045997bc48"
+      }
+    },
+    "motion": {
+      "case": "motion",
+      "probes": {
+        "kind": "synthetic_loop",
+        "corners": [
+          [
+            0.21,
+            0.0
+          ],
+          [
+            0.55,
+            0.0
+          ],
+          [
+            3.15,
+            0.0
+          ],
+          [
+            3.15,
+            2.0
+          ],
+          [
+            0.0,
+            2.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "closure_m": 0.14195945358236667,
+        "yaw_error_rad": -2.4492935982947064e-16,
+        "leg_gaps_m": [
+          0.07300982422461288,
+          0.11512541180406188,
+          0.12247111053482485,
+          0.14912906282276536,
+          0.1354853790854654,
+          0.14372193820842377
+        ],
+        "successful_plans": 8,
+        "failed": [],
+        "max_speed_mps": 0.5849907224848832
+      },
+      "lidar": true,
+      "rendered": false,
+      "synthetic_inputs": true,
+      "real_ego": true,
+      "px4": false,
+      "armed": false,
+      "model_calls": 0,
+      "depth_frames": 582,
+      "fusion": {
+        "maps": 1,
+        "published": 332,
+        "fused": 314,
+        "points_fused": 2355000,
+        "current_map_fused": 314
+      },
+      "rpc_reads": 953,
+      "source_attempt": "motion-03",
+      "code_revision": "f141538714a57389ef1fdb42d413932862dea808",
+      "discarded": {
+        "lidar_unbracketed": 1
+      },
+      "receipts_sha256": {
+        "summary": "9fb423fb3913b3172ba717d257ac5d8fe75e180b141f6364a4a74d59647e408b",
+        "events": "59b8d773f7bced0a6134bca3345c656da7d47537a5c16d388807055e28768529"
+      }
+    },
+    "motion-depth": {
+      "case": "motion",
+      "probes": {
+        "kind": "synthetic_loop",
+        "corners": [
+          [
+            0.21,
+            0.0
+          ],
+          [
+            0.55,
+            0.0
+          ],
+          [
+            3.15,
+            0.0
+          ],
+          [
+            3.15,
+            2.0
+          ],
+          [
+            0.0,
+            2.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "closure_m": 0.14348393704369977,
+        "yaw_error_rad": -2.4492935982947064e-16,
+        "leg_gaps_m": [
+          0.07081385616789504,
+          0.11319264337664592,
+          0.12069081029346762,
+          0.14759475125768698,
+          0.13062513335670636,
+          0.14641437353411874
+        ],
+        "successful_plans": 8,
+        "failed": [],
+        "max_speed_mps": 0.584716643493155
+      },
+      "lidar": false,
+      "rendered": false,
+      "synthetic_inputs": true,
+      "real_ego": true,
+      "px4": false,
+      "armed": false,
+      "model_calls": 0,
+      "depth_frames": 587,
+      "fusion": null,
+      "rpc_reads": 0,
+      "source_attempt": "motion-depth-02",
+      "code_revision": "89bdede6b1a0dbe1794fa76383b1b158446c621d",
+      "receipts_sha256": {
+        "summary": "43f23fa5ab6eadd64d253ebcad6351893723ba28af1b2287fcc786c8516208f3",
+        "events": "d66fe6defc290644f95bc959b50e5493d70338351c91e11a32a0380d4444171b"
+      }
+    },
+    "px4": {
+      "input_hash": "1432544cae86d6bca66e41cf5fd59663cc4825f1738d39274489688ddf0aff24",
+      "px4": "b8c541dd7277ed735139d7d1bfb829d61fbe29fb",
+      "mode": "dipole",
+      "configured_declination_deg": 7.7516753628340105,
+      "plans": [
+        {
+          "ned_deg": 0.0,
+          "desired_m": 0.24,
+          "curve_displacement_m": 0.2380829994799741,
+          "signed_error_deg": -0.0025411325482300865,
+          "t": 19.564
+        },
+        {
+          "ned_deg": 90.0,
+          "desired_m": 0.42,
+          "curve_displacement_m": 0.4126746459231082,
+          "signed_error_deg": -0.011450635112964846,
+          "t": 27.588
+        },
+        {
+          "ned_deg": 180.0,
+          "desired_m": 0.48,
+          "curve_displacement_m": 0.4787212196263501,
+          "signed_error_deg": -0.02988359627886439,
+          "t": 35.58
+        },
+        {
+          "ned_deg": 270.0,
+          "desired_m": 1.2,
+          "curve_displacement_m": 1.197755258143972,
+          "signed_error_deg": -0.03622288864141865,
+          "t": 43.58
+        },
+        {
+          "ned_deg": 0.0,
+          "desired_m": 2.4,
+          "curve_displacement_m": 2.393957152313975,
+          "signed_error_deg": -0.0570827020894718,
+          "t": 52.576
+        }
+      ],
+      "sensor_stale": 0,
+      "polling_timeouts": 0,
+      "sensor_frames": 15000,
+      "actuator_telemetry": 14974,
+      "armed": false,
+      "mavros_samples": 2975,
+      "windows": [
+        {
+          "start_s": 19.0,
+          "ned_deg": 0.0,
+          "n": 151,
+          "signed_deg": 0.003119373128512848,
+          "max_abs_deg": 0.009136392117170544
+        },
+        {
+          "start_s": 27.0,
+          "ned_deg": 90.0,
+          "n": 151,
+          "signed_deg": -0.0036454934166130215,
+          "max_abs_deg": 0.014068633191484992
+        },
+        {
+          "start_s": 35.0,
+          "ned_deg": 180.0,
+          "n": 152,
+          "signed_deg": -0.019110540425245404,
+          "max_abs_deg": 0.029704125262583148
+        },
+        {
+          "start_s": 43.0,
+          "ned_deg": 270.0,
+          "n": 150,
+          "signed_deg": -0.02688691995919612,
+          "max_abs_deg": 0.039965103813074165
+        },
+        {
+          "start_s": 52.0,
+          "ned_deg": 0.0,
+          "n": 151,
+          "signed_deg": -0.040331179659730765,
+          "max_abs_deg": 0.061846108021228474
+        }
+      ],
+      "rendered": false,
+      "synthetic_lidar": true,
+      "fusion": {
+        "maps": 1,
+        "published": 353,
+        "fused": 325,
+        "points_fused": 2437500,
+        "current_map_fused": 325
+      },
+      "source_attempt": "px4-03",
+      "code_revision": "f141538714a57389ef1fdb42d413932862dea808",
+      "discarded": {
+        "lidar_unbracketed": 1
+      },
+      "receipts_sha256": {
+        "summary": "638944a75fa51c6f01c2010930073410b2cf7a01d93658b85e118aab9fade3f2",
+        "events": "3fb5c946ffc145eebc1fca48b39323559e28e6e342330c7a7c3afaab4afddaec"
+      }
+    }
+  }
+}

@@ -22,7 +22,9 @@ PX4_REV = "b8c541dd7277ed735139d7d1bfb829d61fbe29fb"
 EGO_OFFSET = .27
 
 
-def profile(upstream, scene, pose, controller, ego=False):
+def profile(upstream, scene, pose, controller, ego=False, *, lidar=False):
+    if type(lidar) is not bool or (lidar and not ego):
+        raise ValueError("LiDAR requires the AirSim EGO profile")
     if controller not in ("simpleflight", "px4_sitl") or ego and controller != "px4_sitl":
         raise ValueError("invalid simulation profile")
     if not all(math.isfinite(x) for x in [*pose.ned, pose.yaw]) or abs(pose.pitch)+abs(pose.roll) > .01:
@@ -45,6 +47,9 @@ def profile(upstream, scene, pose, controller, ego=False):
         cam = copy.deepcopy(vehicle["Cameras"]["0"])
         cam["X"] = EGO_OFFSET
         vehicle["Cameras"]["ego_depth"] = cam
+        if lidar:
+            from .lidar_profile import NAME, settings as lidar_settings
+            vehicle["Sensors"][NAME] = lidar_settings()
     return isolated_settings(cfg, SLOT)
 
 
@@ -90,6 +95,9 @@ class Stack:
         self.args, self.pose, self.out = a, start_pose, out.resolve()
         self.px4 = a.controller == "px4_sitl"
         self.ego = a.motion == "ego"
+        self.lidar = getattr(a, "lidar", False)
+        if type(self.lidar) is not bool or self.lidar and not (self.px4 and self.ego):
+            raise ValueError("LiDAR requires AirSim + PX4 SITL + EGO")
         self.procs = {}
         self.tmp = None
         self.lock = None
@@ -140,7 +148,8 @@ class Stack:
 
     def planner(self):
         self.stop("planner")
-        self.start("planner", ["roslaunch", str(HERE/"planner.launch")])
+        options = ["use_lidar:=true"] if self.lidar else []
+        self.start("planner", ["roslaunch", str(HERE/"planner.launch"), *options])
 
     def __enter__(self):
         try:
@@ -174,7 +183,7 @@ class Stack:
             for k in ("ROS_MASTER_URI", "ROS_IP", "ROS_HOSTNAME", "ROS_HOME", "ROS_LOG_DIR"):
                 os.environ[k] = self.env[k]
             write_json(self.out/"ports.json", dict(slot=SLOT, ports=PORTS, system_id=1+SLOT))
-        cfg = profile(a.upstream, a.scene, self.pose, a.controller, self.ego)
+        cfg = profile(a.upstream, a.scene, self.pose, a.controller, self.ego, lidar=self.lidar)
         write_json(self.out/"settings.json", cfg)
         self.tmp = tempfile.TemporaryDirectory(prefix="uav-on-local-")
         home = Path(self.tmp.name)

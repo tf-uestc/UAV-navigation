@@ -82,6 +82,10 @@ class Planner:
         self.seq, self.mission = 0, str(uuid.uuid4())
         self.pending, self.abort = [], None
         self.bridge = Bridge(offset=EGO_OFFSET, native=True)
+        self.lidar = None
+        if stack.lidar:
+            from .lidar_bridge import LidarBridge
+            self.lidar = LidarBridge()
         self.odom = rospy.Publisher("/airsim/planning_odom", Odometry, queue_size=3)
         self.request = rospy.Publisher("/uav/planning/request", String, queue_size=3)
         self.cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=3)
@@ -132,6 +136,7 @@ class Planner:
     def prepared(self):
         data = self.ready
         return (data and time.monotonic()-data[0] < .55 and data[1]["ready"]
+                and (self.lidar is None or self.lidar.ready())
                 and self.request.get_num_connections() and self.cancel.get_num_connections())
 
     def ensure(self, check, goal=None):
@@ -150,7 +155,10 @@ class Planner:
             self.frames = 0
             # Pinned managed EGO admits z in [0.5, 2.4]. Translate the entire local
             # ENU frame, including rays, odometry and trajectory. Never clip a world goal.
-            self.center = start-np.array([0., 0., 1.45])
+            center = start-np.array([0., 0., 1.45])
+            if self.lidar is not None:
+                self.lidar.reset(center)
+            self.center = center
             self.log("map_reset", local_origin=self.center.tolist())
         else:
             previous = None
@@ -160,6 +168,8 @@ class Planner:
         while not self.prepared() or self.ready[1]["gateway_session_id"] == previous or self.frames < 18:
             check()
             if time.monotonic() > timeout:
+                if self.lidar is not None and not self.lidar.ready():
+                    raise RuntimeError("no fresh LiDAR fusion acknowledgements; check lidar-fusion.patch")
                 raise NoPlan("map_not_ready")
             time.sleep(.03)
         if previous is not None:
@@ -170,6 +180,12 @@ class Planner:
         if (rospy.get_param("/ego_planner_node/manager/stop_to_stop", False) is not True
                 or rospy.get_param("/ego_planner_node/manager/short_leg_model", 0) != 1):
             raise RuntimeError("rebuild the AirSim planner with short-legs.patch")
+        if self.lidar is not None:
+            prefix = "/ego_planner_node/grid_map/"
+            if (rospy.get_param(prefix+"airsim_lidar", False) is not True or
+                    rospy.get_param(prefix+"enable_independent_cloud", True) is not False or
+                    rospy.get_param(prefix+"lidar_model", 0) != 1):
+                raise RuntimeError("unexpected LiDAR fusion configuration")
         return self.ready[1]
 
     def track(self, goal, yaw, check, velocity, turn):

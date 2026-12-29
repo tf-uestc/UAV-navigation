@@ -1,5 +1,9 @@
 # UAV-navigation · 跨平台实验
 
+**AirSim 可选激光雷达**　[开关、验证结果与复测命令](docs/airsim-lidar/README.md)
+
+AirSim 连续 EGO 仍默认使用前向深度相机。加上 `--lidar` 后，EGO 同时融合三维激光雷达回波。启用前需用新补丁编译 EGO。现有四路任务相机、VLM 输入和 PX4 定位方式保持原样。
+
 **连续导航修复验证**　[中文结论](docs/ego-fix/README.md)　[交互图表](docs/ego-fix/index.html)　[实验对照](docs/ego-fix/comparison.csv)　[复验步骤](docs/ego-fix/验证步骤.md)
 
 本分支处理制动后重复规划、短轨迹加速度超限和约 7.4° 的航向偏差。验证覆盖历史记录、机载 EGO 和 PX4 软件在环。修复版在 CabinLake 的完整渲染任务成功率仍待实测。

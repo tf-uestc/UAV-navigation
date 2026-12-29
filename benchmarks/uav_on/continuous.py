@@ -28,6 +28,8 @@ def revision():
 
 
 def configure(a):
+    if getattr(a, "lidar", False) and (a.platform != "airsim" or a.motion != "ego"):
+        raise ValueError("--lidar requires --platform airsim --motion ego")
     extras = (a.stage, a.episode, a.upstream, a.sitl_build, a.proposal_mode)
     pair = (a.motion, a.controller)
     if a.platform == "real":
@@ -80,7 +82,33 @@ def plan(a):
                 available_slots=3 if a.motion == "ego" else 1)
     if (a.data/"valset"/(a.scene+".json")).is_file():
         info.update(annotation="verified", episodes=[str(task_for(a)["episode_id"])])
+    if a.motion == "ego":
+        info["planning_sensors"] = planning_sensors(a)
     return info
+
+
+def planning_sensors(a):
+    sensors = dict(depth="ego_depth")
+    if getattr(a, "lidar", False):
+        from adapters.airsim.lidar_profile import NAME, settings
+        sensors["lidar"] = {NAME: settings()}
+    return sensors
+
+
+def check_fusion(events, enabled):
+    relevant = [e for e in events if e["event"].startswith("lidar_")]
+    if not enabled:
+        if relevant:
+            raise ValueError("unexpected LiDAR evidence in depth-only run")
+        return
+    if [e["event"] for e in relevant] != ["lidar_preflight", "lidar_ready", "lidar_summary"]:
+        raise ValueError("incomplete LiDAR evidence")
+    preflight, ready, final = relevant
+    if (preflight["armed"] is not False or len(preflight["points"]) != 3 or min(preflight["points"]) < 8
+            or ready["current_map_fused"] < 3 or not 3 <= ready["fused"] <= final["fused"] <= final["published"]
+            or final["points_fused"] < 8*final["fused"] or final["current_map_fused"] < 3
+            or final["maps"] != sum(e["event"]=="map_reset" for e in events)):
+        raise ValueError("inconsistent LiDAR fusion counters")
 
 
 def launch(a):
@@ -114,6 +142,8 @@ def launch(a):
                     stage=a.stage, proposal=a.proposal_mode, variant=variant, spec=SPEC, model=a.model,
                     calls=a.call_limit, revision=revision(),
                     task_hash=hashlib.sha256(json.dumps(task, sort_keys=True).encode()).hexdigest())
+    if a.motion == "ego":
+        manifest["planning_sensors"] = planning_sensors(a)
     lock = root/"manifest.json"
     if lock.exists():
         if not a.resume or json.loads(lock.read_bytes()) != manifest:
@@ -132,6 +162,12 @@ def launch(a):
             result = evaluate(task, **data)
         else:
             result = data
+        if a.motion == "ego":
+            result["lidar"] = bool(getattr(a, "lidar", False))
+            if result["lidar"]:
+                events = [json.loads(s) for s in (folder/"events.jsonl").read_bytes().splitlines()]
+                check_fusion(events, True)
+                result["lidar_summary"] = next(r for r in events if r["event"] == "lidar_summary")
         write_json(root/"result.json", result)
         print(json.dumps(result))
     except BaseException as exc:

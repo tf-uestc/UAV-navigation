@@ -11,7 +11,7 @@ import time
 
 from adapters.airsim.sim import Pose, SimClient
 from adapters.airsim.stack import Stack
-from benchmarks.uav_on.continuous import revision
+from benchmarks.uav_on.continuous import revision, planning_sensors
 from benchmarks.uav_on.dataset import read_tasks, instruction, FLAGGED
 from benchmarks.uav_on.evaluator import evaluate, export
 from benchmarks.uav_on.continuous_score import aggregate, bounded
@@ -77,6 +77,8 @@ def continuous_cmd(args, row):
            "--out", str(directory(args.out, row)), "--resume", "--model", args.model]
     if row["controller"] == "px4_sitl":
         cmd += ["--sitl-build", str(args.sitl_build)]
+    if row["motion"] == "ego" and getattr(args, "lidar", False):
+        cmd.append("--lidar")
     return cmd
 
 
@@ -88,7 +90,8 @@ def fixed(args, row):
     attempt.mkdir(parents=True)
     journal = Journal(attempt/"events.jsonl")
     calls = Meter(CFG["budget"]["calls"], journal)
-    args.controller, args.motion = "simpleflight", "discrete"
+    # The parent may be a mixed queue with --lidar for EGO arms only.
+    args.controller, args.motion, args.lidar = "simpleflight", "discrete", False
     os.environ["VLM_MODEL"] = args.model
     with Monitor(attempt/"load.jsonl") as monitor, Stack(args, Pose((0., 0., 0.), 0.), attempt):
         client = SimClient(41451)
@@ -143,7 +146,7 @@ def dispatch(args, jobs):
             os.environ["VLM_API_KEY"] = Path(os.environ["UAV_ON_KEY_FILE"]).read_text().strip()
         if not args.allow_model or not os.environ.get("VLM_API_KEY"):
             raise ValueError("model experiments require --allow-model and a local credential")
-    manifest = dict(scene=args.scene, revision=revision(), model=args.model,
+    manifest = dict(scene=args.scene, revision=revision(), model=args.model, ego_sensors=planning_sensors(args),
                     config=CFG, arms=dict(ARMS, **EXTRA), binary=str(args.ue_bin.resolve()),
                     annotations=hashlib.sha256(json.dumps(read_tasks(args.data, args.scene),
                                                            sort_keys=True).encode()).hexdigest())
@@ -203,6 +206,7 @@ def main():
     p.add_argument("--ue-bin", type=Path)
     p.add_argument("--sitl-build", type=Path)
     p.add_argument("--ue-user", default="uavsim")
+    p.add_argument("--lidar", action="store_true", help="add LiDAR to EGO arms only")
     p.add_argument("--model", default=SETTINGS["model"])
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true")
@@ -213,6 +217,9 @@ def main():
     p.add_argument("--fixed-index", type=int, help=argparse.SUPPRESS)
     args = p.parse_args()
     jobs = list(matrix(args.data, args.scene, args.phase))
+    if args.lidar:
+        for job in jobs:
+            job["lidar"] = job["motion"] == "ego"
     if not args.execute:
         return preview(args, jobs)
     if args.fixed_index is not None:

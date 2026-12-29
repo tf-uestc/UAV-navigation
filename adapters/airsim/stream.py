@@ -11,7 +11,7 @@ from navigation_core.interfaces import EndEpisode, Frame, PoseENU, Observation, 
 from navigation_core.storage import write_json
 from .geometry import K, Reject, ExposureClock, History, NED_ENU, FRD_FLU, enu_flu, optical
 from .sim import CAMERAS
-from .stack import PORTS
+from .instances import PORTS
 
 DRONE = "Drone_1"
 
