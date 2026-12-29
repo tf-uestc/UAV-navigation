@@ -166,6 +166,23 @@ def mechanism(d,ins,p):
               frac(ins["arms"][k]["hit_and_stop"],v["hit_policy_total"])] for k in subset for v in [data[k]]]),
           "只有实际改变动作才算触发。拒选后派发和局部脱困可能对应同一个动作，触发总数按观测去重。没有双次无效回复时，恢复率记为未定义。附加机制只介入决策终止，不能消除所有局部规划失败。"])
         result.extend(v for v in p["story"]["readout"] if v.startswith(("B1 ","B9 ")))
+        if ins.get("screening"):
+            result.extend(["### 检查候选和实际接管之间还差什么",
+                table(["机制","检查题数","检查次数","可行 / 检查路线","其中脱困可行 / 脱困路线","改变动作","接管后移动"],
+                    [[name(x["arm"]),x["jobs"],x["n"],frac(x["passed"],x["candidates"]),
+                      frac(x["extra_passed"],x["extra"]),x["intervention"],x["move"]] for x in ins["screening"]]),
+                "检查次数按主观测计。一轮检查可包含多条原候选或脱困路线。B1 在两次回复都不合格时尝试恢复。B9 在决策即将中止时还可沿 16 个方向检查两个半径的脱困路线。"
+                "上层用已观测空间和障碍间距筛查，即使通过也还需由 EGO 在三维地图上规划。详见[逐次筛查表](summary/screening.csv)。"])
+            for v in ins["screening"]:
+                if v["blocked"]:
+                    reasons="、".join(f"{ins['screening_names'].get(key,key)} {n} 条" for key,n in v["blocked"].items())
+                    result.append(v["arm"]+" 筛查未通过的原因包括"+reasons+"。")
+                if v["constraints"]:
+                    cn={"limit":"已达补看次数上限","consecutive":"上一轮已补看","calls":"剩余请求不足"}
+                    reasons="、".join(f"{cn[key]} {n} 次" for key,n in v["constraints"].items())
+                    result.append("B9 无航点且不能继续补看的限制包括"+reasons+"。多项可能重叠。首次提示触发的补看与 B9 共享每题两次的上限，且不能连续补看。")
+            if ins["screening_examples"]:
+                result.append("![B9 脱困路线在观测位置周围的分布与检查结果](plots/screening.svg)")
         result.append("序列按主观测次数对齐，比较是否派发、动作类型、原因、候选编号和候选数量。即使这些字段相同，画面或编号所指的位置也可能不同。接管表还记录首次介入时两次飞行的实际位置差，供逐题复核。")
         result.append(table(["方案","子集","题数","新增成功","失去成功","平均 Δ 路径 m","平均 Δ 调用"],
            [[name(k),title,m["n"],ids(m["gained"]),ids(m["lost"]),diff(m["path"]),diff(m["calls"])]
@@ -318,14 +335,14 @@ def build(out,preview=False,public=None):
     if public:
         (public/"plots").mkdir(exist_ok=True)
         (public/"summary").mkdir(exist_ok=True)
-        for name in ["outcomes","paired","slots","failures","alignment",*(f"case-{v['episode']:02d}" for v in cases)]:
+        for name in ["outcomes","paired","slots","failures","alignment","screening",*(f"case-{v['episode']:02d}" for v in cases)]:
             src=dest/"plots"/(name+".svg")
             if src.exists():
                 shutil.copyfile(src,public/"plots"/src.name)
         for name in ("groups","contrasts","trials","historical","failures","pairs","interventions","alignment",
                      "action_sources","candidate_counts","strata","validation_errors","decomposition",
                      "efficiency","entry_pairs","prior_outcomes","semantic_scores","overlap","planning_actions",
-                     "first_observations"):
+                     "first_observations","screening"):
             src=dest/"summary"/(name+".csv")
             if src.exists():
                 shutil.copyfile(src,public/"summary"/src.name)

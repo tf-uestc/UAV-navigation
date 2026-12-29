@@ -24,6 +24,7 @@ from tools.experiments.ego_report.breakdown import decompose, overlap, planning_
 from tools.experiments.ego_report.audit import screen_prompt, verify_setup, interrupted_bills
 from benchmarks.uav_on.wallet import MODEL
 from tools.experiments.ego_report.insights import prior_actions
+from tools.experiments.ego_report.screening import summarize as screen_actions
 from benchmarks.uav_on.dataset import instruction
 from tools.experiments.ego_support.ready import admission, extended
 from tools.experiments.ego_support import dispatch
@@ -32,6 +33,25 @@ from tools.experiments.continuous import full
 
 
 class Integrity(unittest.TestCase):
+    def test_fallback_checks_are_not_dispatches(self):
+        q=dict(arm="B9",episode=11,job_id="B9-11",step="step-000",decision_index=0,
+               look=1,issued=1,action="look",reason="empty",policy_checked=0)
+        option=dict(site="R1-00",dx=0.,dy=2.4,recovery=True,reason="inflation",feasible=False)
+        no=dict(q,look=0,step="step-001",decision_index=1,policy_checked=1,screened=[option],
+                action="halt",reason="no_site",calls_left=10,site=None,policy_move=0,triggered=0,reject=0)
+        result=screen_actions([q,no])["screening"][0]
+        self.assertEqual(result["blocked"],{"inflation":1})
+        self.assertEqual(result["constraints"],{"consecutive":1})
+        self.assertEqual(result["intervention"],0)
+        with self.assertRaises(ValueError):
+            screen_actions([no])
+        with self.assertRaises(ValueError):
+            screen_actions([q,dict(no,screened=[dict(option,dx=1.)])])
+        good=dict(no,action="visit",reason="known",site="R1-00",policy_move=1,triggered=1,
+                  screened=[dict(option,feasible=True,reason="known")])
+        result=screen_actions([q,good])["screening"][0]
+        self.assertEqual([result[k] for k in ("n","passed","extra_passed","intervention","move")],[1]*5)
+
     def test_unscored_invoice_not_omitted_or_duplicated(self):
         item=dict(id="P1-06",folder="raw/P1-06/try-01",state="INFRA_ERROR")
         task=dict(true_name="lamp",size="small",description="pole",pose=[3.,4.,-2.])

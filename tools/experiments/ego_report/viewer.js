@@ -146,6 +146,16 @@ function diagnosis(){
      den(g.repair_move_total,g.reject_total),g.escape_total,g.terminal_alternative_total,g.terminal_look_total,den(a.hit_and_stop,g.hit_policy_total)],
      arms.filter(k=>k===W||k==='B1'||k==='B9'))
   inject('policyText',paragraph(['拒选后选点与移动都以双次无效的提议数为分母。“局部脱困”和“拒选后选点”可以重叠。同次动作只计一次接管，单纯检查不计。',...story.readout.filter(t=>/^B[19] /.test(t))]))
+  $('screeningPanel').hidden=!info.screening.length
+  inject('screeningTable',table(['方案','检查题数','检查次数','可行 / 全部路线','其中脱困可行 / 脱困路线','改变动作','接管后移动'],
+    info.screening.map(q=>[f(q.arm),q.jobs,q.n,den(q.passed,q.candidates),den(q.extra_passed,q.extra),q.intervention,q.move])))
+  inject('screeningPlot',D.plots.screening||'')
+  const summary=['一次检查可包含多条路线。通过上层筛查后仍需由 EGO 在三维地图上规划。提示触发的补看与 B9 共用每题两次上限，不能连续补看。']
+  for(const q of info.screening){
+    const causes=Object.entries(q.blocked).map(([k,n])=>(info.screening_names[k]||k)+' '+n+' 条')
+    if(causes.length)summary.push(q.arm+' 筛查未通过的原因包括'+causes.join('、')+'。')
+  }
+  inject('screeningNote',paragraph(summary))
   groupTable('searchTable',['新增 m² / m','接近量 m / m','回访率','回环次数','规划通过率','局部规划','实际样条','未知区拒绝','均用时 s'],
     g=>[fmt(g.area_per_m,2),fmt(g.progress_per_m,3),percent(g.repeat_rate),g.cycle_total,percent(g.plan_rate),
        g.plans_total,g.bsplines_total,g.unknown_plans_total,fmt(g.wall_s)])

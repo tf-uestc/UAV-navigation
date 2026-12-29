@@ -112,6 +112,11 @@ async function main(){
             const graph=page.locator('#alignment .chart svg')
             assert((await graph.locator('circle').count())>2)
             await graph.screenshot({path:path.join(output,'registration.png')})
+            const screening=page.locator('#screeningPlot svg')
+            if(await screening.count()){
+              assert((await screening.locator('g title').count())>=32)
+              await screening.screenshot({path:path.join(output,'screening.png')})
+            }else assert(!root.complete)
           }
         }
         if(id==='evidence')assert((await page.locator('#audit').textContent()).includes('SHA-256'))

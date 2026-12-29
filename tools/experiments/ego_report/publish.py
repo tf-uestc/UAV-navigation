@@ -12,6 +12,7 @@ from .insights import summarize,FAIL,SOURCES,CAUSES
 from .explain import cases,narrative,COLORS,label,select_basis,show,pct
 from .charts import render
 from .breakdown import summary
+from .screening import summarize as screen_actions
 
 HERE=Path(__file__).resolve().parent
 
@@ -126,7 +127,7 @@ def assemble(d,i,selection,folder,out):
        names={k:label(k,d["winner"]) for k in COLORS},colors=COLORS,ink="#163438",fail=FAIL,
        sources=SOURCES,causes=CAUSES,dictionary=DEFINITIONS,schemes=method(d),
        plots={f.stem:f.read_text(encoding="utf-8") for f in folder.glob("*.svg")
-              if f.stem in ("paired","failures","slots","alignment")},**notes(d,i,out))
+              if f.stem in ("paired","failures","slots","alignment","screening")},**notes(d,i,out))
     return packet
 
 
@@ -149,6 +150,7 @@ def run(out,preview=False,public=None):
     require(data["audit"]["final"]!=preview,"unexpected status")
     details=summarize(data,source)
     details.update(summary(data,source))
+    details.update(screen_actions(data["steps"],source))
     atomic(source/"insights.json",details)
     selection=cases(data)
     atomic(source/"cases.json",selection)

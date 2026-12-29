@@ -59,6 +59,7 @@ def recovery(arm,kind,reason,policy):
                  and not repair and not escape)
     intervention=repair or escape or extra or alternative
     examined=bool(arm in ("B1","B9") and (intervention or "model_abstention" in flags or
+                   (arm=="B9" and kind=="halt" and reason=="no_site") or
                    (policy.get("candidates") and not policy.get("preferred"))))
     return examined,intervention,repair,escape,extra,alternative
 
@@ -131,6 +132,13 @@ def decisions(row,task,a,events,trace,grids):
         target=first(group,"verified_target").get("prediction")
         extra=kind=="look"
         intervened,trigger,repair,escape,terminal_look,alternative=recovery(row["arm"],kind,reason,policy)
+        screened=[dict(site=z["site"],dx=z["xy"][0]-pos[0],dy=z["xy"][1]-pos[1],
+                      feasible=z["feasible"],reason=z["reason"],recovery=z["recovery"])
+                  for z in policy.get("candidates",[])]
+        if trigger and kind=="visit":
+            require(any(c["site"]==site and c["feasible"] for c in screened),
+                    row["job_id"]+" unverified fallback dispatch")
+        require(not repair or double,row["job_id"]+" repair without two invalid proposals")
         direct=kind=="visit" and reason=="original"
         fallback=bool(direct and decision.get("site_fallback") and model_site!=site)
         rank=bool(direct and current.get("source")=="score_rank")
@@ -162,6 +170,7 @@ def decisions(row,task,a,events,trace,grids):
                   model_move=int(model_direct),score_move=int(rank),geometric_move=int(fallback),
                   score_changed=int(rank and site!=model_site),look=int(extra),check=int(kind=="check"),
                   stop=int(kind=="stop"),approach=int(reason=="approach"),policy_checked=int(intervened),
+                  screened=screened,calls_left=policy.get("calls_left"),decision_index=policy.get("index"),
                   triggered=int(trigger),repair=int(repair),escape=int(escape),terminal_look=int(terminal_look),
                   terminal_alternative=int(alternative),
                   policy_move=int(credible_move and trigger),repair_move=int(repair and credible_move),

@@ -291,12 +291,58 @@ def alignment(data,folder):
     f.save(folder/"alignment.svg","相对位移以首帧对齐。虚线只描述几何关系。图中数值用于离线诊断，未修改导航、目标判定或任何回合的得分。")
 
 
+def screening(ins,folder):
+    """Plot recorded relative offsets, never a reconstruction of unseen terrain."""
+    examples=ins["screening_examples"]
+    if not examples:
+        return
+    labels=ins["screening_names"]
+    colors={"obstacle":"#a63348","inflation":"#cd761a","unobserved":"#356b99","visited":"#7761a3"}
+    swatches=[(colors[key],labels[key]) for key in colors]+[(SOFT,"其他拒绝"),(TEAL,"可行")]
+    fig=Figure("B9 检查了哪些脱困方向？",
+         "俯视图，每个点代表一条备选路线的终点。颜色表示整条路线的检查结果。两圈半径分别为 2.4 米、4.8 米。",635)
+    for i,(c,text) in enumerate(swatches):
+        xx=59+i*179
+        fig.dot(xx,135,6,c)
+        fig.text(xx+13,140,text,15)
+    width=1048/len(examples)
+    for i,q in enumerate(examples):
+        x=36+(i+.5)*width
+        y=355
+        if i:
+            fig.rule(x-width/2,166,x-width/2,555)
+        fig.text(x,189,"第 %02d 题   ·   第 %d 次观测"%(q["episode"],int(q["step"].split("-")[1])+1),
+                 18,INK,700,"middle")
+        for r in (61,122):
+            fig.dot(x,y,r,"none",GRID,1.2)
+        fig.rule(x-134,y,x+134,y,GRID,1,"4 4")
+        fig.rule(x,y-134,x,y+134,GRID,1,"4 4")
+        fig.text(x,215,"北",13,SOFT,400,"middle")
+        fig.text(x+149,y+5,"东",13,SOFT,400,"middle")
+        fig.dot(x,y,5,INK)
+        for p in q["offsets"]:
+            px,py=x+p["dx"]*122/4.8,y-p["dy"]*122/4.8
+            color=TEAL if p["feasible"] else colors.get(p["reason"],SOFT)
+            fig.put("<g><title>"+e(p["site"]+" · "+labels.get(p["reason"],p["reason"]))+"</title>")
+            if p["site"]==q["chosen"]:
+                fig.dot(px,py,11,"none",INK,2)
+            fig.dot(px,py,7.4,color,"#fff",1.2)
+            fig.put("</g>")
+        fig.text(x,517,"脱困路线通过 %d / %d"%(q["extra_passed"],q["extra"]),17,INK,600,"middle")
+        ending={"look":"执行补看","halt":"未继续移动","visit":"派发移动指令"}.get(q["action"],"未派发")
+        fig.text(x,547,ending,15,TEAL if q["intervention"] else SOFT,600,"middle")
+    chosen=any(p["site"]==q["chosen"] for q in examples for p in q["offsets"])
+    symbol="选中的脱困点带有深色外圈。" if chosen else "以上观测均未选中脱困点。"
+    fig.save(folder/"screening.svg","中心为当次观测位置。"+symbol+"图中使用导航估计坐标，没有实飞的路线不计入里程。")
+
+
 def render(data,ins,cases,source,folder):
     folder.mkdir(exist_ok=True,parents=True)
     effect(data,folder)
     paired(data,folder)
     failures(data,ins,folder)
     alignment(data,folder)
+    screening(ins,folder)
     timeline(data,source,folder)
     for item in cases:
         draw_case(data,item,folder)
