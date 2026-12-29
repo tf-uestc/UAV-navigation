@@ -321,9 +321,9 @@ def record(d,ins,p,out):
        "第 22 题正下方为斜屋面，未解锁放置不稳。根据历史起点下视深度，在北侧 2.25 米处从屋脊起飞，升到指定高度后按里程计归位。第 41 题在斜岩上起飞后，首次三组航向检查均失败。改为在地图注册前单次测量仿真机自身相对规定起点的偏移，用本地里程计归位。上述题目仍要通过相同的位置、朝向和碰撞检查。同一题的各组采用相同的起点归位规则，计分轨迹不作事后纠偏。并发统计按正式队列中的尝试计算，少数无模型联调同时占用过空闲槽位。",
        "第 48 题在解锁前无法稳定静置，在起点南侧 0.8 米、东侧 2.4 米找到平整的模拟起飞面。第 6 题在岩石旁静置不稳，改从起点东侧 0.7 米处升空。两者都在登记前按里程计归位。历史深度仅用于这些启动准备，未注入在线地图或模型请求。",
        "初始化调整发生在计分开始前。封存的飞行程序标识为 `"+d["audit"]["revision"]+"`。启动和调度辅助代码另记版本。已完成的有效失败从不因得分低而重跑。"])
-    if (out/"audit/shutdown.json").is_file():
-        shutdown=read(out/"audit/shutdown.json")
-        text.append(shutdown["summary"])
+    if (out/"audit/instance.json").is_file():
+        instance=read(out/"audit/instance.json")
+        text.append(instance["summary"])
     return text
 
 

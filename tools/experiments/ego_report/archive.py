@@ -20,7 +20,7 @@ FIXED = (
     "阅读指南.md", "综合研究报告.md", "交互式报告.html", "status/progress.md",
     "protocol/ego-plan.csv", "protocol/launch-surfaces.csv", "protocol/实验协议.md",
     "protocol/复现说明.md", "audit/clearance.json", "audit/frozen.json",
-    "audit/smoke-proof.json", "audit/release-scan.json", "audit/shutdown.json",
+    "audit/smoke-proof.json", "audit/release-scan.json", "audit/instance.json",
     "audit/verification.json", "bundles/checkpoint.json", "bundles/checkpoint.tar.xz",
     "bundles/masks.xz", "bundles/parts.json",
 )
