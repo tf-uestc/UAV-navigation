@@ -1,10 +1,16 @@
 import copy
+import tempfile
+from pathlib import Path
 import unittest
+
+import numpy as np
 
 from tools.experiments.ego_phase3 import cohort, measures
 from tools.experiments.ego_phase3.verify import check_sensors
 from tools.experiments.ego_phase3.first_view import initial, compare, first_observations, compare_inputs
 from tools.experiments.ego_phase3.cases import frame_requests
+from tools.experiments.ego_report.coverage import pack,compute
+from tools.experiments.ego_phase3.frontier_audit import examine
 
 
 class TestReadout(unittest.TestCase):
@@ -89,6 +95,28 @@ class TestReadout(unittest.TestCase):
         self.assertEqual(near["previous_target_shift_m"],3.25)
         measures.entry_review(row,[sample,dict(near,step="step-002")])
         self.assertEqual(row["stable_approaches_inside"],0)
+
+    def test_upper_grid_isolation_is_not_missing_observation(self):
+        with tempfile.TemporaryDirectory() as d:
+            f=Path(d)/"navigation-grid.npz"
+            seen=np.ones((201,201),np.uint8)
+            wall=np.zeros_like(seen)
+            wall[100,100]=1
+            known=np.zeros_like(seen)
+            def write():
+                np.savez_compressed(f,known=known,seen=seen,wall=wall,origin=[1,1],resolution=.5)
+                return pack(f,near=True)
+            record=write()
+            a,codes=examine(record)
+            self.assertEqual((len(codes),a["blocked_origin"],a["all_neighbor_flags"]),(625,1,1))
+            self.assertNotIn("local_wall",pack(f))
+            self.assertEqual(compute({"s":record}),compute({"s":pack(f)}))
+            known[100,101]=1
+            with self.assertRaises(ValueError):
+                examine(write())
+            wall.fill(0)
+            known.fill(1)
+            self.assertEqual(examine(write())[0]["open_neighbors"],4)
 
     def test_named_but_rejected_candidates(self):
         issue=dict(named_candidate=True,empty_landmarks_passes=True,has_target=True)

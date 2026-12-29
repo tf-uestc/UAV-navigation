@@ -113,6 +113,14 @@ async function main(){
     assert.equal(await page.locator('#'+k+' tbody tr').count(),6);
    }
    await shot('diagnosis');
+   await page.locator('#cellMaps').scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('#cellMaps svg').count(),4);
+   assert.equal(await page.locator('#emptyTable tbody tr').count(),4);
+   await shot('grid');
+   await page.uncheck('#clearance');
+   assert.equal(await page.locator('#clearanceColor').isVisible(),false);
+   await page.check('#clearance');
+   assert.equal(await page.locator('#clearanceColor').isVisible(),true);
    await show('audit');
    assert.equal(await page.locator('#selection tbody tr').count(),15);
    const all=await page.locator('main').textContent();

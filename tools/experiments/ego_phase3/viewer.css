@@ -1,4 +1,14 @@
 *{box-sizing:border-box}
+#cellMaps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:16px 0 8px}
+#cellMaps figure{min-width:0;margin:0}
+#cellMaps svg{display:block;width:100%;height:auto;border-radius:8px}
+#cellMaps p{font-size:13px;margin:6px 0}
+.cellKey{display:flex;flex-wrap:wrap;align-items:center;gap:7px 18px;font-size:13px}
+.cellKey i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:5px;border-radius:2px;background:#253d4a}
+.cellKey span:nth-child(3) i{background:#8dcdbb}.cellKey span:nth-child(4) i{background:#e5ebef}
+.cellKey #clearanceColor i{background:#ecba73}
+.cellKey label{margin-left:auto;cursor:pointer;font-weight:600}
+@media(max-width:800px){#cellMaps{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cellKey label{margin:0}}
 :root{--ink:#112e3b;--muted:#4c6574;--line:#dce6e9;--sea:#006e5d;--wash:#e2f4ed;--blue:#235f9e;--orange:#a44f11;--red:#a52639;--light:#f1f5f7;--soft:#fbfdfd}
 html{scroll-padding-top:97px}
 body{margin:0;background:#f0f4f4;color:var(--ink);font:15px/1.65 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}

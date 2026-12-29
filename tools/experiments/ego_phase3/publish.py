@@ -31,7 +31,7 @@ PUBLIC_FIELDS=("job_id","period","episode","name","arm","profile","prompt","sr",
 STEP_FIELDS=("job_id","episode","step","arm","capture_s","telemetry","n_choices","model_site","scores",
              "source","site","retry","plans","step_distance_m","net_progress_m","verified","issued",
              "first_site","proposal_target","proposal_calls","view","d0_m","predicted_range_m",
-             "previous_target_shift_m","invalid_fields")
+             "previous_target_shift_m","invalid_fields","open_neighbors")
 
 
 def pick(x,fields):
@@ -46,7 +46,7 @@ def payload(d,photos):
                        "previous_cny","total_cny"])
     return dict(order=ORDER,labels=figures.ARMS,colors=figures.COLORS,names=figures.NAMES,details=figures.DETAIL,
                 cases=choose(d),groups=d["groups"],tests=d["tests"],subsets=d["subsets"],selection=d["selection"],
-                initial=d["initial"]["totals"],agreement=d["initial"]["paired"],
+                initial=d["initial"]["totals"],agreement=d["initial"]["paired"],grids=d["grids"],
                 subjects=d["subjects"],tracks=d["tracks"],verification=v,ops=ops,photos=photos,
                 rows=[pick(r,PUBLIC_FIELDS) for r in d["rows"]],steps=[pick(s,STEP_FIELDS) for s in d["steps"]],
                 rejected=[pick(p,("job_id","time_s","reason","observer_enu")) for p in d["rejected"]],

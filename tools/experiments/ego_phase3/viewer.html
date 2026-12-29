@@ -77,6 +77,13 @@
 <p class="note">重复访问以距历史观察点 2.5 米内为准，含原地补看。探索效率为首帧后新增的可见网格面积除以飞行距离。费用由回执计量，包含模型主请求和复核，额外中断费用在验收页单列。</p></div>
 <div class="panel"><h2>模型没选，还是程序没接收</h2><div id="formatTable" class="scroll"></div>
 <p class="note">前四项按回复计数。最后两项按观察和回合计数。<button class="link" data-task="2" data-a="L1" data-b="F3">第 02 题</button>的 P1 加雷达组最后两条回复均已给出选点和目标框，但少了地标数组。离线补空数组只能证明可通过格式检查，不能算作已成功。</p></div>
+<div id="emptyExample" class="panel"><h2>第 37 题为什么没有候选点</h2>
+<p>四组的 12 次主观察都没有探索候选。上层从中心格出发，第一步只能向上、下、左、右移动。这四个相邻格均未通过 7 格净空筛选，因此搜索在起点就停止了。</p>
+<div class="cellKey"><span>第一帧 · 每格 0.5 米</span><span><i></i>障碍标记</span><span><i></i>有可见标志</span><span><i></i>未知</span><span id="clearanceColor"><i></i>净空不足</span>
+<label><input type="checkbox" id="clearance" checked>显示净空筛选</label></div>
+<div id="cellMaps"></div>
+<p class="note">圆圈标记中心，四个白点是第一步的选择。每幅图截取相同尺度的 12.5 米见方区域。净空标记来自原始地图计算，开关只控制显示。中心附近会预置可见标志，障碍像素也可能受深度投影影响。上层网格与 EGO 使用的局部地图不同。<button class="link" data-task="37" data-a="F1" data-b="L1">查看实际轨迹</button></p>
+<div class="scroll" id="emptyTable"></div><p class="note">下表统计所有发出模型提议请求的主观察。四邻不通指四个邻格都不能作为新路径的第一步。净空不足只统计空列表、四邻都有可见标志但均不能通行的观察。</p></div>
 <div class="panel"><h2>首次选点与目标方向</h2><div class="scroll" id="initialTable"></div>
 <p class="note">这是看到第 25 题表现后追加的离线诊断。以首帧实测位置平移到候选点，固定高度，距目标三维距离至少缩短 1 米算靠近，至少增加 1 米算远离。没有派发候选的观察不计为选中。绕行和获取新视角有时需要先远离。</p>
 <div id="matchTable" class="scroll"></div><p class="note">首次分歧指派发动作类别不同，或在可比候选集上选了不同点。接近已核实的目标与选择探索点分开计数。候选编号相同且对应相对位置均相差不超过 0.75 米才比较选点。首次已分歧的题目，无法把终局变化完全归因于局部规划。</p>

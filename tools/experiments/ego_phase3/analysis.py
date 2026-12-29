@@ -14,6 +14,7 @@ from tools.experiments.ego_report.metrics import decorate
 
 from .cohort import ARMS, PRIOR, TASKS
 from .first_view import first_observations, paired_inputs
+from .frontier_audit import analyze as inspect_grids
 from .measures import ORDER, contrasts, entry_review, factorial, format_review, motion_diagnostics, reliability, summarize
 from .verify import (FLIGHT, HISTORY, check_prior, check_smoke, replay_prompts, scene, trials,
                      verify_batch)
@@ -174,6 +175,7 @@ def build(dest,previous,dataset,partial=False):
         groups[k].update(reliability([r for r in live if r["arm"]==k],
                                      [r for r in faults if r["id"].startswith(k+"-")]))
     require(sum(groups[k]["unscored"] for k in ARMS)==len(faults),"missing interrupted jobs")
+    grids=inspect_grids(dest/"bundles"/"masks.xz",steps,groups)
     tests,all_pairs=contrasts(rows)
     paired_inputs(rows,{1:previous/"raw",3:f},tests,all_pairs)
     terms=factorial(rows)
@@ -193,7 +195,7 @@ def build(dest,previous,dataset,partial=False):
               setup_checked=sum(x["setup_checked"] for x in live),unique_tasks=len(subjects),
               evidence=[dict(file=p.name,sha256=file_hash(p),bytes=p.stat().st_size)
                         for p in sorted((dest/"bundles").glob("*")) if p.is_file()])
-    packet=dict(rows=rows,steps=steps,tracks=tracks,subjects=subjects,selection=selection,initial=initial,
+    packet=dict(rows=rows,steps=steps,tracks=tracks,subjects=subjects,selection=selection,initial=initial,grids=grids,
                 rejected=[x for x in plans if not x["ok"]],
                 groups=groups,tests=tests,subsets=subsets,effects=terms,ops=ops,verification=info,
                 failures=failures,contacts=contacts,diagnostics=diagnostics)

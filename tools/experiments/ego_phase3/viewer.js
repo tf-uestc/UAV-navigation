@@ -100,8 +100,26 @@ function matrix(){
  })]));
  $('explainMetric').textContent=title+'　'+note+' 当前 '+values.length+' 道题。绿底为成功，黄底为进入后失败，灰底为未进入，红底为碰撞。';
 }
+function maps(){
+ const filter=$('clearance').checked;
+ $('clearanceColor').hidden=!filter;
+ $('cellMaps').innerHTML=['F1','L1','F3','L3'].map(k=>{
+  const g=data.grids[k],paths=['','','',''];
+  [...g.cells].forEach((v,i)=>{paths[+v]+='M'+i%25+' '+Math.floor(i/25)+'h1v1h-1z'});
+  const fill=['#e5ebef',filter?'#ecba73':'#8dcdbb','#8dcdbb','#253d4a'];
+  const cells=paths.map((p,j)=>p?'<path d="'+p+'" fill="'+fill[j]+'"/>':'').join('');
+  const edges=[[12.5,11.5],[11.5,12.5],[13.5,12.5],[12.5,13.5]].map(([x,y])=>
+    '<circle cx="'+x+'" cy="'+y+'" r=".22" fill="white" stroke="#222" stroke-width=".08"/>').join('');
+  return '<figure><p>'+arm(k)+'</p><svg role="img" aria-label="'+esc(labels[k])+' 第 37 题首次局部网格" viewBox="0 0 25 25">'+
+   '<g shape-rendering="crispEdges">'+cells+'</g><circle cx="12.5" cy="12.5" r=".46" fill="none" stroke="#fff" stroke-width=".14"/>'+edges+
+   '</svg><p>可走邻格 '+g.open_neighbors+' / 4 · 全图可走 '+fmt(g.known_cells)+' 格</p></figure>';
+ }).join('');
+}
 function diagnosis(){
  const columns=(keys,headers,build)=>table(headers,keys.map(k=>[arm(k),...build(G[k])]));
+ maps();$('clearance').onchange=maps;
+ $('emptyTable').innerHTML=columns(['F1','L1','F3','L3'],['方案','主观察','空列表','四邻不通','空列表且四邻不通','其中净空不足','空列表且中心标为障碍'],
+  g=>[g.grids_checked,g.empty_lists,g.isolated,g.empty_isolated,g.empty_clearance_block,g.empty_center_wall]);
  $('initialTable').innerHTML=table(['方案','主观察','有靠近候选','派发候选','选最大增益','选靠近方向','选远离方向','有近选远'],
    ['F1','L1','F3','L3'].map(k=>{const r=data.initial[k];return [arm(k),r.n,r.exists_closer,r.compared,r.highest_gain,r.chosen_closer,r.chosen_farther,r.candidate_gap]}));
  $('formatTable').innerHTML=columns(order,['方案','提议未通过','已写合法选点编号','只缺地标数组','其中含目标','两次只缺地标','格式终止回合'],
