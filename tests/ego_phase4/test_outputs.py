@@ -13,6 +13,29 @@ from tools.experiments.ego_report.archive import packet
 
 
 class PublicationTests(TestCase):
+    def test_full_list_of_retained_and_lost_pairs_uses_failure_side(self):
+        from tools.experiments.ego_phase4.report import paired_changes, planner_followup
+        rows=[]
+        tests=[]
+        for before, after, wins in (("P3","F3",False),("P1","L1",True)):
+            tests.append(dict(phase="new36",base=before,arm=after,lost=[] if wins else [3],
+                              gained=[3] if wins else [],avoided_planner_end=[3] if wins else []))
+            for arm, good in ((before,not wins),(after,wins)):
+                rows.append(dict(episode=3,arm=arm,name="SwimRing",sr=int(good),detail="stop" if good
+                                 else "planner_timeout" if arm==before else "no_site",planner_end=int(not good
+                                 and arm==before),closest_m=6 if good else 26,dts=9 if good else 40,path_m=50,
+                                 no_site_origin="empty_list" if arm=="F3" else None))
+        d=dict(rows=rows,tests=tests)
+        body=paired_changes(d)
+        self.assertEqual(body.count("case-03.svg"),2)
+        self.assertEqual(body.count("| 26.0 | 40.0 |"),2)
+        self.assertIn("末次候选为空",body)
+        self.assertIn("规划超时",body)
+        self.assertIn("成功 1 题",planner_followup(d,"P1","L1"))
+        rows[1]["sr"]=1
+        with self.assertRaises(ValueError):
+            paired_changes(d)
+
     def test_archive_design(self):
         self.assertEqual(len(archive.EXPECTED), 72)
         self.assertEqual(len(archive.ALL_IDS), 204)
@@ -79,3 +102,19 @@ class PublicationTests(TestCase):
             frontiers.examine(dict(example, total_known=0))
         with self.assertRaises(ValueError):
             frontiers.examine(dict(example, local_known=""))
+
+    def test_unseen_or_wall_isolation_are_distinct(self):
+        def encode(a):
+            return base64.b64encode(np.packbits(a).tobytes()).decode("ascii")
+        for observed in (0, 1):
+            wall = np.zeros((25, 25), np.uint8)
+            wall[12, 13] = observed
+            row = dict(size=201, res=.5, bits=encode(np.full(40401, observed, np.uint8)),
+                       observed=40401*observed, local_wall=encode(wall), total_wall=observed,
+                       local_known=encode(np.zeros(625, np.uint8)), total_known=0)
+            meta, codes = frontiers.examine(row)
+            self.assertEqual(meta["blocked_origin"], 1)
+            self.assertEqual(meta["all_neighbor_flags"], observed)
+            self.assertEqual(meta["near_wall"], observed)
+            self.assertEqual(codes[12*25+13], "3" if observed else "0")
+            self.assertEqual(codes[12*25+11], "1" if observed else "0")

@@ -20,6 +20,7 @@ const esc=x=>String(x==null?"—":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 const rFor=(arm,i)=>dict[arm+"-"+number(i)];
 const name=i=>subjects[d.subjects[i].name]||d.subjects[i].name;
 const reason=r=>r.sr?"成功":(fates[r.detail]||r.detail||r.reason);
+const outcome=r=>({empty_list:"无候选点",uncertain:"声明不确定",low_score:"候选评分过低"}[r.no_site_origin]||reason(r));
 const timefmt=seconds=>Math.floor(seconds/60)+"′"+number(Math.floor(seconds%60))+"″";
 const opt=(v,label)=>'<option value="'+esc(v)+'">'+esc(label)+'</option>';
 const list=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
@@ -56,7 +57,22 @@ function reset(){
  const focus=ids.find(i=>kind(pair(i))==="left"||kind(pair(i))==="right");
  id=focus??ids[0];overall();renderMatrix();route();diagnosis();
 }
+function parentsForScope(){
+ const tests=d.tests.filter(t=>t.phase===group&&((t.base==="P3"&&t.arm==="F3")||(t.base==="P1"&&t.arm==="L1")));
+ const box=$("parents");
+ box.hidden=tests.length!==2;
+ if(box.hidden){box.innerHTML="";return}
+ const gs=d.groups[group];
+ function link(t,key,count){
+  return count?'<button type="button" data-change="'+key+'" data-arm="'+t.arm+'" class="textbtn" aria-label="'+names[t.arm]+(key==="left"?"由胜转败":"由败转胜")+count+' 题">'+count+' 题</button>':"0 题";
+ }
+ box.innerHTML='<h3>比第一阶段多做对了几题？</h3><div class="scroll">'+list(["同题对照","成功数","净变化","维持成功","由败转胜","由胜转败","规划终止"],tests.map(t=>{
+  const p=gs[t.base],q=gs[t.arm],change=q.success-p.success;
+  return [names[t.base]+" → "+names[t.arm],p.success+" → "+q.success,(change>0?"+":"")+change+" 题",t.both_success+" 题",link(t,"right",t.wins),link(t,"left",t.losses),p.planner_end+" → "+q.planner_end];
+ }))+'</div><p class="muted">点击变化题数，左侧切到原方案，右侧切到修复组，只列出对应的题目。每个配置每题只飞一次，跨阶段变化可能同时受到规划、传感器、回复校验和采样波动影响。</p>';
+}
 function overall(){
+ parentsForScope();
  const ids=d.scopes[group], gs=d.groups[group], x=gs[a], y=gs[b];
  $("score").innerHTML=[a,b].map((arm,j)=>{
   const g=gs[arm];
@@ -83,7 +99,7 @@ function renderMatrix(){
  });
  $("cells").innerHTML=visible.map(i=>'<button class="cell '+kind(pair(i))+(id===i?" chosen":"")+'" aria-label="'+esc(number(i)+" "+name(i)+"，"+pair(i).map(reason).join("，"))+'" title="'+esc(name(i)+" · "+pair(i).map(reason).join(" / "))+'" type="button" data-id="'+i+'">'+number(i)+'</button>').join("");
  $("count").textContent=visible.length+" / "+ids.length+" 题"+(visible.length?"":"，本筛选没有匹配任务");
- $("episodes").innerHTML=list(["编号","目标",names[a],names[b],"左侧 SPL","右侧 SPL","左侧路径 m","右侧路径 m"],visible.map(i=>{const p=pair(i);return [jobButton(i),esc(name(i)),...p.map(x=>esc(reason(x))),...p.map(x=>pc(x.spl)),...p.map(x=>num(x.path_m))]}));
+ $("episodes").innerHTML=list(["编号","目标",names[a],names[b],"左侧 SPL","右侧 SPL","左侧路径 m","右侧路径 m"],visible.map(i=>{const p=pair(i);return [jobButton(i),esc(name(i)),...p.map(x=>esc(outcome(x))),...p.map(x=>pc(x.spl)),...p.map(x=>num(x.path_m))]}));
  $("task").innerHTML=ids.map(i=>opt(i,number(i)+" · "+name(i))).join("");$("task").value=id;
  $("cases").innerHTML=d.cases.filter(c=>ids.includes(c.episode)).map(c=>'<button data-id="'+c.episode+'" type="button" class="'+(id===c.episode?"active":"")+'">'+number(c.episode)+"　"+esc(c.label)+'</button>').join("");
 }
@@ -95,6 +111,30 @@ function pointAt(path,t){
  if(k===0)return path[0];
  const v=path[k-1], w=path[k],q=(t-v[0])/(w[0]-v[0]);
  return v.map((z,i)=>z+(w[i]-z)*q);
+}
+// Local visual map at the time of the proposal. Never infer full-scene reachability.
+function inspectGrid(observations){
+ const box=$("localGrid");
+ const entries=observations.map(({s,r})=>({s,r,v:d.grids[r.job_id+":"+s.step]})).filter(x=>x.v);
+ box.hidden=!entries.length;
+ box.innerHTML="";
+ if(!entries.length)return;
+ box.innerHTML='<h3>没有候选点时，第一步能往哪里走？</h3><div class="grid-inspect"><svg id="patch" viewBox="0 0 250 250" role="img"></svg><div><label>选择一次候选点为空的观察<select id="gridStep">'+entries.map(({r,s},i)=>opt(i,names[r.arm]+" · "+s.step.slice(-3)+" · "+timefmt(s.capture_s))).join("")+'</select></label><b id="gridFact"></b><div class="legend">'+["未知","已标记但不可走","可通行","视觉障碍"].map((label,i)=>badge("map"+i,label)).join("")+'</div><p>圆点是无人机，方框圈出上下左右四个邻格。上北下南，每格 0.5 米。候选生成器只能经可通行的邻格向外搜索。</p><p id="gridWhy" class="muted"></p><p class="muted">只显示上层视觉地图的中心 25 × 25 格。EGO 使用单独的三维局部地图。</p><button type="button" id="gridTime">定位到拍摄时刻</button></div></div>';
+ const field=$("gridStep");
+ function show(){
+   const {v,s}=entries[+field.value];
+   const paths=["","","",""];
+   for(let i=0;i<v.cells.length;i++)paths[+v.cells[i]]+="M"+(i%25)*10+" "+Math.floor(i/25)*10+"h10v10h-10z";
+   const label="第一步有 "+v.open_neighbors+" / 4 个方向可走";
+   const svg=$("patch");
+   svg.setAttribute("aria-label",label);
+   svg.innerHTML=paths.map((p,i)=>p?'<path stroke="#fff" stroke-opacity=".42" stroke-width=".5" fill="'+["#e1e8ec","#fac58a","#6dc8b9","#203a4e"][i]+'" d="'+p+'"/>':"").join("")+
+    '<path d="M120 110h10v10h-10zM110 120h10v10h-10zM130 120h10v10h-10zM120 130h10v10h-10z" stroke="#843050" stroke-width="1.8" fill="none"/><circle cx="125" cy="125" r="4.5" stroke="white" stroke-width="1.5" fill="#843050"/>';
+   $("gridFact").textContent=label;
+   $("gridWhy").textContent=v.blocked_origin?(v.all_neighbor_flags?"四个邻格均已标记，但都未达到距障碍至少 7 格的净空条件。搜索无法离开中心。":"四个邻格都不可走，至少一个邻格缺少覆盖标记。搜索无法离开中心。"):"第一步存在通路。还需结合后续连通性、候选距离、历史访问和观察收益检查空列表原因。";
+   $("gridTime").onclick=()=>{stop();$("time").value=s.capture_s;paint();$("routes").scrollIntoView()};
+ }
+ field.onchange=show;show();
 }
 function route(){
  stop();const rows=pair(id),subject=d.subjects[id],target=subject.target[0];
@@ -112,11 +152,12 @@ function route(){
  frame={map,wall,scale,target,top};
  $("time").max=Math.ceil(wall*10)/10;$("time").value=$("time").max;
  $("trackLegend").innerHTML=badge("left",names[a])+badge("right",names[b])+badge("both","目标 · 半径 20 m");
- const details=rows.map((r,j)=>'<div class="light-'+(j?'r':'l')+'"><div class="who"><h3 class="'+(j?"r":"l")+'">'+esc(names[r.arm])+'</h3><b>'+esc(reason(r))+'</b></div><small>'+periodLabel(r)+'</small>'+
+ const details=rows.map((r,j)=>'<div class="light-'+(j?'r':'l')+'"><div class="who"><h3 class="'+(j?"r":"l")+'">'+esc(names[r.arm])+'</h3><b>'+esc(outcome(r))+'</b></div><small>'+periodLabel(r)+'</small>'+
  mini([["最近距离",num(r.closest_m)+" m"],["终点距离",num(r.dts)+" m"],["SPL",pc(r.spl)],["路径",num(r.path_m)+" m"],["未知区拒绝",r.unknown_plans+" 次"],["模型调用",r.vlm_calls+" 次"]])+
  '<p>'+esc(r.start_inside?"起点已在评测区。":r.osr?"飞行中曾进入评测区。":"全程未进入评测区。")+(r.over?"触及预算上限。":"")+'</p><p class="muted" id="current'+j+'"></p></div>').join("");
  $("readout").innerHTML=details+'<p class="muted">俯视图的圆为水平投影。评测使用三维距离，垂直方向也影响判定。两次飞行按各自起飞后的计分时间对齐。</p>';
  const selected=rows.flatMap((r,j)=>(d.steps[r.job_id]||[]).map(s=>({s,j,r}))).sort((x,y)=>x.s.capture_s-y.s.capture_s);
+ inspectGrid(selected);
  $("decisionTable").innerHTML=list(["时间","方案","观察点","航点数","模型选点","最高分","声明不确定","实际来源","实际动作","已移动","距目标","复核通过","选点请求"],selected.map(({s,j,r})=>{
    let site=s.model_site||"—";
    const val=(s.scores||{})[site];if(val!=null)site+=" · "+num(val,2);
@@ -192,6 +233,11 @@ function diagnosis(){
    $("fates").innerHTML+='<h3 style="margin-top:20px">无选点终止时，模型看到了什么</h3><div class="scroll">'+list(["末次提议状态",names[a],names[b]],
     [["候选列表为空","empty_list"],["有候选但声明不确定","uncertain"],["其余最高分低于 0.4","low_score"],["其他","other"],["未提议","no_proposal"]].map(([label,k])=>[label,gs[a].no_site_origins[k]||0,gs[b].no_site_origins[k]||0]))+'</div><p class="muted">模型给出编号后，P3 还会检查评分和不确定性。各行互斥，先检查候选是否为空，再看不确定标志，最后看最高分。</p>';
  }
+ const gridIds=ids.filter(i=>pair(i).some(r=>(d.steps[r.job_id]||[]).some(s=>d.grids[r.job_id+":"+s.step])));
+ if(gridIds.length){
+  const entries=gridIds.flatMap(i=>pair(i).flatMap(r=>(d.steps[r.job_id]||[]).map(s=>d.grids[r.job_id+":"+s.step]).filter(Boolean)));
+  $("fates").innerHTML+='<h3 style="margin-top:20px">哪些任务连第一步也走不出去？</h3><p>当前所选方案中，第四阶段有 '+entries.length+' 次观察没有候选航点，其中 '+entries.filter(x=>x.blocked_origin).length+' 次在当前位置周围找不到可通行邻格。计数包括补看，同一回合可能出现多次。点题号查看当时的视觉地图。</p><div class="grid-links" id="gridLinks">'+gridIds.map(jobButton).join("")+'</div>';
+ }
  const lidar=gs.L1;
  $("lidar").innerHTML='<h3>雷达在哪里起作用</h3><p>激光点云与深度图一起更新 EGO 的局部障碍地图，影响轨迹碰撞检查和重规划。上层探索仍按原有视觉栅格生成候选点，模型也没有直接读取雷达点云。</p>'+
   (lidar?mini([["参与融合",lidar.n+" 回合"],["融合扫描",Number(lidar.fused).toLocaleString("zh-CN")],["融合点数",num(lidar.points_fused/1e4,1)+" 万"],["未知区拒绝",lidar.unknown_plans_total+" 次"]]):"")+
@@ -208,6 +254,12 @@ function download(){
  const link=document.createElement("a");link.href=url;link.download="CabinLake-"+(pre?"history-":"")+group+"-"+a+"-"+b+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 $("scopes").onclick=e=>{if(e.target.dataset.scope)setScope(e.target.dataset.scope)};
+$("parents").onclick=e=>{
+ const {change,arm}=e.target.dataset;if(!change)return;
+ a=arm==="L1"?"P1":"P3";b=arm;reset();
+ $("filter").value=change;$("filter").onchange();
+ $("episodes").closest("details").open=true;$("matrix").scrollIntoView();
+};
 $("left").onchange=e=>{const next=e.target.value;if(next===b)b=a;a=next;reset()};
 $("right").onchange=e=>{const next=e.target.value;if(next===a)a=b;b=next;reset()};
 $("swap").onclick=()=>{[a,b]=[b,a];const k=id;reset();id=k;renderMatrix();route()};
@@ -219,6 +271,9 @@ $("next").onclick=()=>walk(1);$("prev").onclick=()=>walk(-1);
 document.addEventListener("click",e=>{
  const btn=e.target.closest("button[data-id]");if(!btn)return;
  const i=+btn.dataset.id;
+ if(btn.closest("#gridLinks")){
+  $("filter").value="all";clickTask(i,false);$("localGrid").scrollIntoView();return;
+ }
  if(!d.scopes[group].includes(i))setScope(hard.has(i)?"old15":"new36");
  if(btn.closest("#schema")){a="F3";b="L1";reset()}
  if(!visible.includes(i))$("filter").value="all";clickTask(i);

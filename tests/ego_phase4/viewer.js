@@ -41,6 +41,7 @@ async function main(){
    const [dl]=await Promise.all([page.waitForEvent("download"),page.click("#download")]);
    assert.equal(fs.readFileSync(await dl.path(),"utf8").trim().split("\n").length,73);
    const viewed=new Set();
+   let gridSteps=0;
    for(const [scope,count] of [["new36",36],["old15",15],["mixed51",51]]){
     await page.click('button[data-scope="'+scope+'"]');
     assert.equal(await page.locator(".cell").count(),count);
@@ -48,9 +49,24 @@ async function main(){
     await page.click("#swap");
     await page.click("#swap");
     await check();
-    for(const filter of ["change","both","neither","plan","inside","relief","all"]){
+    for(const filter of ["change","left","right","both","neither","plan","inside","relief","all"]){
      await page.selectOption("#filter",filter);
      await check();
+    }
+    if(!pre){
+     assert(await page.locator("#parents").isVisible());
+     const buttons=page.locator("#parents button");
+     for(let j=0;j<await buttons.count();j++){
+      const button=buttons.nth(j),which=await button.getAttribute("data-change");
+      const expected=parseInt(await button.textContent());
+      await button.click();
+      assert.equal(await page.locator("#cells .cell").count(),expected);
+      assert.equal(await page.locator("#cells ."+which).count(),expected);
+      assert.equal(await page.locator("#filter").inputValue(),which);
+      await check();
+     }
+     await page.selectOption("#filter","all");
+     await page.locator("#episodes").evaluate(el=>{el.closest("details").open=false});
     }
     const result=await page.evaluate(()=>{
      const seen=[],available=[...document.querySelectorAll("#left option")].map(o=>o.value);
@@ -98,9 +114,35 @@ async function main(){
     }
     assert.equal(images,reportState.photos);
     await shot("case");
+    const expected=await page.evaluate(()=>Object.keys(JSON.parse(document.getElementById("records").textContent).grids).length);
+    const links=page.locator("#gridLinks button");
+    assert((await links.count())>0&&expected>0);
+    for(let i=0;i<await links.count();i++){
+     await links.nth(i).click();
+     assert(await page.locator("#localGrid").isVisible());
+     for(const value of await page.locator("#gridStep option").evaluateAll(options=>options.map(o=>o.value))){
+      await page.selectOption("#gridStep",value);
+      await check();
+      const state=await page.evaluate(()=>{
+       const counts=document.getElementById("patch").querySelectorAll("path[d]");
+       const cells=[...counts].slice(0,-1).reduce((n,path)=>n+path.getAttribute("d").split("M").length-1,0);
+       return [cells,document.getElementById("gridFact").textContent];
+      });
+      assert.equal(state[0],625);
+      assert.match(state[1],/[0-4] \/ 4/);
+      gridSteps++;
+     }
+    }
+    assert.equal(gridSteps,expected);
+    await page.locator("#localGrid").evaluate(el=>el.scrollIntoView());
+    await shot("grid");
+    await page.click("#gridTime");
+    await page.click('button[data-scope="old15"]');
+    assert(!await page.locator("#localGrid").isVisible());
+    assert.equal(await links.count(),0);
    }
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-   report.push({width,viewed:viewed.size,images:reportState.photos,cases,errors,external});
+   report.push({width,viewed:viewed.size,images:reportState.photos,cases,gridSteps,errors,external});
    await page.close();
   }
   console.log(JSON.stringify(report));

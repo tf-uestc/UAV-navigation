@@ -113,6 +113,14 @@ output{font-size:13px;text-align:right;min-width:86px}
 .readout .mini b{font-size:16px}
 .readout .mini small{font-size:12px}
 #decisionTable{margin-top:12px}
+.grid-inspect{display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr);gap:22px;align-items:center}
+.grid-inspect svg{width:100%;max-width:250px;display:block;justify-self:center;border:1px solid var(--line);border-radius:10px}
+.grid-inspect .legend,.grid-inspect p,.grid-inspect button{margin-top:10px}
+.grid-inspect label{margin:0 0 10px;width:fit-content;max-width:100%}
+.grid-inspect select{min-width:0}
+.grid-inspect .legend i{border:1px solid #122f4022}
+.map0{background:#e1e8ec}.map1{background:#fac58a}.map2{background:#6dc8b9}.map3{background:#203a4e}
+.grid-links{display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px;margin-top:10px}
 #photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 figure{margin:0}figure img{display:block;width:100%;border-radius:8px}
 figcaption{font-size:13px;margin-top:7px}
@@ -132,6 +140,7 @@ footer{font-size:13px;color:var(--sub);padding:6px 0 36px;flex-wrap:wrap}
 .tabs button{padding:9px 13px}
 }
 @media(max-width:600px){
+.grid-inspect{grid-template-columns:1fr;gap:14px}
 html{scroll-padding-top:82px}
 body{font-size:14px}
 .wrap{width:92%}

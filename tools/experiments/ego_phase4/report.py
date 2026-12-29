@@ -73,6 +73,40 @@ def totals(d, scope):
                   for k in ARMS for g in [groups[k]]])
 
 
+def paired_changes(d):
+    """Show all changes in success, not a hand-picked subset of the wins."""
+    index = {(x["episode"],x["arm"]):x for x in d["rows"]}
+    rows = []
+    for parent,arm in (("P3","F3"),("P1","L1")):
+        t = find(d,"new36",parent,arm)
+        for label,ids in (("由胜转败",t["lost"]),("由败转胜",t["gained"])):
+            for i in ids:
+                left,right = index[i,parent],index[i,arm]
+                require((right["sr"]-left["sr"]) == (1 if label=="由败转胜" else -1),
+                        "wrong direction of paired change")
+                lost = left if left["sr"]==0 else right
+                cause = {"empty_list":"末次候选为空","uncertain":"有候选，声明不确定",
+                         "low_score":"有候选，评分偏低"}.get(lost.get("no_site_origin"),reason(lost))
+                rows.append([NAME[arm],f'[{i:02d}](plots/case-{i:02d}.svg)',right["name"],label,
+                             cause,fmt(lost["closest_m"]),fmt(lost["dts"]),fmt(lost["path_m"])])
+    if not rows:
+        return "两组与原版本相比，每道题的成败都保持一致。"
+    return table(["修复组","题号","目标","相对原版","失败侧终局","最近距 m","终距 m","航程 m"],rows)
+
+
+def planner_followup(d,base,arm):
+    study = find(d,"new36",base,arm)
+    avoided = set(study["avoided_planner_end"])
+    subset = [x for x in d["rows"] if x["episode"] in avoided and x["arm"]==arm]
+    require(len(subset)==len(avoided) and not any(x["planner_end"] for x in subset),
+            "unmatched planner outcome")
+    if not subset:
+        return "本次没有从规划终止转为其他终局的任务。"
+    reasons = Counter(reason(x) for x in subset)
+    summary = "、".join(f'{label} {n} 题' for label,n in sorted(reasons.items(),key=lambda x:(-x[1],x[0])))
+    return f'原先因规划而结束、本次避开该终局的有 {len(avoided)} 题。按本次终局分为{summary}。'
+
+
 def report(d, cases, public):
     g = joined(d, "new36")
     f, l = g["F3"], g["L1"]
@@ -89,6 +123,9 @@ def report(d, cases, public):
         "## 先读结论",
         f'在剩余 36 个任务上，**P3 修复版成功 {f["success"]}/36，P1 修复加雷达成功 {l["success"]}/36**。'
         f'{rank(d,"new36")}两组 SPL 分别为 {pct(f["spl"])} 和 {pct(l["spl"])}，碰撞分别为 {f["collisions"]} 和 {l["collisions"]} 次。',
+        f'与第一阶段同题比较，P3 从 {g["P3"]["success"]} 题变为 {f["success"]} 题，P1 从 {g["P1"]["success"]} 题变为 {l["success"]} 题。'
+        f'P3 的规划终止从 {g["P3"]["planner_end"]} 题变为 {f["planner_end"]} 题，里程耗尽从 {g["P3"]["distance_end_total"]} 题变为 {f["distance_end_total"]} 题。'
+        "评估修复效果时，还要追踪避开规划失败后能否找到目标并及时停止。",
         f'把第三阶段已经飞过的 15 题合进来，P3 修复版为 {all51["F3"]["success"]}/51，P1 修复加雷达为 {all51["L1"]["success"]}/51。'
         f'{rank(d,"mixed51")}合计混用了两版回复校验。主要对照仍看新增 36 题。',
         f'两组共同成功 {t["both_success"]} 题、共同失败 {t["both_fail"]} 题。P3 修复版独赢 {t["losses"]} 题，P1 修复加雷达独赢 {t["wins"]} 题。'
@@ -102,7 +139,7 @@ def report(d, cases, public):
         "实际停止依据来自机载估计。当前确认目标的估距需在 12 米内，且与上一次连续确认的位置相差不超过 3.25 米。评分采用目标真值，控制器只使用观测。评测的 20 米范围没有传入决策或规划。",
         "## 2　新增 36 题",
         totals(d, "new36"),
-        f'以右侧的 P1 修复加雷达减去 P3 修复版，SR 差 {delta(t["delta_sr"])} 个百分点，同题自助法 95% 区间为 {interval(t["sr_ci"])} 个百分点。'
+        f'以 P1 修复加雷达减去 P3 修复版，SR 差 {delta(t["delta_sr"])} 个百分点，同题自助法 95% 区间为 {interval(t["sr_ci"])} 个百分点。'
         f'按目标类别整组重抽样时为 {interval(t["cluster_sr_ci"])} 个百分点。SPL 差 {delta(t["delta_spl"])} 个百分点，区间为 {interval(t["spl_ci"])} 个百分点。',
         "自助法固定种子 42，重抽样 20,000 次。区间描述这组任务的取样波动，没有估计同一任务反复飞行的随机性。只对新增 36 题的主比较给出显著性检验。跨阶段与合计差值仅作描述。",
         f'仅 P3 修复版成功的题号为 {listing(t["lost"])}。仅 P1 修复加雷达成功的题号为 {listing(t["gained"])}。',
@@ -118,8 +155,11 @@ def report(d, cases, public):
     for a, b in (("P3","F3"),("P1","L1")):
         q = find(d,"new36",a,b)
         points.append(f'**{NAME[a]} → {NAME[b]}**　新增成功题号为 {listing(q["gained"])}，原本成功而本次未成的题号为 {listing(q["lost"])}。'
-                      f'原先因规划而结束、本次避开该终局的有 {len(q["avoided_planner_end"])} 题，其中 {len(q["avoided_and_succeeded"])} 题最终成功。')
+                      +planner_followup(d,a,b))
     points.extend([
+        "### 新增 36 题中所有成败互换的任务",
+        "点题号查看四条实际轨迹。距离列只展示失败的那一次，便于区分全程未接近目标、进入后离开和停止位置偏差。由胜转败时看修复组，由败转胜时看原版。",
+        paired_changes(d),
         "## 3　拆开看失败原因",
         table(["方案","起点在圈内","圈外起飞成功","全程未进圈","进圈未成功","规划终止","里程耗尽","格式终止","预算超限"],
              [[NAME[k], z["start_inside"], f'{z["outside_success"]}/{z["outside_starts"]}',z["unreached"],
@@ -143,6 +183,9 @@ def report(d, cases, public):
         "点云更新 EGO 局部障碍地图，参与轨迹检查和重规划。上层候选生成仍由视觉栅格驱动，VLM 不直接读取点云。",
         f'上层检查到 P3 修复版 {f.get("empty_lists",0)} 次、P1 修复加雷达 {l.get("empty_lists",0)} 次候选列表为空，其中当前位置上下左右均无可走邻格的分别为 {f.get("empty_isolated",0)}、{l.get("empty_isolated",0)} 次。'
         "没有候选与有候选却未选出是两类问题。重复访问以水平 2.5 米内再次观察计，新增覆盖为首帧后新增面积除以飞行里程。",
+        f'其中四个邻格都有覆盖标记、却都被净空条件排除的观察分别为 {f.get("empty_clearance_block",0)}、{l.get("empty_clearance_block",0)} 次。'
+        "候选程序在 0.5 米栅格上按上下左右搜索，第一步要求邻格有覆盖标记，且与障碍相距至少 7 格。覆盖标记包含起点附近的初始化区域，不能视作传感器对空旷程度的保证。若没有一个邻格通过，上层就无法向外搜索。"
+        "这些数字按观察计数，包含同一回合里的补看。交互报告中点开“未完成的原因”下方的题号，可以查看每次列表为空时的局部栅格和对应的飞行时刻。",
         "单独看雷达，应回到第三阶段同提示配对。P1 修复从 1/15 变为 3/15，P3 修复从 4/15 变为 2/15。P3 的未知区拒绝由 71/894 降到 30/726，成功数仍下降。局部可规划与任务最终成功需要分开评估。",
         "## 5　选点、纠错与地标字段",
         table(["方案","有候选观察","首次有效率","重试次数","重试有效率","最终有效率","直接移动","评分移动","补看","目标复核调用"],
