@@ -54,7 +54,7 @@ def synopsis(d):
     strongest=max(g[k]["success"] for k in HEADS)
     leaders=[k for k in HEADS if g[k]["success"]==strongest]
     names="、".join(ARMS[k] for k in leaders)
-    top=f'这 15 题中，{names}'+("并列第一" if len(leaders)>1 else "成功最多")+f'，成功 {strongest} 题。'
+    top=f'{names}'+("并列领先" if len(leaders)>1 else "领先")+f'，完成 {strongest}/15 题（{strongest/15:.2%}）。'
     changed=(f'加雷达后，P1 从 {g["F1"]["success"]} 题变为 {g["L1"]["success"]} 题，'
              f'P3 从 {g["F3"]["success"]} 题变为 {g["L3"]["success"]} 题。')
     evidence=("两项雷达比较经校正后均未达到 0.05 显著性水平。"
@@ -65,6 +65,8 @@ def synopsis(d):
     hist=("P1","P3")
     depth=("F1","F3")
     laser=("L1","L3")
+    if total(depth,"success")==total(laser,"success"):
+        changed=f'合并两种提示统计，纯深度和加雷达各成功 {total(laser,"success")}/30 回合。'
     def rate(arms):
         return pct(total(arms,"unknown_plans_total")/total(arms,"plans_total"),2)
     first=(f'原 P1 与 P3 在同题上共 {total(hist,"planner_end")} 次因规划问题中止，'

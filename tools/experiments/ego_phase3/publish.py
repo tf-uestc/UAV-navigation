@@ -46,6 +46,7 @@ def payload(d,photos):
                        "previous_cny","total_cny"])
     return dict(order=ORDER,labels=figures.ARMS,colors=figures.COLORS,names=figures.NAMES,details=figures.DETAIL,
                 cases=choose(d),groups=d["groups"],tests=d["tests"],subsets=d["subsets"],selection=d["selection"],
+                history=d["history"],
                 initial=d["initial"]["totals"],agreement=d["initial"]["paired"],grids=d["grids"],
                 subjects=d["subjects"],tracks=d["tracks"],verification=v,ops=ops,photos=photos,
                 rows=[pick(r,PUBLIC_FIELDS) for r in d["rows"]],steps=[pick(s,STEP_FIELDS) for s in d["steps"]],
@@ -143,7 +144,18 @@ def save(root,public=None):
                 else:
                     shutil.copyfile(local/dst.name,dst)
         target=base/("index.html" if release else "交互式报告.html")
-        html(payload(d,[] if release else photos),target)
+        sections=[]
+        for paragraph in discussion.splitlines():
+            paragraph=paragraph.strip()
+            if not paragraph:
+                continue
+            if paragraph.startswith("**") and paragraph.endswith("**"):
+                sections.append(dict(title=paragraph[2:-2],body=[]))
+            else:
+                if not sections:
+                    sections.append(dict(title="如何选下一轮对照",body=[]))
+                sections[-1]["body"].append(paragraph.replace("**",""))
+        html(dict(payload(d,[] if release else photos),discussion=sections),target)
         (base/("研究报告.md" if release else "综合研究报告.md")).write_text(report(d,discussion,release),encoding="utf8")
         (base/("README.md" if release else "阅读指南.md")).write_text(guide(d,release),encoding="utf8")
         print("published" if release else "local",target.name,target.stat().st_size,"bytes",file_hash(target))

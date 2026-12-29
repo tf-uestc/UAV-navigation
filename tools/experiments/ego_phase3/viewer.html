@@ -20,7 +20,7 @@
 <div><div class="label">连续导航实验　/　15 道历史故障题</div>
 <h1>规划修复与激光雷达</h1>
 <div id="lead" class="lead"></div>
-<div class="meta"><span>15 题 × 4 组</span><span>30 条同题旧记录</span><span>三路动态并发</span></div>
+<div class="meta"><span>15 题 × 4 组</span><span>30 条同题旧记录</span><span>动态并发，最多 3 路</span></div>
 </div><aside class="heroAside" id="effect"></aside>
 </div>
 <div class="guide"><div><strong>先看提示策略</strong><p>P1 优化首次提示，并按错误原因重试。P3 在此基础上为候选航点打分，判断是否需要补看。</p></div>
@@ -34,6 +34,13 @@
 </div>
 <div class="sectiontitle"><h2>哪项变化更值得关注</h2><a href="#pairs">查看逐题得失 →</a></div>
 <div id="findings" class="cards"></div>
+<details id="historyRecap" class="panel"><summary>回顾前两阶段与离散基线　·　每组全部 51 题</summary>
+<p>第一阶段从三种提示方案中选出 P1，第二阶段直接复用它做 B0 对照，比较拒选回退与终止前接管。共 255 个新回合，另参考历史离散 A4。上面的第三阶段只选 15 道故障题，样本不同，不能直接相减。</p>
+<div class="scroll" id="historyTable"></div></details>
+<div class="panel" id="discussion"><h2>雷达在这次实验中做了什么</h2>
+<p>模型用相机画面、任务描述和上层探索地图选择观察点。EGO 再根据局部障碍规划飞行轨迹。雷达点云只在第二步与前向深度融合，不直接生成上层候选点，也不参与目标识别或停止判断。</p>
+<div class="choices"><button data-task="2" data-a="F3" data-b="L3">02 找船 · 终点受阻</button><button data-task="19" data-a="F3" data-b="L3">19 遮阳篷 · 路线分开</button><button data-task="32" data-a="F3" data-b="L3">32 两组成功 · 路程差异</button></div>
+<div id="notes"></div></div>
 <div class="bar"><div><strong>阅读范围</strong><p>选题包含 9 道未知区域中止题和 6 道其他规划失败题。没有重跑离散基线，也没有重新评估全量 51 题。</p></div><a href="#audit">核对选题和费用 →</a></div>
 </section>
 <section class="page" id="pairs" hidden>

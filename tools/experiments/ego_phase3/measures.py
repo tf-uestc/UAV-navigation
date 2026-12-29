@@ -132,6 +132,10 @@ def summarize(rows):
     out=aggregate(rows)
     if not rows:
         return out
+    out.update(proposal_calls_total=sum(r["proposal_calls"] for r in rows),
+               verifier_calls_total=sum(r["verifier_calls"] for r in rows))
+    require(out["proposal_calls_total"]+out["verifier_calls_total"]==out["calls_total"],
+            "proposal and verification call totals disagree")
     for k in ("planner_end","unknown_end","timeout_end","limit_end","tracking_end","timeouts","tracking_faults",
               "unknown_first","unknown_observe","unknown_retry_pass","unknown_retry_fail","outside_limits",
               "occupied","any_unknown","rejected_plans","attempted_legs","skipped","short_plans","follow_ends",

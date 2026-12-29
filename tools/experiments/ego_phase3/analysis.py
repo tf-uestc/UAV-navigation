@@ -20,6 +20,29 @@ from .verify import (FLIGHT, HISTORY, check_prior, check_smoke, replay_prompts, 
                      verify_batch)
 
 
+def full_history(old):
+    """Read the frozen full-scene results once. No new flights and no added charges."""
+    table=[]
+    labels=(("历史","A4-fixed","离散 A4，原始提示"),
+            ("第一阶段","A4","连续 A4，原始提示"),
+            ("第一阶段","P1","P1，优化提示与纠错"),
+            ("第一阶段","P3","P3，评分与不确定性决策"),
+            ("第二阶段","B1","P1 加 B1，拒选回退"),
+            ("第二阶段","B9","P1 加 B9，终止前接管"))
+    require(old["winner"]=="P1","wrong comparator")
+    for period,arm,label in labels:
+        trials=[r for r in old["rows"] if r["arm"]==arm]
+        g=old["totals"][arm]
+        require(g["n"]==len(trials)==51 and {r["episode"] for r in trials}==set(range(51)) and
+                g["success"]==sum(x["sr"] for x in trials) and
+                g["collisions"]==sum(x["collision"] for x in trials) and
+                all(abs(g[m]-sum(x[m] for x in trials)/51)<1e-6 for m in ("sr","spl","osr")),
+                "earlier full-scene totals do not match the task records")
+        table.append(dict(stage=period,label=label,**{k:g[k] for k in
+                          ("arm","n","success","sr","osr","spl","collisions")}))
+    return table
+
+
 def earlier_rows(folder,prior,old,annotations):
     scores={x["id"]:x for x in read(folder/"scores.json")}
     plans=[]
@@ -198,6 +221,7 @@ def build(dest,previous,dataset,partial=False):
     packet=dict(rows=rows,steps=steps,tracks=tracks,subjects=subjects,selection=selection,initial=initial,grids=grids,
                 rejected=[x for x in plans if not x["ok"]],
                 groups=groups,tests=tests,subsets=subsets,effects=terms,ops=ops,verification=info,
+                history=full_history(old),
                 failures=failures,contacts=contacts,diagnostics=diagnostics)
     atomic(dest/"audit"/"verification.json",slim(dict(info,ops=ops)))
     (directory/"dataset.json").write_text(json.dumps(slim(packet),ensure_ascii=False,separators=(",",":"),

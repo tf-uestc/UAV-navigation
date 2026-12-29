@@ -32,7 +32,14 @@ p,.note{color:var(--muted);margin-top:7px}
 .hero,.guide,.cards,.plots,.summaryRow,.statsGrid{display:grid;gap:18px}
 .hero{grid-template-columns:1.64fr 1fr;align-items:center;gap:38px;padding:42px 0 28px}
 .label{color:var(--sea);font-size:13px;font-weight:700;letter-spacing:1.4px}
-.lead{max-width:730px;font-size:17px;line-height:1.85;color:#315363}
+.lead{max-width:730px;font-size:17px;line-height:1.85;color:#315363;text-wrap:balance}
+#discussion p{color:var(--muted);margin:.55em 0 .9em;line-height:1.8}
+#discussion details{border-top:1px solid var(--line);padding:.75em 0}
+#discussion details:last-child{padding-bottom:0}
+#discussion summary{font-weight:650;color:var(--ink);cursor:pointer}
+#discussion details[open] summary{color:var(--sea)}
+#historyRecap summary{font-size:17px;color:var(--sea);cursor:pointer;font-weight:700}
+#historyRecap p{margin:14px 0;color:var(--muted)}
 .meta,.legend,.controls,.choices{flex-wrap:wrap}
 .meta{margin-top:19px;gap:9px}
 .meta span{background:white;border:1px solid var(--line);font-weight:500}

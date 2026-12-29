@@ -42,6 +42,23 @@ async function main(){
    await show('overview');
    assert.equal(await page.locator('#strip .cell').count(),90);
    await shot('top');
+   await page.locator('#historyRecap summary').click();
+   assert.equal(await page.locator('#historyTable tbody tr').count(),6);
+   assert((await page.locator('#historyTable').innerText()).includes('13 / 51'));
+   await page.locator('#historyRecap summary').click();
+   assert.equal(await page.locator('#notes summary').count(),3);
+   assert((await page.locator('#notes details[open]').innerText()).includes('第 19 题'));
+   await page.locator('#notes summary').last().click();
+   assert((await page.locator('#notes details').last().innerText()).includes('候选'));
+   await page.locator('#notes summary').last().click();
+   await page.locator('#discussion').scrollIntoViewIfNeeded();
+   await shot('discussion');
+   await page.locator('#discussion button[data-task="2"]').click();
+   await page.locator('#route').waitFor({state:'visible'});
+   assert.equal(await page.locator('#left').inputValue(),'F3');
+   assert.equal(await page.locator('#right').inputValue(),'L3');
+   assert.equal(await page.locator('#task').inputValue(),'2');
+   await show('overview');
    if(width>500){
     const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#export')]);
     assert(dl.suggestedFilename().endsWith('.csv'));

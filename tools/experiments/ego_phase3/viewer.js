@@ -48,6 +48,8 @@ const metrics={
 };
 function overview(){
  $('lead').textContent=data.lead;
+ $('historyTable').innerHTML=table(['范围','方案','成功','成功率 ↑','进入率 ↑','SPL ↑','碰撞 ↓'],data.history.map(r=>
+  [esc(r.stage),esc(r.label),r.success+' / '+r.n,pct(r.sr,2),pct(r.osr,2),pct(r.spl,2),r.collisions]));
  $('effect').innerHTML='<h3>同一提示下，加入雷达后</h3>'+tests.slice(0,2).map(t=>
   '<div class="statsline"><span>P'+t.base[1]+' 成功数</span><b>'+G[t.base].success+' → '+G[t.arm].success+'</b><em>'+signed(t.wins-t.losses,0)+' 题</em></div>'
  ).join('')+'<div class="sub">每组 15 题，每多成功 1 题相当于 6.7 个百分点。</div>';
@@ -61,6 +63,8 @@ function overview(){
  $('strip').innerHTML=s;
  $('strip').querySelectorAll('tbody tr')[3].classList.add('separate');
  $('findings').innerHTML=data.findings.map(x=>card(...x)).join('');
+ $('notes').innerHTML=data.discussion.map((v,i)=>'<details'+(i===1?' open':'')+'><summary>'+esc(v.title)+'</summary>'+
+  v.body.map(line=>'<p>'+esc(line)+'</p>').join('')+'</details>').join('');
 }
 function exportFile(){
  const lines=[['组别','方案','回合','成功','成功率','SPL','进入率','碰撞数','规划中止回合','未知空间拒绝次数','规划请求次数','均程(m)','平均耗时(s)','调用次数','计分回合估算费用(元)']];

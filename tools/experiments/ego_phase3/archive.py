@@ -70,6 +70,11 @@ def check_stats(content,directory,public=False):
             {x["job_id"] for x in viewer["rows"]}==set(viewer["tracks"])==ALL_IDS and
             len(viewer["subjects"])==15 and len(viewer["tests"])==8,"unexpected HTML payload")
     require((not viewer["photos"])==public,"unexpected photo policy")
+    require([(x["arm"],x["n"],x["success"],x["collisions"]) for x in viewer["history"]]==[
+        ("A4-fixed",51,11,0),("A4",51,9,0),("P1",51,13,0),("P3",51,12,0),("B1",51,11,2),
+        ("B9",51,10,1)],"unexpected historical recap")
+    require(all(int(g["proposal_calls_total"])+int(g["verifier_calls_total"])==int(g["calls_total"])
+                for g in groups),"grouped calls")
     return viewer
 
 
