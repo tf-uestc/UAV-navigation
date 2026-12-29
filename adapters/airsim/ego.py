@@ -15,18 +15,55 @@ from .ros_bridge import Bridge, Packet
 from .stack import EGO_OFFSET
 
 
-def trajectory(msg, yaw):
+LIMITS = dict(x_m=19., y_m=19., z_m=3.5, speed_mps=.95, acceleration_mps2=1.2)
+
+
+def extrema(curve, samples):
+    """Audit the existing samples plus all knot boundaries, without retiming.
+
+    For cubic EGO curves the acceleration is linear on each span. Its norm
+    therefore cannot exceed the larger of the two endpoint norms.
+    """
+    peaks = {k: (0., 0.) for k in LIMITS}
+
+    def observe(t, p, v, a):
+        values = (abs(p[0]), abs(p[1]), abs(p[2]), math.hypot(*v), math.hypot(*a))
+        for key, value in zip(LIMITS, values):
+            if not math.isfinite(value):
+                raise NoPlan("nonfinite_spline")
+            if peaks[key][0] < value:
+                peaks[key] = (value, t)
+
+    for row in samples:
+        observe(*row)
+    velocity = curve.derivative()
+    acceleration = velocity.derivative() if velocity else None
+    if acceleration:
+        for knot in curve.knots:
+            if curve.begin < knot < curve.end:
+                t = knot-curve.begin
+                observe(t, curve.evaluate(t), velocity.evaluate(t), acceleration.evaluate(t))
+    return {k: dict(value=value, t=t, limit=LIMITS[k]) for k, (value, t) in peaks.items()}
+
+
+def trajectory(msg, yaw, log=None):
     if msg.emergency_stop:
         raise NoPlan("emergency_stop")
     curve = BSpline([(p.x, p.y, p.z) for p in msg.pos_pts], msg.knots, msg.order)
     if not .01 <= curve.duration <= 25:
         raise NoPlan("spline_duration")
-    points = []
-    for t, p, v, a in curve.samples():
-        if (max(abs(p[0]), abs(p[1])) > 19 or abs(p[2]) > 3.5 or
-                math.hypot(*v) > .95 or math.hypot(*a) > 1.2):
-            raise NoPlan("spline_outside_limits")
-        points.append(Sample(tuple(p), tuple(v), yaw, t))
+    samples = list(curve.samples())
+    peaks = extrema(curve, samples)
+    over = [k for k, item in peaks.items() if item["value"] > item["limit"]]
+    if log:
+        # Retain the actual rejected curve for a reproducible failure, never
+        # the task coordinates or the model input. No post-gateway time scaling.
+        evidence = dict(xyz=curve.points, knots=curve.knots, degree=curve.degree) if over else {}
+        log("spline_limits", goal=msg.goal_id, trajectory=msg.traj_id, peaks=peaks,
+            duration=curve.duration, exceeded=over, **evidence)
+    if over:
+        raise NoPlan("spline_outside_limits")
+    points = [Sample(tuple(p), tuple(v), yaw, t) for t,p,v,_ in samples]
     return TimedTrajectory(msg.mission_id, msg.goal_id, msg.planner_session_id,
                            msg.traj_id, msg.start_time.to_sec(), tuple(points))
 
@@ -130,6 +167,9 @@ class Planner:
         if (rospy.get_param("/ego_planner_node/fsm/require_known_space", False) is not True or
                 rospy.get_param("/ego_planner_node/grid_map/obstacles_inflation", 0) < .35):
             raise RuntimeError("missing known-space guard or inflation")
+        if (rospy.get_param("/ego_planner_node/manager/stop_to_stop", False) is not True
+                or rospy.get_param("/ego_planner_node/manager/short_leg_model", 0) != 1):
+            raise RuntimeError("rebuild the AirSim planner with short-legs.patch")
         return self.ready[1]
 
     def track(self, goal, yaw, check, velocity, turn):
@@ -150,7 +190,13 @@ class Planner:
     def follow(self, goal, yaw, check, velocity):
         import rospy
         from std_msgs.msg import String
+        # A turn, depth warm-up or extra observation can change the range.
+        # Never turn an unplanned short request into a successful movement.
+        self.request_distance(goal, check)
         ready = self.ensure(check, goal)
+        distance = self.request_distance(goal, check)
+        # Leave measurable progress before braking even on a 20 cm leg.
+        brake_m = min(MOTION["arrival_m"], .5*distance)
         self.seq += 1
         self.gateway = ready["gateway_session_id"]
         key = dict(schema_version=1, gateway_session_id=self.gateway, mission_id=self.mission)
@@ -179,10 +225,10 @@ class Planner:
                         raise NoPlan(self.abort)
                     # If this accepted leg has already reached its endpoint,
                     # cancel the goal and brake. Never play a late replacement.
-                    if accepted and np.linalg.norm(local-p) <= MOTION["arrival_m"]:
+                    if accepted and np.linalg.norm(local-p) <= brake_m:
                         return
                     for packet in self.pending:
-                        traj = trajectory(packet, yaw)
+                        traj = trajectory(packet, yaw, self.log)
                         if not -.35 < now-traj.start < .35 or not self.player.accept(traj, now):
                             raise NoPlan("expired_or_retired_spline")
                         if np.linalg.norm(np.array(traj.sample(now).position)-p) > .35:
@@ -203,7 +249,7 @@ class Planner:
                 if reference is None:
                     time.sleep(.02)
                     continue
-                if np.linalg.norm(local-p) <= MOTION["arrival_m"]:
+                if np.linalg.norm(local-p) <= brake_m:
                     return
                 err = np.asarray(reference.position)-p
                 if np.linalg.norm(err) > MOTION["max_follow_error_m"]:
@@ -219,3 +265,13 @@ class Planner:
                 self.context = None
                 self.player.cancel()
             self.cancel.publish(String(data=json.dumps(dict(key, through_goal_id=self.seq))))
+
+    def request_distance(self, goal, check):
+        check()
+        distance = math.dist(goal, self.telemetry.current()[0])
+        if not math.isfinite(distance):
+            raise NoPlan("invalid_local_goal")
+        if distance < MOTION["ego_min_request_m"]:
+            self.log("request_skipped", gap_m=distance, reason="goal_too_close")
+            raise NoPlan("goal_too_close")
+        return distance

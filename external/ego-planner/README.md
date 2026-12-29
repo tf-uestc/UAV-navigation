@@ -40,6 +40,16 @@ catkin_make install -j4 -l5 -DPYTHON_EXECUTABLE=/usr/bin/python3
 
 规划网关只有在当前 EGO 会话报告保护已启用时才授权轨迹。新样条和重规划样条会检查已知空间和膨胀占据。每条样条固定使用授权时的实测起点。起点所在栅格及半个栅格内的边界抖动（当前至多 5 厘米）可作为机体已经占用的起点，膨胀占据检查仍然生效。其余新进入的采样点须经过观测。活跃样条也会复查未知空间。无法确认时任务停稳观测并最多重新规划一次。验收范围为项目 Gazebo SITL。
 
+## AirSim 连续规划的短段补丁
+
+使用 `tools/deployment/airsim/install.sh` 在新工作区编译。补丁顺序为
+`managed-integration`、`known-space-guard`、`dependency-manifest`、`depth-pixel`、
+`ray-origin`、`short-legs`。最后一个补丁默认关闭，仅在 AirSim 规划启动文件中启用。
+短段初始多项式使用完整的加速和制动时间，后续优化、障碍检测与跟踪仍使用规划器
+给出的原始时间和样条。若生成前里程计已进入 0.20 米内，受管规划器返回
+`goal_too_close`，调用方不会把未执行的请求算成一次成功移动。
+使用旧二进制时，AirSim 适配器发现缺少版本标记会拒绝启动。请重建独立工作区。
+
 ## November 20 acceptance candidate
 
 Map readiness now requires a recent completed depth fusion. Out-of-bounds

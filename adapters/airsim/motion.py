@@ -278,6 +278,8 @@ class Motion:
         self.hold()
         if math.dist(point, self.pose()[:3]) > .35:
             raise NoPlan("arrival_drift")
+        # No early exits from Planner.track count as a completed visit.
+        return self.planner is not None
 
     def velocity(self, v):
         self.check()

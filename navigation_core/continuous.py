@@ -54,6 +54,44 @@ def stage(start, end, remaining, horizon=None):
     return [float(a+(b-a)*reach/d) for a, b in zip(start, end)]
 
 
+def settled_leg(point, dest, reached):
+    """Hysteresis only *after* tracking this exact leg endpoint and braking.
+
+    A fresh goal or an intermediate clipping point grants no arrival credit.
+    The existing approach/stop test runs separately on new visual evidence.
+    """
+    return (math.dist(point, dest) < 1e-6
+            and math.dist(reached, dest) <= MOTION["ego_settled_m"])
+
+
+def fly_route(flight, route, height, ticket, journal):
+    """Run successive observed legs without merging or skipping corners."""
+    moved = False
+    for leg in route:
+        dest = list(leg) if len(leg) == 3 else list(leg)+[height]
+        while True:
+            flight.check()
+            start = flight.pose()[:3]
+            point = stage(start, dest, flight.remaining())
+            if point is None:
+                break
+            journal("local_goal", generation=ticket, start=start, goal=point, destination=dest)
+            tracked = flight.move(point, ticket)
+            reached = flight.pose()[:3]
+            gap = math.dist(reached, dest)
+            if gap >= math.dist(start, dest)-.05:
+                raise NoPlan("no_progress")
+            moved = True
+            # True specifically confirms tracking a validated EGO spline
+            # and completing the post-motion stationary check.
+            if tracked is True and settled_leg(point, dest, reached):
+                journal("settled_leg", generation=ticket, gap_m=gap,
+                        used_hysteresis=gap > MOTION["arrival_m"])
+                break
+    if not moved:
+        raise NoPlan("empty_route")
+
+
 class Review:
     """The same independent two-sighting stopping test as the original AirSim baseline."""
     def __init__(self):
@@ -219,24 +257,8 @@ def navigate(flight, camera, strategy, root, journal):
                 continue
             if kind != "visit":
                 raise ValueError("unsupported intent")
-            moved = False
             try:
-                for leg in action["route"]:
-                    dest = list(leg) if len(leg) == 3 else list(leg)+[now[2]]
-                    while True:
-                        flight.check()
-                        start = flight.pose()[:3]
-                        point = stage(start, dest, flight.remaining())
-                        if point is None:
-                            break
-                        journal("local_goal", generation=ticket, start=start, goal=point, destination=dest)
-                        flight.move(point, ticket)
-                        reached = flight.pose()[:3]
-                        if math.dist(reached, dest) >= math.dist(start, dest)-.05:
-                            raise NoPlan("no_progress")
-                        moved = True
-                if not moved:
-                    raise NoPlan("empty_route")
+                fly_route(flight, action["route"], now[2], ticket, journal)
                 failures = 0
             except NoPlan as exc:
                 owner.replace()

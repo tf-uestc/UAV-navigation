@@ -7,6 +7,7 @@
   },
   "motion": {
     "segment_m": 2.4, "speed_mps": 0.65, "arrival_m": 0.18,
+    "ego_min_request_m": 0.20, "ego_settled_m": 0.25,
     "range_m": 5.0, "clearance_m": 0.35, "max_failures": 3,
     "look_limit": 2, "max_repeat": 3, "look_angle_deg": 90.0,
     "replan_s": 8.0, "max_follow_error_m": 0.55

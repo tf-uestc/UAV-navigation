@@ -1,0 +1,54 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/planner_manager.h b/src/planner/plan_manage/include/plan_manage/planner_manager.h
+--- a/src/planner/plan_manage/include/plan_manage/planner_manager.h
++++ b/src/planner/plan_manage/include/plan_manage/planner_manager.h
+@@ -37,6 +37,7 @@
+     void initPlanModules(ros::NodeHandle &nh, PlanningVisualization::Ptr vis = NULL);
+ 
+     PlanParameters pp_;
++    bool stop_to_stop_{false};
+     LocalTrajData local_data_;
+     GlobalTrajData global_data_;
+     GridMap::Ptr grid_map_;
+diff --git a/src/planner/plan_manage/src/planner_manager.cpp b/src/planner/plan_manage/src/planner_manager.cpp
+--- a/src/planner/plan_manage/src/planner_manager.cpp
++++ b/src/planner/plan_manage/src/planner_manager.cpp
+@@ -20,6 +20,9 @@
+     nh.param("manager/max_jerk", pp_.max_jerk_, -1.0);
+     nh.param("manager/feasibility_tolerance", pp_.feasibility_tolerance_, 0.0);
+     nh.param("manager/control_points_distance", pp_.ctrl_pt_dist, -1.0);
++    nh.param("manager/stop_to_stop", stop_to_stop_, false);
++    if (stop_to_stop_)
++      nh.setParam("manager/short_leg_model", 1);
+     nh.param("manager/planning_horizon", pp_.planning_horizen_, 5.0);
+ 
+     local_data_.traj_id_ = 0;
+@@ -83,6 +86,12 @@
+         double dist = (start_pt - local_target_pt).norm();
+         double time = pow(pp_.max_vel_, 2) / pp_.max_acc_ > dist ? sqrt(dist / pp_.max_acc_) : (dist - pow(pp_.max_vel_, 2) / pp_.max_acc_) / pp_.max_vel_ + 2 * pp_.max_vel_ / pp_.max_acc_;
+ 
++        // A triangular stop-to-stop profile needs both acceleration and braking.
++        // Match the long-leg seed continuously at d = v^2/a. Keep the measured
++        // boundary derivatives, optimizer, original knots and safety checks.
++        if (stop_to_stop_ && dist < pp_.max_vel_ * pp_.max_vel_ / pp_.max_acc_)
++          time = 2.0 * sqrt(dist / pp_.max_acc_);
++
+         if (!flag_randomPolyTraj)
+         {
+           gl_traj = PolynomialTraj::one_segment_traj_gen(start_pt, start_vel, start_acc, local_target_pt, local_target_vel, Eigen::Vector3d::Zero(), time);
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -288,5 +288,13 @@
+       start_vel_ = odom_vel_;
+       start_acc_.setZero();
+ 
++      // Close the race between command submission and the new odometry sample.
++      // The manager cannot solve this goal. Never claim an unexecuted arrival.
++      if (managed_ && planner_manager_->stop_to_stop_ && (end_pt_ - start_pt_).norm() < 0.2)
++      {
++        managedStop("FAILED", "goal_too_close", false);
++        break;
++      }
++
+       // Eigen::Vector3d rot_x = odom_orient_.toRotationMatrix().block(0, 0, 3, 1);
+       // start_yaw_(0)         = atan2(rot_x(1), rot_x(0));

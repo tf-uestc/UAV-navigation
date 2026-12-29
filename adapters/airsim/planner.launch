@@ -10,6 +10,8 @@
     <arg name="map_min_z" value="-4.0"/>
     <arg name="map_size_z" value="8.0"/>
   </include>
+  <!-- AirSim stops to survey. Opt in only here, never in the hardware launch. -->
+  <param name="/ego_planner_node/manager/stop_to_stop" value="true" type="bool"/>
   <param name="/ego_planner_node/grid_map/fx" value="128.0"/>
   <param name="/ego_planner_node/grid_map/fy" value="128.0"/>
   <param name="/ego_planner_node/grid_map/cx" value="127.5"/>

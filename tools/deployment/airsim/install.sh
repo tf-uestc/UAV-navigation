@@ -97,7 +97,7 @@ if [[ ! -x "$work/install/lib/ego_planner/ego_planner_node" ]]; then
     git -C "$work" checkout --detach "$pin"
   fi
   test "$(git -C "$work" rev-parse HEAD)" = "$pin"
-  for patch in managed-integration known-space-guard dependency-manifest depth-pixel ray-origin; do
+  for patch in managed-integration known-space-guard dependency-manifest depth-pixel ray-origin short-legs; do
     file="$repo/external/ego-planner/$patch.patch"
     if ! git -C "$work" apply --reverse --check "$file" 2>/dev/null; then
       git -C "$work" apply --check "$file"
