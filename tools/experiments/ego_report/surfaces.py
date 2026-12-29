@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.replay.dataset import catalog
-from tools.experiments.ego_support.surface import HEIGHTS, RIDGE, PATCH_48, launch
+from tools.experiments.ego_support.surface import HEIGHTS, RIDGE, PATCH_06, PATCH_48, launch
 from .audit import write_csv,require,read
 from .evidence import file_hash
 
@@ -22,7 +22,7 @@ def staging(view,ranges,height,site):
     east,north,dz=np.moveaxis(offsets,-1,0)
     up=height+dz
     good=np.isfinite(up)&(ranges>0)&(ranges<100)
-    if site==PATCH_48:
+    if site in (PATCH_06,PATCH_48):
         dn,de=site["north"],site["east"]
         patch=up[good&((north-dn)**2+(east-de)**2<.38**2)]
         require(len(patch)>=20 and np.ptp(patch)<.1 and
@@ -32,7 +32,7 @@ def staging(view,ranges,height,site):
                     "insufficient overhead samples")
         band=up[good&(north>dn-.75)&(north<.75)&(east>-.75)&(east<de+.75)]
         clearance=float(height-np.max(band))
-        require(clearance>10.,"overhead clearance unavailable")
+        require(clearance>(8. if site==PATCH_06 else 10.),"overhead clearance unavailable")
         return dict(staging_height_m=float(np.median(patch)),staging_range_m=float(np.ptp(patch)),
                     min_observed_clearance_m=clearance,staging_samples=len(patch))
     require(site==RIDGE,"unexpected staging site")
@@ -77,7 +77,7 @@ def verify(root,dataset,output):
                          z_ned=config["z"] if config else 0.,
                          north_m=config["north"] if config else 0.,east_m=config["east"] if config else 0.,
                          depth_sha256=file_hash(source)))
-        if ep in (22,48):
+        if ep in (6,22,48):
             cases[-1].update(staging(read(source.parent/"views.json"),image,height,config))
     require(derived==HEIGHTS,"inconsistent surface defaults")
     write_csv(output,sorted(cases,key=lambda x:x["episode"]))
