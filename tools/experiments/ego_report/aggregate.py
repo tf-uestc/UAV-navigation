@@ -13,7 +13,7 @@ from .audit import (trials, verify_batch, revision, read, lines, write_csv, requ
 from .coverage import load as masks
 from .evidence import atomic, file_hash
 from .historical import baseline
-from .framecheck import measure, stamp_marks
+from .framecheck import measure, stamp_marks, collision_window
 from .metrics import decorate, failure
 from .stats import aggregate, compare
 
@@ -159,6 +159,7 @@ def make(workspace,dataset,out,partial=False,grid=None):
     subjects={}
     plan_events=[]
     transforms=[]
+    contacts=[]
     for row,task,a,ev,tr in trials(root,dataset,partial):
         key=row["job_id"]
         record=prior[row["episode"]]
@@ -171,6 +172,13 @@ def make(workspace,dataset,out,partial=False,grid=None):
         offsets["gap_disagreement"]=int((offsets["estimated_final_gap_m"]<=RADIUS)!=(row["dts"]<=RADIUS))
         offsets["sync_max_s"]=max((s["sync_s"] for s in history if s["sync_s"] is not None),default=None)
         row.update(offsets)
+        if row["collision"]:
+            segment=history[-1] if history else {}
+            contacts.append(dict(job_id=key,arm=row["arm"],episode=row["episode"],slot=row["slot"],
+                        triggered=row["triggered"],source=segment.get("source","none"),
+                        last_survey_delay_s=(tr[-1]["s"]-segment["capture_s"] if segment else None),
+                        path_m=row["path_m"],dts=row["dts"],closest_m=row["closest_m"],
+                        **collision_window(ev,tr)))
         transforms.append(dict(job_id=key,arm=row["arm"],episode=row["episode"],path_m=row["path_m"],
                                reason=row["reason"],dts=row["dts"],**offsets))
         if not partial:
@@ -203,6 +211,7 @@ def make(workspace,dataset,out,partial=False,grid=None):
     write_csv(target/"observations.csv",steps)
     write_csv(target/"plans.csv",plan_events)
     write_csv(target/"alignment.csv",transforms)
+    write_csv(target/"collisions.csv",contacts)
     write_csv(target/"groups.csv",list(totals.values()))
     write_csv(target/"contrasts.csv",tests)
     write_csv(target/"pairs.csv",differences)
@@ -226,7 +235,7 @@ def make(workspace,dataset,out,partial=False,grid=None):
                evidence=[dict(file=p.name,sha256=file_hash(p),bytes=p.stat().st_size)
                          for p in sorted((out/"bundles").glob("*")) if p.is_file()])
     atomic(target/"validation.json",slim(audit))
-    packet=dict(totals=totals,tests=tests,winner=winner,freeze=freeze,ops=operations_log,
+    packet=dict(totals=totals,tests=tests,winner=winner,freeze=freeze,ops=operations_log,contacts=contacts,
                 audit=audit,failures=failures,subjects=subjects,rows=rows,steps=steps,tracks=tracks)
     path=target/"dataset.json"
     path.write_text(json.dumps(slim(packet),ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf8")

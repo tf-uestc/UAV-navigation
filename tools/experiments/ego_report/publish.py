@@ -122,14 +122,14 @@ def assemble(d,i,selection,folder,out):
     events=compact(d["steps"],"episode job_id arm step t capture_s telemetry x y z source first_site model_site site n_choices "
       "first_valid retry retry_valid reject invalid_first triggered policy_move moved step_distance_m net_progress_m "
       "prediction_error_m proposal_calls plans splines predicted options scores reason")
-    packet={k:d[k] for k in ("totals","tests","winner","ops","subjects","tracks")}
+    packet={k:d[k] for k in ("totals","tests","winner","ops","subjects","tracks","contacts")}
     packet["audit"]={k:v for k,v in d["audit"].items() if k!="evidence"}
     # Do not pass filenames, absolute paths, raw prompts, replies or account identifiers to the viewer.
     packet.update(rows=projected,steps=events,story=narrative(d,i),cases=selection,insights=i,
        names={k:label(k,d["winner"]) for k in COLORS},colors=COLORS,ink="#163438",fail=FAIL,
        sources=SOURCES,causes=CAUSES,dictionary=DEFINITIONS,schemes=method(d),
        plots={f.stem:f.read_text(encoding="utf-8") for f in folder.glob("*.svg")
-              if f.stem in ("paired","failures","slots","alignment","screening")},**notes(d,i,out))
+              if f.stem in ("paired","failures","slots","alignment","screening","collisions")},**notes(d,i,out))
     return packet
 
 

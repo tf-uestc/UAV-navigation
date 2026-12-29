@@ -27,9 +27,9 @@ FIXED = (
 TABLES = ("groups historical trials observations plans alignment contrasts pairs strata failures "
           "attempts invoices capacity action_sources candidate_counts decomposition efficiency "
           "entry_pairs interventions prior_outcomes semantic_scores overlap planning_actions first_observations "
-          "screening validation_errors response_fields").split()
+          "screening validation_errors response_fields collisions").split()
 JSONS = "validation dataset costs insights cases".split()
-PLOTS = ("outcomes", "paired", "slots", "failures", "alignment", "screening")
+PLOTS = ("outcomes", "paired", "slots", "failures", "alignment", "screening", "collisions")
 CATALOG = "SHA256SUMS.txt"
 VAR = re.compile(r"bundles/(part-[0-9]{3}|case[0-9]{2})\.tar\.xz|plots/case-[0-9]{2}\.svg")
 BASIC = frozenset(FIXED) | {"summary/"+f+".csv" for f in TABLES} | {

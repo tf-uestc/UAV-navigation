@@ -336,6 +336,37 @@ def screening(ins,folder):
     fig.save(folder/"screening.svg","中心为当次观测位置。"+symbol+"图中使用导航估计坐标，没有实飞的路线不计入里程。")
 
 
+def contact_chart(data,folder):
+    """Draw distances to the last recorded spline geometry, in centimetres."""
+    contacts=[q for q in data["contacts"] if q["usable"]]
+    if not contacts:
+        return
+    f=Figure("发生碰撞前，里程计位置离末段规划路线有多远？",
+      "纵轴为机载里程计位置到最后一条样条折线的最短三维距离，单位为厘米。每一行独立显示同一量程。",230+156*len(contacts))
+    lim=max(2,math.ceil(max(v["max_m"] for v in contacts)*100/2)*2)
+    timeline=lambda v:295+750*(1+v/3.)
+    for tick in (-3,-2,-1,0):
+        f.text(timeline(tick),137,"碰撞" if not tick else str(-tick)+" 秒前",14,SOFT,600,"middle")
+    for idx,v in enumerate(contacts):
+        y0=253+156*idx
+        y=lambda cm:y0-cm*94/lim
+        tone=COLORS[v["arm"]]
+        for cm in (0,lim//2,lim):
+            f.text(280,y(cm)+5,str(cm),14,SOFT,400,"end")
+            f.rule(295,y(cm),1045,y(cm),GRID)
+        for tick in (-3,-2,-1,0):
+            f.rule(timeline(tick),y(lim),timeline(tick),y(0),GRID,1,"4 3")
+        points=[(timeline(t),y(d*100)) for t,d in v["last_three_s"]]
+        f.curve(points,tone,2.25)
+        for x,b in points:
+            f.dot(x,b,2.8,tone)
+        f.dot(*points[-1],5.2,tone,"white",1.1)
+        f.text(36,y0-70,v["job_id"],20,tone,700)
+        f.text(36,y0-39,"窗内最大  "+show(100*v["max_m"],1)+" cm",15)
+        f.text(36,y0-12,"末次采样  "+show(100*v["last_m"],1)+" cm",15)
+    f.save(folder/"collisions.svg","比较只用里程计与样条的空间几何，不表示同一时刻的跟踪误差、机体到障碍物的净空或碰撞对象。")
+
+
 def render(data,ins,cases,source,folder):
     folder.mkdir(exist_ok=True,parents=True)
     effect(data,folder)
@@ -343,6 +374,7 @@ def render(data,ins,cases,source,folder):
     failures(data,ins,folder)
     alignment(data,folder)
     screening(ins,folder)
+    contact_chart(data,folder)
     timeline(data,source,folder)
     for item in cases:
         draw_case(data,item,folder)
