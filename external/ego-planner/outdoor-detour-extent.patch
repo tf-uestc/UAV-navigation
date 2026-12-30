@@ -1,0 +1,237 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+--- a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
++++ b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
+ #include <initializer_list>
+ #include <limits>
+@@ -24,6 +25,11 @@
+   int tested = 0, feasible = 0;
+   double lead = -1., radius = 0., offset = 0., clearance = 0.;
+   bool selected = false, timed_out = false;
++  // tested and feasible remain totals. No state survives this call.
++  bool expanded = false;
++  int outer_tested = 0, outer_feasible = 0;
++  double outer_radius = 0., inner_ms = 0.;
++  const char *inner_reject = nullptr, *outer_reject = nullptr;
+ };
+ 
+ // EGO's deterministic E2 one-segment initialization time. This is only a
+@@ -46,6 +52,7 @@
+ Report propose(const Leg<V> &leg, V &target, V &tangent, Read read, Seed seed, Expired expired)
+ {
+   Report out;
++  const auto start = std::chrono::steady_clock::now();
+   const V &p = leg.position, &v = leg.velocity, &a = leg.acceleration;
+   const V &origin = leg.origin, &goal = leg.goal;
+   const double r = leg.resolution;
+@@ -122,12 +129,21 @@
+       room[1] += read(row + normal * (k * r)) == 1;
+     }
+   }
+-  for (int k = 1; k <= count; ++k)
++  // Only widen a completely empty first pass. A shortened prefix, a
++  // nearby obstacle or a terminal merge must retain the original decision.
++  // Bound the displacement from the axis AND the actual chord from p.
++  const double lateral = std::sqrt(std::max(0., h*h - reserve*reserve*along.dot(along)));
++  int limit = count;
++  for (int k = 1; k <= limit; ++k)
++  {
++    const bool outer = k > count;
+     for (int sign : {-1, 1})
+     {
+       if (stale()) return out;
+       const double offset = sign * k * r, dy = offset - y;
+       if (std::abs(preferred) > r && preferred * offset < 0.) continue;
++      if (outer && (sign * y < -0.5*r || sign * drift < -0.5*r ||
++                    sign * dy < -0.5*r)) continue;
+       if (std::abs(dy) >= h) continue;
+       const double advance = std::min(remaining - brake,
+                                       std::sqrt(h * h - dy * dy) / along.norm());
+@@ -135,28 +151,54 @@
+       const V q = center + along * advance + normal * offset;
+       if ((q - p).norm() > h + 1e-8) continue;
+       ++out.tested;
++      if (outer) ++out.outer_tested;
++      const char *&first = outer ? out.outer_reject : out.inner_reject;
++      auto reject = [&](const char *reason) {
++        if (!first) first = reason;
++        return false;
++      };
+       int width = 3;
+       auto clear = [&](const V &x) {
+         if (!x.allFinite() || std::abs(x.z()) > 3.5 ||
+-            (x - goal).dot(axis) > 1e-8 || read(x) != 1)
+-          return false;
++            (x - goal).dot(axis) > 1e-8) return reject("bounds");
++        const int cell = read(x);
++        if (cell != 1)
++          return reject(cell == 2 ? "inflated" : cell == 0 ? "unknown" : "outside");
+         for (int j = 1; j <= width; ++j)
+-          if (read(x + normal * (j * r)) != 1 || read(x - normal * (j * r)) != 1)
++        {
++          int edge = read(x + normal * (j * r));
++          if (edge == 1) edge = read(x - normal * (j * r));
++          if (edge != 1)
+           {
+             width = j - 1;
++            if (width < 2)
++              return reject(edge == 2 ? "width_inflated" : edge == 0 ? "width_unknown" : "width_outside");
+             break;
+           }
++        }
+         return width >= 2;
+       };
+       auto segment = [&](const V &x, const V &u, const V &acc, const V &end, const V &vel) {
+         const double t = duration(leg, x, u, end, vel);
+-        if (!(t > 0. && t <= 25.) || !clear(x) || !clear(end)) return false;
++        if (!(t > 0. && t <= 25.)) return reject("duration");
++        if (!clear(x) || !clear(end)) return false;
+         auto curve = seed(x, u, acc, end, vel, t);
+         const int steps = static_cast<int>(std::ceil(t / 0.01));
++        const double finish = (end - p).dot(axis);
++        double previous = (x - p).dot(axis);
+         for (int i = 1; i < steps; ++i)
+         {
+-          if ((i % 32 == 0 && stale()) || !clear(curve.evaluate(t * i / steps)))
+-            return false;
++          if (i % 32 == 0 && stale()) return reject("timeout");
++          const V point = curve.evaluate(t * i / steps);
++          if (!clear(point)) return false;
++          if (outer)
++          {
++            const double s = (point - p).dot(axis), side = (point - origin).dot(normal);
++            if (s < previous - 1e-8 || s > finish + 1e-8) return reject("axis_reversal");
++            if (sign * side < -0.5*r || sign * (side - y) < -0.5*r ||
++                std::abs(side) > lateral + 1e-8) return reject("side_reversal");
++            previous = s;
++          }
+         }
+         return true;
+       };
+@@ -175,6 +217,7 @@
+         if (!segment(q, w, zero, beyond, w)) continue;
+       }
+       ++out.feasible;
++      if (outer) ++out.outer_feasible;
+       const double cost = std::abs(offset - preferred) + 0.2 * std::abs(offset)
+                         - 1.5 * width * r - (preferred == 0. ? 0. : 0.1 * advance)
+                         - r * room[sign > 0] / ((n + 1) * count);
+@@ -189,6 +232,22 @@
+       else if (std::abs(cost - best) <= 1e-7 && best_offset * offset < 0.)
+         tied = true;
+     }
++    if (k == count && !out.feasible && !tied && h + 1e-8 >= leg.horizon &&
++        out.lead > leg.horizon + 1e-8 && remaining > h + 2.*brake &&
++        remaining > last + 2.*r + brake && v.dot(axis) >= 0.)
++    {
++      if (stale()) return out;
++      limit = std::max(count, static_cast<int>(std::floor(lateral / r)));
++      if (limit > count)
++      {
++        out.inner_ms = std::chrono::duration<double, std::milli>(
++            std::chrono::steady_clock::now() - start).count();
++        out.expanded = true;
++        out.outer_radius = limit * r;
++      }
++    }
++  }
++  if (out.expanded && !out.outer_tested) out.outer_reject = "direction_or_reserve";
+   if (stale()) return out;
+   if (tied || !out.feasible)
+   {
+@@ -199,7 +258,7 @@
+   tangent = w;
+   out.offset = best_offset;
+   out.clearance = best_clearance;
+-  out.reason = "inflated_ahead";
++  out.reason = out.expanded ? "expanded_ribbon" : "inflated_ahead";
+   out.selected = true;
+   return out;
+ }
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -699,6 +699,20 @@
+     const bool polynomial = have_new_target_ || flag_use_poly_init;
+     outdoor_detour::Report guide;
+     double guide_ms = 0.;
++    std::uint64_t guide_scan_ns = 0;
++    const auto guideDetails = [&]() {
++      std::ostringstream detail;
++      detail << " session=" << managed_session_ << " scan_ns=" << guide_scan_ns
++             << " inner_probes=" << guide.tested - guide.outer_tested
++             << " inner_feasible=" << guide.feasible - guide.outer_feasible
++             << " inner_first_reject=" << (guide.inner_reject ? guide.inner_reject : "none")
++             << " inner_ms=" << (guide.expanded ? guide.inner_ms : guide_ms)
++             << " expanded=" << guide.expanded << " outer_radius_m=" << guide.outer_radius
++             << " outer_probes=" << guide.outer_tested << " outer_feasible=" << guide.outer_feasible
++             << " outer_first_reject=" << (guide.outer_reject ? guide.outer_reject : "none")
++             << " outer_window_ms=" << (guide.expanded ? guide_ms - guide.inner_ms : 0.);
++      return detail.str();
++    };
+     ros::SteadyTime solve_begin;
+     if (smooth_ && managed_ && require_known_space_ && polynomial && !flag_randomPolyTraj &&
+         managedMapReady())
+@@ -726,12 +740,14 @@
+                                       planner_manager_->pp_.max_acc_, map->getResolution(), emergency_time_};
+       if (map->getInflateOccupancy(odom_pos_) == 0)
+         guide = outdoor_detour::propose(leg, local_target_pt_, local_target_vel_, read, seed, expired);
++      if (guide.lead >= 0.) guide_scan_ns = map->witnessCheckpoint().scan_ns;
+       guide_ms = elapsed() * 1000.;
+       if (guide.timed_out || expired() || !managedMapReady())
+       {
+         managedStop("FAILED", "stale_rolling_solve", false);
+         ROS_WARN_STREAM("E2 guide revoked reason=" << guide.reason << " probes=" << guide.tested
+-                        << " feasible=" << guide.feasible << " guide_ms=" << guide_ms);
++                        << " feasible=" << guide.feasible << " guide_ms=" << guide_ms
++                        << " goal=" << managed_goal_ << " attempt=" << (attempt_ + 1) << guideDetails());
+         return false;
+       }
+       if (guide.lead >= 0.) solve_begin = ros::SteadyTime::now();
+@@ -749,7 +765,7 @@
+                         << " feasible=" << guide.feasible << " offset_m=" << guide.offset
+                         << " extra_clearance_m=" << guide.clearance << " guide_ms=" << guide_ms
+                         << " solve_ms=" << (ros::SteadyTime::now() - solve_begin).toSec() * 1000.
+-                        << " total_ms=" << (ros::WallTime::now() - begin).toSec() * 1000.);
++                        << " total_ms=" << (ros::WallTime::now() - begin).toSec() * 1000. << guideDetails());
+       const double elapsed = (ros::WallTime::now() - begin).toSec();
+       // GoalStatus carries mission, planner epoch and goal. The gateway only
+       // forwards original Bspline messages. Timing does not grant authority.
+@@ -789,12 +805,32 @@
+       GridMap::WitnessCheckpoint witness;
+       if (managed_ && require_known_space_)
+       {
++        const auto guard_begin = guide.expanded ? ros::SteadyTime::now() : ros::SteadyTime();
++        const auto log_guard = [&](const char *reason, std::uint64_t scan_ns) {
++          ROS_INFO_STREAM("E2 guide guard goal=" << managed_goal_ << " attempt=" << attempt_
++                          << " session=" << managed_session_ << " scan_ns=" << guide_scan_ns
++                          << " guard_scan_ns=" << scan_ns << " result=" << reason
++                          << " guard_ms=" << (ros::SteadyTime::now() - guard_begin).toSec() * 1000.
++                          << " guarded_total_ms=" << (ros::WallTime::now() - begin).toSec() * 1000.);
++        };
+         if (const char *reason = managedSpaceViolation(0., true, odom_pos_))
+         {
++          if (guide.expanded) log_guard(reason, planner_manager_->grid_map_->witnessCheckpoint().scan_ns);
+           managedStop("FAILED", reason, false);
+           return false;
+         }
+         witness = planner_manager_->grid_map_->witnessCheckpoint();
++        if (guide.expanded)
++        {
++          log_guard("clear", witness.scan_ns);
++          const double elapsed = (ros::WallTime::now() - begin).toSec();
++          if (!managedMapReady() || elapsed < 0.0 || elapsed > 0.25 ||
++              (!splice_stamp_.isZero() && (ros::Time::now() - splice_stamp_).toSec() > 0.25))
++          {
++            managedStop("FAILED", "stale_rolling_solve", false);
++            return false;
++          }
++        }
+         guarded_start_ = odom_pos_;
+       }
+ 
