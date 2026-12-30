@@ -47,4 +47,4 @@ def estimate(view: TargetView, mode: str, *, base="R3") -> Estimate:
     box = points.take(points.inside())
     if mode == "R1":
         return _baseline(view.camera, box)
-    return _reliable(box)
+    return _reliable(box.unique())

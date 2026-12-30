@@ -80,6 +80,18 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(result.support, 5)
         self.assertEqual(result.range_m(target.camera), 9.)
 
+    def test_r2_duplicates_do_not_change_depth_vote_or_support(self):
+        near = [(u, 256, 8.) for u in (240, 248, 256)]
+        far = [(u, 256, 16.) for u in (244, 252, 260, 268)]
+        mixed = near + far
+        reference = estimate(view(mixed), "R2")
+        self.assertEqual(reference.reason, "mixed_depths")
+        for sample in (near[0], far[0]):
+            repeated = view([sample] * 30 + mixed)
+            self.assertEqual(estimate(repeated, "R2"), reference)
+        self.assertEqual(estimate(view(near + [near[1]] * 30), "R2"),
+                         estimate(view(near), "R2"))
+
     def test_external_or_unknown_mode(self):
         for mode in ("R0", "R6", "bad"):
             with self.assertRaises(ValueError):

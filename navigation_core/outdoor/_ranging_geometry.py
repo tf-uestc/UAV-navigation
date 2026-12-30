@@ -36,6 +36,11 @@ class Returns:
     def pixels(self):
         return len(np.unique(np.floor(self.uv), axis=0))
 
+    def unique(self):
+        """Keep each physical return once. Newest scans were projected first."""
+        _, first = np.unique(self.xyz, axis=0, return_index=True)
+        return self.take(first)
+
 
 def project(view: TargetView, *, history=False) -> Tuple[Optional[Returns], str]:
     """Retain a collar for background tests. A historical scan cannot stand alone."""
