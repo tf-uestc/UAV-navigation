@@ -20,6 +20,7 @@ from .single_replay import _CONTROLS, _encode, _estimate, _need, _physical, _rea
 _MODES = ("F13L", "F13")
 _F4_STREAM = "533d79cfe85f930e6d4b6d34bd8bfa70a7a0ead2b7abdae7bf72172e606daf46"
 _SIDE_STREAM = "cbec390a98b83904578dc2dae2cf63ed504a7c456ae5bdf52312e44bfc750a91"
+_BLIND_COUNTS = {"H": 266, "J": 304}
 _COMMON = ("id", "receipt", "box", "detector", "camera", "digest", "ledger_id", "model_s",
            "model_cny", "nscans", "stamp_ns", "age_ms", "eye")
 
@@ -214,6 +215,66 @@ def _inventory(path):
     return sorted(p.name for p in path.glob("*.json") if p.name != "settings.json")
 
 
+def _pin(value):
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def _plain(path):
+    _need(path.is_file() and not path.is_symlink(), "expected a regular frozen file")
+    return path.read_bytes()
+
+
+def _roster(root, names):
+    _need(root.name == "sensor" and root.is_dir() and not root.is_symlink()
+          and sorted(p.name for p in root.iterdir() if p.is_dir()) == sorted(names)
+          and all(not (root/k).is_symlink() for k in names), "different exposure roster")
+
+
+def _stream(root, names, settings):
+    """Sorted key.json bytes only, with a separate strict settings check."""
+    _need(not root.is_symlink() and _inventory(root) == sorted(names)
+          and not (root/"settings.json").is_symlink()
+          and _encode(_read(root/"settings.json")) == _encode(settings), "changed prediction inventory")
+    digest = sha256()
+    for name in names:
+        digest.update(_plain(root/name))
+    return digest.hexdigest()
+
+
+def _blind_receipts(sensor, folders, q2_sha):
+    _roster(sensor, [p.name for p in folders])
+    listing = sha256()
+    for folder in folders:
+        raw = _plain(folder/"consensus.json")
+        listing.update(f"{_sha(raw)}  sensor/{folder.name}/consensus.json\n".encode())
+        _need(all((folder/name).is_file() and not (folder/name).is_symlink() for name in consensus.ORDER)
+              and _encode(_read(folder/"consensus.json")) == _encode(consensus.aggregate(folder)),
+              "changed Q2 components")
+    _need(listing.hexdigest() == q2_sha, "changed Q2 manifest")
+
+
+def _secondary(lateral, folders, expected_sha):
+    """Audit external files only after central inference, never as input to F13."""
+    names = sorted(p.name+suffix for p in folders for suffix in ("-l", "-r"))
+    _roster(lateral, names)
+    digest = sha256()
+    for name in names:
+        folder = lateral/name
+        raw = _plain(folder/"side.json")
+        meta = _read(folder/"side.json")
+        _need(_sha(_plain(folder/"image.png")) == meta["png_sha"], "changed secondary image")
+        _need(meta["sensor_id"] == name[:-2] and type(meta["side"]) is int
+              and meta["side"] == (-1 if name.endswith("-l") else 1)
+              and all(type(meta[k]) is int for k in ("camera", "first_ns", "time_ns", "last_ns")),
+              "secondary exposure identity")
+        for key, shape in (("first_body_enu", (3,)), ("last_body_enu", (3,)),
+                           ("first_flu_to_enu", (3, 3)), ("last_flu_to_enu", (3, 3))):
+            value = np.asarray(meta[key], dtype=float)
+            _need(value.shape == shape and np.isfinite(value).all(), "invalid secondary pose")
+        digest.update(raw)
+    _need(digest.hexdigest() == expected_sha, "secondary metadata manifest mismatch")
+
+
 def _publish(out, docs, settings):
     # Validate every prior file before writing anything. An interrupted run
     # may resume under exactly the same frozen settings and input streams.
@@ -232,10 +293,35 @@ def _publish(out, docs, settings):
             write_json(path, doc)
 
 
-def verify(sensor, predictions, q2_sha, *, count=228, sensor_sha=None, sweeps=None,
-           f4=None, f4_sha=None, out=None):
+def verify(sensor, predictions, q2_sha, *, count=None, sensor_sha=None, sweeps=None,
+           f4=None, f4_sha=None, out=None, holdout=None, lateral=None, secondary_sha=None,
+           single_sha=None):
     """Recalculate single-station results before reading the optional, independently frozen F4 bytes."""
+    blind = holdout is not None
+    augment = f4 is not None
+    _need(augment == (f4_sha is not None) == (out is not None), "provide F4 root, frozen SHA and output")
+    if blind:
+        # Only the registered public digest is used, never the plan or references.
+        from .judge import FROZEN
+        _need(holdout in _BLIND_COUNTS and type(count) is int and count == _BLIND_COUNTS[holdout]
+              and _pin(q2_sha) and _pin(sensor_sha) and type(sweeps) is int and 0 <= sweeps <= 5*count,
+              "blind run requires explicit cohort size, sensor, Q2 and sweep pins")
+        _need(augment == (lateral is not None) == (secondary_sha is not None) == (single_sha is not None),
+              "blind augmentation requires both streams and lateral exposure pins")
+        if augment:
+            _need(all(map(_pin, (f4_sha, secondary_sha, single_sha))) and f4_sha != _F4_STREAM
+                  and secondary_sha != _SIDE_STREAM, "invalid blind stream pins")
+        cohort = dict(holdout=holdout, plan_sha=FROZEN[holdout], count=count, sweeps=sweeps,
+                      sensor_sha=sensor_sha)
+    else:
+        _need(lateral is None and secondary_sha is None and single_sha is None,
+              "external secondary pins require the dedicated holdout mode")
+        if count is None:
+            count = 228
     expected = dict(modes=list(_MODES), base=None, negative=True, receipt="consensus.json")
+    if blind:
+        _need(not sensor.is_symlink() and not predictions.is_symlink()
+              and not (predictions/"settings.json").is_symlink(), "blind inputs must be regular paths")
     _need(_encode(_read(predictions/"settings.json")) == _encode(expected), "unexpected F13 settings")
     folders = sorted(path.parent for path in sensor.glob("*/sensor.json"))
     names = [p.name+".json" for p in folders]
@@ -246,14 +332,18 @@ def verify(sensor, predictions, q2_sha, *, count=228, sensor_sha=None, sweeps=No
     if sealed:
         _need(type(sweeps) is int and 0 <= sweeps <= 5*count and sensor_manifest(folders) == sensor_sha,
               "sensor manifest mismatch")
-    listing = "".join(_sha((folder/"consensus.json").read_bytes())+"  sensor/"+folder.name+
-                      "/consensus.json\n" for folder in folders)
-    _need(_sha(listing.encode()) == q2_sha, "Q2 manifest mismatch")
-    augment = f4 is not None
-    _need(augment == (f4_sha is not None) == (out is not None), "provide F4 root, frozen SHA and output")
+    if blind:
+        _blind_receipts(sensor, folders, q2_sha)
+        pinned = _stream(predictions, names, expected)
+        _need(not augment or pinned == single_sha, "wrong sealed single-station stream")
+    else:
+        listing = "".join(_sha((folder/"consensus.json").read_bytes())+"  sensor/"+folder.name+
+                          "/consensus.json\n" for folder in folders)
+        _need(_sha(listing.encode()) == q2_sha, "Q2 manifest mismatch")
     if augment:
-        _need(f4_sha == _F4_STREAM, "not the pre-registered F4 SHA")
-        for root in (sensor, predictions, f4):
+        if not blind:
+            _need(f4_sha == _F4_STREAM, "not the pre-registered F4 SHA")
+        for root in ((sensor, predictions, f4, lateral) if blind else (sensor, predictions, f4)):
             _need(out.resolve() != root.resolve() and root.resolve() not in out.resolve().parents,
                   "separate F4A destination required")
     stream, consumed, raw = sha256(), sha256(), sha256()
@@ -281,44 +371,84 @@ def verify(sensor, predictions, q2_sha, *, count=228, sensor_sha=None, sweeps=No
         raw.update(data)
         if augment:
             records.append((doc["identity"], full, _sha(data)))
-    if sealed:
+    if blind:
+        _need(raw.hexdigest() == pinned, "single-station stream changed during replay")
+    if sealed and not blind:
         _need(counts["sweeps"] == sweeps and sensor_manifest(folders) == sensor_sha,
               "wrong sweep total or changed sensor archive")
     f4a = {}
     if augment:
         frozen = dict(modes=["F4", "F4N"], base=None, negative=True, receipt="consensus.json",
-                      secondary_sha=_SIDE_STREAM, secondary_count=2*count)
+                      secondary_sha=secondary_sha if blind else _SIDE_STREAM, secondary_count=2*count)
+        if blind:
+            _need(_stream(f4, names, frozen) == f4_sha, "wrong external F4 stream")
+            _secondary(lateral, folders, secondary_sha)
         _need(_inventory(f4) == sorted(names) and _encode(_read(f4/"settings.json")) == _encode(frozen),
               "incomplete or changed F4 run")
         total, docs = sha256(), {}
-        for name, (identity, full, digest) in zip(names, records):
+        for folder, name, (identity, full, digest) in zip(folders, names, records):
             data = (f4/name).read_bytes()
             total.update(data)
             doc = _read(f4/name)
             _need(data == (f4/name).read_bytes() and doc["identity"] == identity and
                   len(doc["estimates"]) == 2, "different F4 identity")
+            if blind:
+                cam, _ = sensors.read_observation(folder)
+                _, exposures = sensors.stereo_observations(folder, cam, lateral)
+                _need(len(exposures) == 2 and _encode(exposures) == _encode(doc["estimates"][0]["side_inputs"]),
+                      "F4 exposure proof mismatch")
             pins = {"F4": _sha(data), "F13": digest}
             row = _merge(*doc["estimates"], full, pins, counts)
             docs[name] = dict(identity=identity, estimates=[row])
         _need(total.hexdigest() == f4_sha, "F4 byte stream mismatch")
         settings = dict(frozen, modes=["F4A"], base="F4", f4_sha=f4_sha,
                         single_sha=raw.hexdigest(), q2_sha=q2_sha)
+        if blind:
+            _need(_stream(f4, names, frozen) == f4_sha, "changed F4 stream")
+            _secondary(lateral, folders, secondary_sha)
+            settings.update(cohort)
+    if blind:
+        _blind_receipts(sensor, folders, q2_sha)
+        _need(counts["sweeps"] == sweeps and sensor_manifest(folders) == sensor_sha
+              and _stream(predictions, names, expected) == pinned,
+              "changed sealed central inputs")
+    if augment:
         _publish(out, docs, settings)
         f4a = dict(f4_sha=f4_sha, augmented_sha=_sha(b"".join((out/name).read_bytes() for name in names)))
+    if blind:
+        # No selected sources, outcome totals, per-station identities or scores.
+        if augment:
+            f4a.update(single_sha=single_sha, secondary_sha=secondary_sha, secondary_count=2*count)
+        return dict(cohort, q2_sha=q2_sha, raw_sha=raw.hexdigest(), **f4a)
     return dict(counts=dict(counts), laser=dict(laser), near=dict(near), q2_sha=q2_sha,
                 consumed_sha=consumed.hexdigest(), predictions_sha=stream.hexdigest(),
                 raw_sha=raw.hexdigest(), **f4a, **({"sensor_sha": sensor_sha} if sealed else {}))
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("sensor", type=Path)
     parser.add_argument("predictions", type=Path)
     parser.add_argument("--q2-sha", required=True)
-    parser.add_argument("--count", type=int, default=228)
+    parser.add_argument("--count", type=int)
     parser.add_argument("--sensor-sha")
     parser.add_argument("--sweeps", type=int)
     parser.add_argument("--f4", type=Path)
     parser.add_argument("--f4-sha")
     parser.add_argument("--out", type=Path)
-    print(json.dumps(verify(**vars(parser.parse_args())), sort_keys=True, allow_nan=False))
+    parser.add_argument("--holdout", choices=("H", "J"))
+    parser.add_argument("--lateral", type=Path)
+    parser.add_argument("--secondary-sha")
+    parser.add_argument("--single-sha")
+    args = parser.parse_args(argv)
+    try:
+        result = verify(**vars(args))
+    except Exception:
+        if args.holdout is not None:
+            parser.exit(1, "blind verification failed\n")
+        raise
+    print(json.dumps(result, sort_keys=True, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

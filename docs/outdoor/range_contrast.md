@@ -34,4 +34,24 @@ python -m tools.outdoor.range_contrast_replay D/sensor D-range --q2-sha "$Q2_SHA
 
 Q2_SHA 沿用 [F12 原始清单](beam.md) 的摘要。省略 --f4、--f4-sha、--out 可单独复核 F13。默认 228 站每站五扫，另支持 --count、配对的 --sensor-sha 与 --sweeps 验证原始五件清单和实扫数。单站逐站核六票、传感元数据、全部稳定字段、原始首行与逐格权重、可见排序、原生像素和真实后沿。11 项控制包括空、47 m、NaN、1.4 m、微扰、保留近值改写远值、局部与全局偏移、两轴镜像和水平移八像素。前五项须与 F13L 逐字段相同，保留近值须与 F13 完全相同。
 
-F4A 仅绑定 D 已冻结的 F4/F4N 字节流及侧站清单。按站名排序拼接每个站点 JSON 的原始字节，不含 settings.json。只有 F4 有框无距离时才尝试 F13，若也失败则完整沿用 F4 拒答。保留 F4N 原始负控，附加 F4A 反事实与两份源摘要。耗时按原 F4 加实际触发的 F13 推理时长估计，共享 Q2 一次开销。该组合是离线反事实，未验证在线时延。报告应同时列共有、新增、失去、无目标误报、错误关联和 0.5 m 内命中，另列这些子集的误差与尾部。合成和抗扰试验不计作 D 实测。
+默认 F4A 入口仅绑定 D 已冻结的 F4/F4N 字节流及侧站清单。按站名排序拼接每个站点 JSON 的原始字节，不含 settings.json。只有 F4 有框无距离时才尝试 F13，若也失败则完整沿用 F4 拒答。保留 F4N 原始负控，附加 F4A 反事实与两份源摘要。耗时按原 F4 加实际触发的 F13 推理时长估计，共享 Q2 一次开销。该组合是离线反事实，未验证在线时延。报告应同时列共有、新增、失去、无目标误报、错误关联和 0.5 m 内命中，另列这些子集的误差与尾部。合成和抗扰试验不计作 D 实测。
+
+## H 与 J 专用盲验
+
+保留组使用 --holdout H 或 --holdout J。入口只校验归档和重新执行冻结方法，不加载计划内容、参考文件和评分。组名固定总数及 judge.FROZEN 中的公开计划摘要，外层独审另核实际计划与清单。H 必须显式传 266 站，J 必须显式传 304 站，不以站号前缀猜测归属。每一项输入摘要均从外层事先冻结的清单取得。下列 G、N、SWEEPS 对应当前组、完整站数及实扫总数。两遍均只输出整组摘要和库存信息，逐站结果留在预测归档。
+
+~~~sh
+python -m tools.outdoor.range_contrast_replay "$G/sensor" "$G/rangeQ2" \
+  --holdout "$G" --count "$N" --sweeps "$SWEEPS" \
+  --q2-sha "$Q2_SHA" --sensor-sha "$SENSOR_SHA"
+
+python -m tools.outdoor.range_contrast_replay "$G/sensor" "$G/rangeQ2" \
+  --holdout "$G" --count "$N" --sweeps "$SWEEPS" \
+  --q2-sha "$Q2_SHA" --sensor-sha "$SENSOR_SHA" --single-sha "$SINGLE_SHA" \
+  --f4 "$G/denseQ2" --f4-sha "$F4_SHA" \
+  --lateral "$G-stereo/sensor" --secondary-sha "$SECONDARY_SHA" --out "$G/f4aQ2"
+~~~
+
+第一遍不接收任何侧站资料。按站名排序，Q2 清单逐行拼接 consensus.json 的 SHA-256、两个空格、sensor/站名/consensus.json 和换行，再求 SHA-256。传感五件清单沿用 F12 规则。逐站核对原始六个检测回执、实扫数量、时间、原始端点与负控。将第一遍 raw_sha 独立封存，第二遍作为 SINGLE_SHA。第二遍须一次性指定六个附加参数。SINGLE_SHA 与 F4_SHA 分别为 rangeQ2 和 denseQ2 内按站名排序的所有站点 JSON 原始字节拼接摘要，不含 settings.json。SECONDARY_SHA 为按侧站目录名排序的全部 side.json 原始字节拼接摘要。侧站须完整提供左右两帧，H 共 532 帧，J 共 608 帧。核验每个 PNG 字节的摘要、中央关联、曝光时间、相机和相对姿态，再与原双方法 side_inputs 逐项对齐。所有附加验证均在 F13 单站复算之后，不向单站方法提供侧图。
+
+发布前复核中央和双侧清单及原始流。f4aQ2 中每站一份 JSON，包含 identity 和仅有 F4A 的 estimates，另有一份 settings.json。该配置固定 modes 为 [F4A]、base 为 F4、negative 为 true、receipt 为 consensus.json，记录 holdout、plan_sha、count、sweeps、sensor_sha、q2_sha、single_sha、f4_sha、secondary_sha、secondary_count。控制台第二遍另给出 augmented_sha，采用相同的逐站原始字节拼接规则。合成回归使用独立临时目录和缩小的站数，不读取任何保留组文件。
