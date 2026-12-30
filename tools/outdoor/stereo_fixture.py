@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 from adapters.airsim.geometry import optical, matrix
-from adapters.airsim.outdoor import NAME, profile
+from .fixture_journal import collect_rows
 from adapters.airsim.sim import NED_ENU, OPTICAL_FRD, CAMERAS
 from adapters.airsim.stream import DRONE, connect, estimated, quaternion, xyz
 from navigation_core.outdoor.contracts import CameraModel
@@ -105,67 +105,27 @@ def capture(rpc,row):
     return meta,decode(frame),ref
 
 
+def _packet(rpc,row,stage,attempt):
+    meta,bgr,ref=capture(rpc,row)
+    name=row["name"]
+    folder=stage/"sensor"/name
+    folder.mkdir(parents=True)
+    (stage/"check").mkdir()
+    image,packet,check=folder/"image.png",folder/"side.json",stage/"check"/(name+".json")
+    if not cv2.imwrite(str(image),bgr):
+        raise OSError("camera write failed")
+    meta["png_sha"]=digest(image)
+    write_json(packet,meta)
+    write_json(check,ref)
+    return dict(name=name,attempt=attempt,ok=True,
+                hashes={p.relative_to(stage).as_posix():digest(p) for p in (image,packet,check)})
+
+
 def collect(root,out,limit=0):
     rows=rig_plan(root)
     if limit:
         rows=rows[:2*limit]
-    out.mkdir(parents=True,exist_ok=True)
-    plan=out/"plan.json"
-    data=canonical(rows)
-    if plan.is_file() and plan.read_bytes()!=data:
-        raise ValueError("changed rig plan")
-    if not plan.is_file():
-        plan.write_bytes(data)
-    journal=out/"capture.jsonl"
-    done=set()
-    if journal.is_file():
-        for line in journal.read_bytes().splitlines():
-            saved=json.loads(line)
-            if saved["ok"]:
-                if saved["name"] in done or any(digest(out/k)!=v for k,v in saved["hashes"].items()):
-                    raise ValueError("modified rig capture")
-                done.add(saved["name"])
-    todo=[row for row in rows if row["name"] not in done]
-    if not todo:
-        return
-    run=out/("ue-"+str(time.time_ns()))
-    run.mkdir()
-    start=time.monotonic()
-    with fixture(run) as stack,journal.open("a") as log:
-        rpc=connect(20)
-        cfg=json.loads(rpc.getSettingsString())
-        drone=cfg["Vehicles"][DRONE]
-        if (stack.px4 or stack.ego or cfg.get("PhysicsEngineName")!="ExternalPhysicsEngine"
-                or drone["VehicleType"]!="SimpleFlight" or drone["Sensors"][NAME]!=profile()):
-            raise RuntimeError("isolated stationary fixture required")
-        session={p:digest(run/p) for p in ("settings.json","processes.jsonl")}
-        for i,row in enumerate(todo):
-            stack.check()
-            name=row["name"]
-            for attempt in range(1,4):
-                t=time.monotonic()
-                rec=dict(name=name,attempt=attempt,ok=False,engine=run.name,engine_sha=session)
-                try:
-                    meta,bgr,ref=capture(rpc,row)
-                    folder=out/"sensor"/name
-                    folder.mkdir(parents=True,exist_ok=True)
-                    (out/"check").mkdir(exist_ok=True)
-                    image,packet,check=folder/"image.png",folder/"side.json",out/"check"/(name+".json")
-                    if not cv2.imwrite(str(image),bgr):
-                        raise OSError("camera write failed")
-                    meta["png_sha"]=digest(image)
-                    write_json(packet,meta)
-                    write_json(check,ref)
-                    rec.update(ok=True,hashes={str(p.relative_to(out)):digest(p) for p in (image,packet,check)})
-                except (ValueError,RuntimeError) as exc:
-                    rec["error"]=str(exc)[:130]
-                rec["elapsed_s"]=time.monotonic()-t
-                print(json.dumps(rec,separators=(",",":")),file=log,flush=True)
-                if rec["ok"]:
-                    break
-                print(name,"retry",attempt,rec["error"],flush=True)
-            if i%16==0 or i+1==len(todo):
-                print("RGB",i+1,len(todo),round(time.monotonic()-start,1),flush=True)
+    return collect_rows(out,rows,fixture,connect,_packet,side=True)
 
 
 if __name__=="__main__":

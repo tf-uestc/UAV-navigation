@@ -6,7 +6,6 @@ The test fixture is never used to substantiate a flight result.
 """
 import argparse
 import hashlib
-import json
 import math
 from pathlib import Path
 import time
@@ -15,11 +14,12 @@ import cv2
 import numpy as np
 
 from adapters.airsim.geometry import enu_flu, optical, matrix, Reject
-from adapters.airsim.outdoor import NAME, points_flu, profile
+from adapters.airsim.outdoor import NAME, points_flu
 from adapters.airsim.stream import DRONE, connect, estimated, quaternion, xyz
 from adapters.airsim.sim import NED_ENU, OPTICAL_FRD
 from navigation_core.storage import write_json
-from tools.outdoor.design import plans, canonical
+from tools.outdoor.design import plans
+from tools.outdoor.fixture_journal import collect_rows
 from tools.outdoor.probe import fixture, locate, decode, views, show
 
 
@@ -217,52 +217,14 @@ def exposure(rpc,row,folder,retry,state,a,A,scans,drops):
 
 
 def process(folder,rows,exe=None):
-    folder.mkdir(exist_ok=True,parents=True)
-    plan=folder/"plan.json"
-    payload=canonical(rows)
-    if plan.exists() and plan.read_bytes()!=payload:
-        raise ValueError("refusing to change a frozen sample list")
-    if not plan.exists():
-        plan.write_bytes(payload)
-    index=folder/"capture.jsonl"
-    done={}
-    if index.exists():
-        for line in index.read_bytes().splitlines():
-            record=json.loads(line)
-            if record.get("stored"):
-                for p,h in record["hashes"].items():
-                    if hashlib.sha256((folder/p).read_bytes()).hexdigest()!=h:
-                        raise ValueError("capture digest changed")
-                done[record["id"]]=record
-    pending=[r for r in rows if r["id"] not in done]
-    if not pending:
-        return
-    run=folder/("ue-"+str(time.time_ns()))
-    run.mkdir()
-    t=time.monotonic()
-    with fixture(run,**({"exe":exe} if exe else {})) as stack, index.open("a") as fp:
-        rpc=connect(20)
-        cfg=json.loads(rpc.getSettingsString())
-        if cfg["Vehicles"][DRONE]["Sensors"][NAME]!=profile():
-            raise RuntimeError("unverified LiDAR profile")
+    def prepare(rpc):
         if not rpc.simSetSegmentationObjectID(".*",0,True):
             raise RuntimeError("stencil layer unavailable")
-        for ix,row in enumerate(pending):
-            stack.check()
-            for attempt in range(1,4):
-                started=time.monotonic()
-                try:
-                    record=capture(rpc,row,folder,attempt)
-                except Exception as e:
-                    record=dict(id=row["id"],stored=False,attempt=attempt,error=type(e).__name__,
-                                detail=str(e)[:180])
-                record["elapsed_s"]=time.monotonic()-started
-                print(json.dumps(record,separators=(",",":")),file=fp,flush=True)
-                if record["stored"]:
-                    break
-                print("capture retry",record,flush=True)
-            if ix%10==0 or ix+1==len(pending):
-                print("capture",ix+1,len(pending),round(time.monotonic()-t,1),flush=True)
+
+    def start(run):
+        return fixture(run,**({"exe":exe} if exe else {}))
+
+    return collect_rows(folder,rows,start,connect,capture,prepare=prepare)
 
 
 if __name__=="__main__":
