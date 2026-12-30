@@ -165,6 +165,8 @@ class Blind(unittest.TestCase):
         replay._physical(v, im, value, proof)
         for mutate in (lambda p: p.update(scan_ns=1234), lambda p: p.update(selected_row=0),
                        lambda p: p.update(laser_origin=[0., 0., 0.]),
+                       lambda p: p["endpoint_check"].update(residual_m=9.),
+                       lambda p: p["withheld"]["near"].append(p["selected_row"]),
                        lambda p: p["outline"]["masks"][0].update(packed_sha="0"*64),
                        lambda p: p["edges"].append(p["edges"][0]),
                        lambda p: p["edges"][0].update(rim=[2, 4]),

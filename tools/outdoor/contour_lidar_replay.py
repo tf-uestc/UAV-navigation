@@ -142,6 +142,12 @@ def _physical(view, image, value, rec):
           cv2.contourArea(cv2.convexHull(pixels[sight].astype(np.float32))) >= 1.,
           "hidden shortlist")
     row = rec["selected_row"]
+    local = rec["endpoint_check"]
+    _need(local["row"] == row and local["opposed"] == []
+          and all(row not in rec[key][side] for key in ("alternating", "withheld")
+                  for side in ("near", "rear"))
+          and (local["residual_m"] is None or abs(local["residual_m"]) <= .05+.012*depth[row]),
+          "local contradiction at selected return")
     _need(row == sight[0] and np.array_equal(scan.points_enu[row], value.surface_enu) and
           np.array_equal(rec["endpoint_enu"], value.surface_enu)
           and rec["slant_m"] == value.range_m(cam)

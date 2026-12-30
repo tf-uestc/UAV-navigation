@@ -194,6 +194,38 @@ class Contour(unittest.TestCase):
             self.assertIs(mixed, EMPTY)
             self.assertIn(record["decision"], ("alternating_residuals", "alternating_curvature"))
 
+    def test_rear_stripe_cannot_win_at_an_imbalanced_count_boundary(self):
+        for origin in ((0., .08, 0.), (.2, .06, -.22)):
+            for gap in (0., .18):
+                view, image = _irregular(37, 10, gap, .22, 4, 2, .026)
+                moved = replace(view, scans=(replace(view.scans[0], origin=origin),))
+                value, proof = _measure(moved, image)
+                if gap == 0.:
+                    self.assertIsNotNone(value.surface_enu)
+                else:
+                    self.assertIs(value, EMPTY)
+                    self.assertEqual(proof["decision"], "alternating_residuals")
+                    counts = proof["withheld"]
+                    self.assertGreaterEqual(len(set(counts["near"]+counts["rear"])),
+                                            .16*counts["tested"])
+
+    def test_disputed_endpoint_does_not_trigger_a_walk_down_the_shortlist(self):
+        view, image = _scene()
+        _, original = _measure(view, image)
+        scan = view.scans[0]
+        pixels, _ = view.camera.project(scan.points_enu)
+        row = int(np.linalg.norm(pixels-[59., 72.], axis=1).argmin())
+        xyz = scan.points_enu.astype(float)
+        xyz[row] *= original["median_m"]/np.linalg.norm(xyz[row])
+        changed = replace(view, scans=(replace(scan, points_enu=xyz),))
+        value, record = _measure(changed, image)
+        self.assertIs(value, EMPTY)
+        self.assertEqual(record["decision"], "disputed_endpoint")
+        self.assertEqual(record["endpoint_check"]["row"], row)
+        self.assertEqual(record["visible"][0], row)
+        self.assertGreater(len(record["visible"]), 1)
+        self.assertNotIn("selected_row", record)
+
     def test_rgb_order_determinism_exception_recovery_and_no_mutation(self):
         view, image = _scene()
         original = image.copy()

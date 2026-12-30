@@ -116,6 +116,17 @@ def _split(p, ids, proof):
             raise Abstain("parallel_layers")
 
 
+def _repeated(g, near, far, tested):
+    # A rear stripe can contradict several foreground directions and vice
+    # versa. Check both the balanced case and the union of distinct rows.
+    if min(len(near), len(far)) < 3:
+        return False
+    if min(len(np.unique(g.grid[q], axis=0)) for q in (near, far)) < 2:
+        return False
+    return (min(len(near), len(far)) >= .08*tested or
+            len(np.union1d(near, far)) >= .16*tested)
+
+
 def _alternating(g, edges, focal, proof):
     """Inspect opposite signed curvature on the same measured chord.
 
@@ -163,9 +174,7 @@ def _alternating(g, edges, focal, proof):
     k, l = k.reshape(2, -1)
     proof["alternating"] = dict(tested=len(tested), near=p.row[near].tolist(), rear=p.row[far].tolist(),
                                 chords=p.row[np.column_stack((k, u, v, l))[opposed]].tolist())
-    require(min(len(near), len(far)) < max(3., .08*len(tested)) or
-            min(len(np.unique(g.grid[q], axis=0)) for q in (near, far)) < 2,
-            "alternating_curvature")
+    require(not _repeated(g, near, far, len(tested)), "alternating_curvature")
 
 
 def _residuals(p, ids, focal):
@@ -214,9 +223,8 @@ def _local_conflicts(g, edges, front, focal, proof):
     proof["withheld"] = dict(tested=int(valid.sum()), near=p.row[near].tolist(),
                              rear=p.row[far].tolist(), pairs=p.row[edges[conflict]].tolist(),
                              residual_m=r[edges[conflict]].tolist())
-    require(min(len(near), len(far)) < max(3., .08*valid.sum()) or
-            min(len(np.unique(g.grid[q], axis=0)) for q in (near, far)) < 2,
-            "alternating_residuals")
+    require(not _repeated(g, near, far, int(valid.sum())), "alternating_residuals")
+    return err
 
 
 def _surface(g, outline, core, front, focal, proof):
@@ -246,8 +254,8 @@ def _surface(g, outline, core, front, focal, proof):
     # A disconnected foreground occluder remains in the raw graph above
     # and in the camera visibility test, but can never set the slope of
     # the measured surface behind it.
-    _local_conflicts(g, g.edges[selected[g.edges].all(axis=1)], selected, focal, proof)
-    return selected
+    err = _local_conflicts(g, g.edges[selected[g.edges].all(axis=1)], selected, focal, proof)
+    return selected, err
 
 
 def _gradient(p, i, j, members):
@@ -331,7 +339,7 @@ def _edges(g, outline, patch, rear, proof):
             max(3., .50*len(records)), "nearer_exterior")
 
 
-def _choose(view, g, candidates, proof):
+def _choose(view, g, candidates, residual, proof):
     """Freeze a short list around the cell-balanced median before visibility."""
     p = g.scene.points
     ids = np.flatnonzero(candidates)
@@ -364,9 +372,17 @@ def _choose(view, g, candidates, proof):
     require(cv2.contourArea(cv2.convexHull(p.uv[good].astype(np.float32))) >= 1.,
             "collinear_shortlist")
     j = good[0]
+    # The first visible candidate is final. No walk down the remaining
+    # shortlist to escape even one direct contradiction at this point.
+    row = int(p.row[j])
+    seen = [name for name in ("alternating", "withheld")
+            if any(row in proof[name][side] for side in ("near", "rear"))]
+    local = float(residual[j]) if np.isfinite(residual[j]) else None
+    proof["endpoint_check"] = dict(row=row, opposed=seen, residual_m=local)
+    require(not seen and (local is None or abs(local) <= .05+.012*p.z[j]), "disputed_endpoint")
     value = Estimate(tuple(p.xyz[j]), None, "lidar", min(.85, .45+.025*len(proof["edges"])),
                      len(reps), "contour_laser")
-    return single._raw(value, view, int(p.row[j]), proof)
+    return single._raw(value, view, row, proof)
 
 
 def _measure(view, image, proof):
@@ -382,9 +398,9 @@ def _measure(view, image, proof):
     outline = segment(image, *box_pixels(view), detail)
     g = _geometry(view, scene)
     core, front, rear = _labels(outline, g)
-    patch = _surface(g, outline, core, front, min(cam.K[0, 0], cam.K[1, 1]), proof)
+    patch, residual = _surface(g, outline, core, front, min(cam.K[0, 0], cam.K[1, 1]), proof)
     _edges(g, outline, patch, rear, proof)
-    return _choose(view, g, patch & core, proof)
+    return _choose(view, g, patch & core, residual, proof)
 
 
 def supplement(baseline: Estimate, view: TargetView, bgr, *, evidence=None) -> Estimate:
