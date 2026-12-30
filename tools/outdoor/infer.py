@@ -18,7 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
-PARALLAX = ("F2","F2L","F3","F3N")
+PARALLAX = ("F2","F2L","F3","F3N","F4")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -98,6 +98,9 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             native=(near_view(cam,box,dep,meta["depth_ns"])
                     if mode=="F3N" and optional_depth() is not None else None)
             value=surface(view,color,others,depth_view=native)
+        elif mode=="F4":
+            from navigation_core.outdoor.dense import estimate as dense
+            value=dense(view,color,others)
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
