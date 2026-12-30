@@ -11,8 +11,10 @@ from ._ranging_geometry import FRESH_NS
 from .relook import Window, overlap, distinct
 
 
-VERSION = "foreground-proposals-1"
-STRIDE = 4
+VERSION = "foreground-proposals-2"
+# 59 degrees over 39 intervals is about 6.8 pixels at focal length 256.
+# Four-pixel cells make the vertical neighbours disappear on ordinary ground.
+STRIDE = 8
 COLS = 512 // STRIDE
 
 

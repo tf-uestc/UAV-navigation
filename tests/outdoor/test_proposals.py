@@ -55,7 +55,7 @@ class TestRayRegions(unittest.TestCase):
 
     def test_real_ray_first(self):
         a = q._returns(CAM,[site()])[0]
-        self.assertEqual(len(a[0]),128*128)
+        self.assertEqual(len(a[0]),64*64)
         self.assertEqual(float(a[2].min()),7.)
         self.assertEqual(float(a[2].max()),10.)
 
