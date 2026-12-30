@@ -15,6 +15,36 @@ from tests.outdoor.test_ros_sensors import START, custom, odom, reader, rig
 from tools.outdoor.map_window import compiled_window, offline_grid
 
 
+def setup():
+    cfg = rig()
+    options = dict(lidar_id=0, accepted_tags=[16], min_interval_ns=100_000_000)
+    session = livox_session(cfg, "fixture", **options)
+    geom = Geometry((-56., -56., -4.), (1120, 1120, 80), .1, (8., 8., 4.), .4, 3.8, 7.5)
+    return cfg, options, session, geom
+
+
+def samples(cfg, points, frames):
+    rng = np.random.default_rng(8034)
+    for i in range(frames+1):
+        start = START+i*100_000_000
+        arrival = start+80_000_000
+        wall = 10_000_000_000+i*100_000_000
+        meta = Packet(i, start, points, arrival, wall, arrival+10_000_000, wall+10_000_000)
+        sensor = reader(cfg, [odom(start, .03*i, .02*i), odom(arrival, .03*i+.024, .02*i+.016)],
+                        now=arrival)
+        angles = rng.uniform(-np.pi, np.pi, points)
+        elevation = rng.uniform(-.9, .11, points)
+        ranges = rng.uniform(.3, 24., points)
+        horizontal = ranges*np.cos(elevation)
+        raw = np.column_stack((horizontal*np.cos(angles), horizontal*np.sin(angles),
+                               ranges*np.sin(elevation))).astype(np.float32)
+        offsets = np.arange(points, dtype=np.int64)*80_000_000//points
+        # The ROS Python wire decoder exposes FLOAT32 values as Python floats.
+        message = custom([(*xyz, start+int(dt)) for xyz, dt in zip(raw.tolist(), offsets)], start)
+        message.header.seq = i
+        yield sensor, message, meta
+
+
 def benchmark(points, frames, *, check_baseline=False):
     if not 1 <= points <= 65536 or not 1 <= frames <= 500:
         raise ValueError("invalid benchmark size")
@@ -24,34 +54,15 @@ def benchmark(points, frames, *, check_baseline=False):
         baseline = json.loads(path.read_bytes())
         if points != baseline["points_per_scan"] or frames < baseline["timed_frames"]:
             raise ValueError("baseline requires 16384 points and at least 10 timed frames")
-    cfg = rig()
-    options = dict(lidar_id=0, accepted_tags=[16], min_interval_ns=100_000_000)
-    session = livox_session(cfg, "fixture", **options)
-    geom = Geometry((-56., -56., -4.), (1120, 1120, 80), .1, (8., 8., 4.), .4, 3.8, 7.5)
-    rng = np.random.default_rng(8034)
+    cfg, options, session, geom = setup()
+    final_offset = (points-1)*80_000_000//points
     times = {False: [], True: []}
     costs = {"grouped": [], "vector": []}
     receipts = []
     digest = sha256()
     with compiled_window() as exe, offline_grid(exe, geom, session, timings=times[False]) as vector, \
             offline_grid(exe, geom, session, timings=times[True]) as grouped:
-        for i in range(frames+1):  # same warmup packet on each independent C++ process
-            start = START+i*100_000_000
-            arrival = start+80_000_000
-            wall = 10_000_000_000+i*100_000_000
-            meta = Packet(i, start, points, arrival, wall, arrival+10_000_000, wall+10_000_000)
-            sensor = reader(cfg, [odom(start, .03*i, .02*i), odom(arrival, .03*i+.024, .02*i+.016)],
-                            now=arrival)
-            angles = rng.uniform(-np.pi, np.pi, points)
-            elevation = rng.uniform(-.9, .11, points)
-            ranges = rng.uniform(.3, 24., points)
-            horizontal = ranges*np.cos(elevation)
-            raw = np.column_stack((horizontal*np.cos(angles), horizontal*np.sin(angles),
-                                   ranges*np.sin(elevation))).astype(np.float32)
-            offsets = np.arange(points, dtype=np.int64)*80_000_000//points
-            # The ROS Python wire decoder exposes FLOAT32 values as Python floats.
-            message = custom([(*xyz, start+int(dt)) for xyz, dt in zip(raw.tolist(), offsets)], start)
-            message.header.seq = i
+        for i, (sensor, message, meta) in enumerate(samples(cfg, points, frames)):
             for mode in ((False, True) if i % 2 else (True, False)):
                 before = perf_counter_ns()
                 offer_livox(grouped if mode else vector, sensor, message, meta,
@@ -64,8 +75,8 @@ def benchmark(points, frames, *, check_baseline=False):
             # Equality includes the full byte grid, bounds, packet times, ordered
             # original stamps/origins/vector/range digest, source and freshness.
             a, b = grouped.latest, vector.latest
-            if (a != b or a.packet != meta or a.first_ns != start
-                    or a.last_ns != start+int(offsets[-1]) or a.groups != points):
+            if (a != b or a.packet != meta or a.first_ns != meta.start_ns
+                    or a.last_ns != meta.start_ns+final_offset or a.groups != points):
                 raise AssertionError("grouped and vector snapshots differ")
             digest.update(a.rays_sha.encode()+a.data)
             if i:

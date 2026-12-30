@@ -20,6 +20,7 @@ from navigation_core.outdoor.map_replay import ADMIT_NS, Geometry, Packet, Sessi
 from navigation_core.outdoor.mapping import offer_scan
 from tests.outdoor.test_ros_sensors import MID, START, END, custom, mount, odom, reader, rig
 from tools.outdoor import map_replay, map_window
+from tools.outdoor.map_series import recorded_livox
 
 
 GEOM = Geometry((0., 0., 0.), (40, 40, 12), 1., (8., 8., 4.), 1., 9.5, 7.5)
@@ -202,7 +203,8 @@ class WindowTests(unittest.TestCase):
                                       (point, "reflectivity", 256), (point, "reflectivity", 1.),
                                       (point, "offset_time", 2**32), (point, "offset_time", True),
                                       (point, "offset_time", 1), (point, "offset_time", -1),
-                                      (point, "x", -99.), (point, "z", np.inf),
+                                      (point, "x", -99.), (point, "z", np.inf), (point, "x", "4.0"),
+                                      (point, "y", True), (point, "z", np.bool_(False)),
                                       (msg, "lidar_id", 4), (msg, "point_num", 4),
                                       (msg, "points", msg.points[:-1]), (msg, "timebase", START-1),
                                       (msg.header, "frame_id", "map")):
@@ -439,6 +441,68 @@ class WindowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace(GEOM, inflation_m=-1.)
 
+    @staticmethod
+    def recorded_inputs(cfg, n):
+        for i in range(n):
+            p = ticket(i, 2)
+            sensor = reader(cfg, [odom(p.start_ns), odom(p.arrival_ns, x=.08)], now=p.arrival_ns)
+            raw = custom([(i+3., 0., 0., p.start_ns), (i+4., .2, .25, p.arrival_ns)], p.start_ns)
+            raw.header.seq = i
+            yield sensor, raw, p
+
+    def test_prepare_at_most_one_capture_then_commit_in_order_without_buffer_aliases(self):
+        cfg = replace(rig(), enu_from_parent=mount(*ORIGIN))
+        session = livox_session(cfg, "fixture", **OPTIONS)
+        with recorded_livox(self.exe, GEOM, session, **OPTIONS) as serial:
+            expected = list(serial(self.recorded_inputs(cfg, 5), confirmed=True))
+        seen = []
+        def observed():
+            for item in self.recorded_inputs(cfg, 5):
+                seen.append(item)
+                yield item
+        costs = []
+        with recorded_livox(self.exe, GEOM, session, prepare_next=True, timings=costs, **OPTIONS) as queued:
+            self.assertEqual(list(queued(observed())), [])
+            self.assertFalse(seen)
+            stream = queued(observed(), confirmed=True)
+            self.assertEqual(next(stream), expected[0])
+            self.assertEqual(len(seen), 2)
+            self.assertEqual(len(costs), 1)
+            seen[1][1].points[0].x = 123.  # already prepared and independently frozen
+            with self.assertRaisesRegex(RuntimeError, "active"):
+                list(queued([], confirmed=True))
+            self.assertEqual(list(stream), expected[1:])
+            self.assertEqual(len(seen), 5)
+            self.assertEqual(len(costs), 5)
+            for total, prep, wait, finalize, bridge, kernel in costs:
+                self.assertEqual(total, prep+wait+finalize+bridge)
+                self.assertGreaterEqual(bridge, kernel)
+
+    def test_prepare_failure_or_cancellation_never_commits_a_later_capture(self):
+        cfg = replace(rig(), enu_from_parent=mount(*ORIGIN))
+        session = livox_session(cfg, "fixture", **OPTIONS)
+        for cause in ("decode", "absent", "duplicate", "cancel"):
+            items = list(self.recorded_inputs(cfg, 3))
+            if cause == "decode":
+                items[1][1].points[-1].tag = -1
+            if cause == "absent":
+                items[1] = None
+            if cause == "duplicate":
+                items[1] = items[0]
+            costs = []
+            with self.subTest(cause=cause), recorded_livox(self.exe, GEOM, session, prepare_next=True,
+                                                          timings=costs, **OPTIONS) as queued:
+                stream = queued(items, confirmed=True)
+                self.assertEqual(next(stream).packet.sequence, 0)
+                if cause == "cancel":
+                    stream.close()
+                else:
+                    with self.assertRaises((ValueError, TypeError)):
+                        next(stream)
+                self.assertEqual(len(costs), 1)
+                with self.assertRaisesRegex(RuntimeError, "failed"):
+                    list(queued(items[2:], confirmed=True))
+
 
 @unittest.skipUnless(shutil.which("g++"), "C++14 compiler required for read-only export replay")
 class ExportTests(unittest.TestCase):
@@ -468,6 +532,7 @@ class ExportTests(unittest.TestCase):
             digest = freeze()
             files = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in root.iterdir()}
             report = map_replay.replay(manifest, records, digest)
+            self.assertEqual(report, map_replay.replay(manifest, records, digest, prepare_next=True))
             self.assertEqual(report["count"], 2)
             self.assertEqual(report["last"]["groups"], 2)
             self.assertTrue(report["last"]["previous_fresh"])
@@ -480,5 +545,8 @@ class ExportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "record count"):
                 map_replay.replay(manifest, records, digest)
             rows[1]["clock_id"] = "another"
+            digest = freeze()
             with self.assertRaisesRegex(ValueError, "physical packet 2"):
-                map_replay.replay(manifest, records, freeze())
+                map_replay.replay(manifest, records, digest)
+            with self.assertRaisesRegex(ValueError, "physical packet 2"):
+                map_replay.replay(manifest, records, digest, prepare_next=True)

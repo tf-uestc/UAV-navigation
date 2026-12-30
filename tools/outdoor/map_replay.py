@@ -8,10 +8,11 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from adapters.ros.map_replay import livox_session, offer_livox
+from adapters.ros.map_replay import livox_session
 from adapters.ros.outdoor import SensorReader, SensorRig
 from navigation_core.outdoor.map_replay import Geometry, Packet
-from .map_window import HEADER_SHA, compiled_window, offline_grid
+from .map_series import recorded_livox
+from .map_window import HEADER_SHA, compiled_window
 
 
 def _load(raw):
@@ -53,7 +54,7 @@ def _summary(snapshot):
                 inflated=int(np.count_nonzero(cells & 8)), usable=int(np.count_nonzero(cells == 1)))
 
 
-def replay(manifest_path: Path, records_path: Path, manifest_sha: str):
+def replay(manifest_path: Path, records_path: Path, manifest_sha: str, *, prepare_next=False):
     """Validate the pinned local inputs. Stop at the first invalid packet, never skip it."""
     with _file(manifest_path) as stream:
         raw = stream.read()
@@ -78,25 +79,30 @@ def replay(manifest_path: Path, records_path: Path, manifest_sha: str):
             raise ValueError("record count or digest mismatch")
         records.seek(0)
         trail, consumed = sha256(), sha256()
-        with compiled_window() as exe, offline_grid(exe, geometry, source) as grid:
-            for index, row in enumerate(records, 1):
+        def inputs():
+            for row in records:
                 consumed.update(row)
-                try:
-                    data = _load(row)
-                    if (set(data) != {"clock_id", "calibration_id", "packet", "odometry", "message"}
-                            or data["clock_id"] != source.clock_id
-                            or data["calibration_id"] != source.calibration_id):
-                        raise ValueError("unbound measurement source")
-                    packet = Packet(**data["packet"])
-                    reader = SensorReader(rig, _message(data["odometry"]), clock_id=source.clock_id,
-                                          now_ns=packet.arrival_ns)
-                    snapshot = offer_livox(grid, reader, _message(data["message"]), packet,
-                                           confirmed=True, **options)
-                except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
-                    raise ValueError("invalid physical packet %d" % index) from exc
-                last = _summary(snapshot)
-                trail.update(json.dumps(last, sort_keys=True, separators=(",", ":")).encode()+b"\n")
-        if frozen.digest() != consumed.digest():
+                data = _load(row)
+                if (set(data) != {"clock_id", "calibration_id", "packet", "odometry", "message"}
+                        or data["clock_id"] != source.clock_id
+                        or data["calibration_id"] != source.calibration_id):
+                    raise ValueError("unbound measurement source")
+                packet = Packet(**data["packet"])
+                reader = SensorReader(rig, _message(data["odometry"]), clock_id=source.clock_id,
+                                      now_ns=packet.arrival_ns)
+                yield reader, _message(data["message"]), packet
+
+        done = 0
+        with compiled_window() as exe, recorded_livox(exe, geometry, source, prepare_next=prepare_next,
+                                                    **options) as series:
+            try:
+                for snapshot in series(inputs(), confirmed=True):
+                    last = _summary(snapshot)
+                    trail.update(json.dumps(last, sort_keys=True, separators=(",", ":")).encode()+b"\n")
+                    done += 1
+            except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+                raise ValueError("invalid physical packet %d" % (done+1)) from exc
+        if done != count or frozen.digest() != consumed.digest():
             raise ValueError("record stream changed during verification")
     return dict(count=count, source=asdict(source), manifest_sha=manifest_sha, header_sha=HEADER_SHA,
                 records_sha=frozen.hexdigest(), history_sha=trail.hexdigest(), last=last)
@@ -107,5 +113,8 @@ if __name__ == "__main__":
     command.add_argument("manifest", type=Path)
     command.add_argument("records", type=Path)
     command.add_argument("--manifest-sha", required=True)
+    command.add_argument("--prepare-next", action="store_true",
+                         help="prepare at most one following recorded packet while the window updates")
     args = command.parse_args()
-    print(json.dumps(replay(args.manifest, args.records, args.manifest_sha), sort_keys=True))
+    print(json.dumps(replay(args.manifest, args.records, args.manifest_sha,
+                            prepare_next=args.prepare_next), sort_keys=True))

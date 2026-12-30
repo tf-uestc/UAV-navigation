@@ -55,7 +55,7 @@ def compiled_window():
 
 
 @contextmanager
-def offline_grid(exe, geometry, session, *, timings=None):
+def offline_grid(exe, geometry, session, *, timings=None, _after_send=None):
     """Use only a trusted executable yielded by compiled_window(). No network inputs."""
     with subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as worker:
         def update(lo, hi, radius, ceiling, fresh, rays):
@@ -64,6 +64,8 @@ def offline_grid(exe, geometry, session, *, timings=None):
             worker.stdin.write(struct.pack("<10i", *lo, *hi, radius, ceiling, fresh, len(rays)))
             worker.stdin.write(rays.astype("<f8", copy=False).tobytes())
             worker.stdin.flush()
+            if _after_send is not None:
+                _after_send()  # at most one offline input, no second map update
             flag = worker.stdout.read(1)
             if flag == b"\0":
                 return None

@@ -69,23 +69,48 @@ def _bulk(reader, message, packet, lidar_id, tags):
     return Cloud(end, origins+rays, origins[-1]), stamps, origins, rays, lengths
 
 
+def _source(reader, message, packet, lidar_id, tags, min_interval_ns):
+    source = livox_session(reader.rig, reader.clock_id, lidar_id, tags, min_interval_ns)
+    if (reader.now_ns != packet.arrival_ns or packet.start_ns != msg.integer(message.timebase)
+            or packet.count != msg.integer(message.point_num)
+            or packet.count != len(message.points)
+            or (hasattr(message.header, "seq") and msg.integer(message.header.seq) != packet.sequence)):
+        raise ValueError("wrong Livox packet identity")
+    # A numeric-looking string or a bool in a JSON export can otherwise pass
+    # both NumPy float conversion and range checks. Real ROS supplies floats.
+    for point in message.points:
+        if type(point.x) is not float or type(point.y) is not float or type(point.z) is not float:
+            if not all(type(v) in (int, float) or isinstance(v, (np.integer, np.floating))
+                       for v in (point.x, point.y, point.z)):
+                raise ValueError("nonnumeric Livox return")
+    return source
+
+
+def _prepare_livox(reader, message, packet, *, lidar_id, accepted_tags, min_interval_ns):
+    """Freeze one packet without accessing a map. Sequence checks happen at commit."""
+    tags = tuple(accepted_tags)
+    source = _source(reader, message, packet, lidar_id, tags, min_interval_ns)
+    cloud, stamps, origins, rays, lengths = _bulk(reader, message, packet, lidar_id, tags)
+
+    def commit(grid):
+        sink = grid.receiver(source, packet, measured_rays=rays, measured_ranges=lengths)
+        sink.integrate_registered(cloud, stamps, origins)
+        return grid.latest
+
+    return commit
+
+
 def offer_livox(grid, reader: SensorReader, message, packet, *, lidar_id, accepted_tags,
                 min_interval_ns, confirmed=False, grouped=False):
     """Decode exactly one original CustomMsg. Never substitute a split scan or a view."""
     if confirmed is not True:
         return None
-    tags = tuple(accepted_tags)
-    source = livox_session(reader.rig, reader.clock_id, lidar_id, tags, min_interval_ns)
-    if (reader.now_ns != packet.arrival_ns or packet.start_ns != msg.integer(message.timebase)
-            or packet.count != msg.integer(message.point_num)
-            or (hasattr(message.header, "seq") and msg.integer(message.header.seq) != packet.sequence)):
-        raise ValueError("wrong Livox packet identity")
     if not grouped:
-        cloud, stamps, origins, rays, lengths = _bulk(reader, message, packet, lidar_id, tags)
-        sink = grid.receiver(source, packet, measured_rays=rays, measured_ranges=lengths)
-        sink.integrate_registered(cloud, stamps, origins)
-        return grid.latest
+        return _prepare_livox(reader, message, packet, lidar_id=lidar_id, accepted_tags=accepted_tags,
+                              min_interval_ns=min_interval_ns)(grid)
     # The original grouped adapter remains the end-to-end comparison path.
+    tags = tuple(accepted_tags)
+    source = _source(reader, message, packet, lidar_id, tags, min_interval_ns)
     batch = reader.livox(message, lidar_id=lidar_id, accepted_tags=tags)
     # Reuse the original odometry-child interpolation and lever arm, before
     # Cloud reduces the world coordinates to float32. The sink also checks
