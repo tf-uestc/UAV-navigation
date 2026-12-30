@@ -196,6 +196,59 @@ def _contrast(p, ids, planes, edges, connect, cells, record):
     return behind and occupied >= 12 and spill <= .1*occupied
 
 
+def _sum5(data):
+    """Sum each 5x5 window of a batch of height-5 strips."""
+    cols = data.sum(axis=1, dtype=np.float64)
+    return cv2.boxFilter(cols, -1, (5, 1), normalize=False)[:, 2:-2]
+
+
+def _competitor(image, first, p, q, seed):
+    """Maximum ZNCC on the entire positive-disparity line, outside the LK peak.
+
+    With fixed y, a mean-centred patch at fractional x is a linear combination
+    of adjacent centred patches A, B. Check both endpoints and the only possible
+    interior maximum of dot(template, patch) / norm(patch) in each interval.
+    Batching keeps temporary memory independent of the number of laser returns.
+    """
+    width = image.shape[1]
+    x = np.arange(2, width-3, dtype=float)[None, :]
+    best = np.full(len(q), -1.)
+    for start in range(0, len(q), 64):
+        batch = slice(start, start+64)
+        origin, peak = p[batch, :1], q[batch, :1]
+        positive = seed[batch, :1] > origin
+        # Clip each integer interval [x,x+1] to the admissible x extent.
+        lo = np.maximum(0., np.where(positive, origin, 2.)-x)
+        hi = np.minimum(1., np.where(positive, width-3., origin)-x)
+        lo = np.where(x >= peak, np.maximum(lo, peak+3.-x), lo)
+        hi = np.where(x < peak, np.minimum(hi, peak-3.-x), hi)
+        valid = lo <= hi
+        # Vertical interpolation is shared across this ray's full search.
+        y = q[batch, 1]
+        row = np.floor(y).astype(int)
+        rows = row[:, None]+np.arange(-2, 3)
+        strip = image[rows].astype(np.float32)
+        strip += (y-row.astype(np.float32))[:, None, None]*(image[rows+1]-strip)
+        strip -= 128.
+        template = first[batch].reshape(-1, 5, 5)
+        dot = sum(np.einsum("nyx,ny->nx", strip[:, :, i:i+width-4], template[:, :, i])
+                  for i in range(5))
+        sums = _sum5(strip)
+        norm2 = np.maximum(0., _sum5(strip*strip) - sums*sums/25.)
+        ab = _sum5(strip[:, :, 1:]*strip[:, :, :-1]) - sums[:, 1:]*sums[:, :-1]/25.
+        aa, bb, da, db = norm2[:, :-1], norm2[:, 1:], dot[:, :-1], dot[:, 1:]
+        rise, fall = db*aa-da*ab, da*bb-db*ab
+        interior = (rise > 0.) & (fall > 0.)
+        optimum = np.divide(rise, rise+fall, out=np.zeros_like(rise), where=interior)
+        for t, use in ((lo, valid), (hi, valid),
+                       (optimum, valid & interior & (optimum > lo) & (optimum < hi))):
+            u = 1.-t
+            power = u*u*aa + 2.*u*t*ab + t*t*bb
+            score = (u*da+t*db)/np.sqrt(np.maximum(power, 1.))
+            best[batch] = np.maximum(best[batch], np.where(use, score, -1.).max(axis=1))
+    return best.clip(-1., 1.)
+
+
 def _match(a, b, p, seed):
     """Subpixel bidirectional tracking initialized by actual projected 3-D rays."""
     p = np.ascontiguousarray(p, dtype=np.float32)
@@ -214,18 +267,13 @@ def _match(a, b, p, seed):
             (np.abs(q[:, 1]-seed[:, 1]) <= .7) &
             (np.linalg.norm(q-seed, axis=1) <= np.minimum(1.5, .45+.15*disparity)) &
             (np.minimum(sd0, sd1) >= 3.) & (ncc >= .75) & parallax._in_image(q, b, 4))
-    # Short periodic patterns can cycle perfectly at the wrong disparity.
+    # A repeated texture can cycle perfectly at the wrong disparity, even
+    # when its repeat interval is long or fractional.
     use = np.flatnonzero(good)
-    for offset in (*range(3, 17), 20, 24, 32, 48, 64, 96):
-        if not len(use):
-            break
-        for sign in (-1, 1):
-            alternate = q[use] + [sign*offset, 0.]
-            patch, _ = parallax._patches(b, alternate)
-            competing = np.sum(first[use]*patch, axis=1)
-            good[use] &= ~(parallax._in_image(alternate, b, 3) & (competing >= ncc[use]-.035))
-        use = use[good[use]]
-    return good, q, ncc, cycle
+    rival = np.full(len(p), -1.)
+    rival[use] = _competitor(b, first[use], p[use], q[use], seed[use])
+    ambiguous = good & (rival >= ncc-.035)
+    return good & ~ambiguous, q, ncc, cycle, rival, _count(ambiguous)
 
 
 @dataclass(frozen=True)
@@ -236,6 +284,7 @@ class _Side:
     occ_row: np.ndarray
     ncc: np.ndarray
     cycle: np.ndarray
+    rival: np.ndarray
 
 
 def _side(gray, image, projection, p, ids, record):
@@ -255,9 +304,11 @@ def _side(gray, image, projection, p, ids, record):
     visible = np.flatnonzero(exposed)
     good = np.zeros(len(rows), bool)
     ncc, cycle = np.zeros(len(rows)), np.zeros(len(rows))
+    rival, ambiguous = np.full(len(rows), -1.), 0
     if len(visible):
-        accepted, q, score, error = _match(gray, image, uv[visible], predicted[visible])
-        ncc[visible], cycle[visible] = score, error
+        accepted, q, score, error, alternate, ambiguous = _match(
+            gray, image, uv[visible], predicted[visible])
+        ncc[visible], cycle[visible], rival[visible] = score, error, alternate
         passed = np.flatnonzero(accepted)
         # A repeated textured endpoint in the side image also gets only one vote.
         x, y = np.floor(q[passed]).astype(int).T
@@ -266,8 +317,9 @@ def _side(gray, image, projection, p, ids, record):
         chosen = order[np.unique(pixel[order], return_index=True)[1]]
         good[visible[passed[chosen]]] = True
     record.update(in_frame=_count(valid), matched=_count(good), occluded=_count(blocked),
+                  ambiguous=ambiguous,
                   visible=len(visible), unverified=len(visible)-_count(good))
-    return _Side(good, blocked, exposed, nearest, ncc, cycle)
+    return _Side(good, blocked, exposed, nearest, ncc, cycle, rival)
 
 
 def _representatives(p, ids, texture):
@@ -309,8 +361,9 @@ def _evaluate(cam, p, ids, cells, gray, texture, views, record, refine, full_med
     # Isolated accidental peaks become likely when thousands of rays are
     # tested. Count both independent spatial cells and the fraction of
     # eligible trials, including every unsuccessful visible trial.
-    left_ok = _count(left.good) >= max(4, .08*_count(left.visible))
-    right_ok = _count(right.good) >= max(4, .08*_count(right.visible))
+    # A few unique edge pixels cannot overrule a mostly ambiguous texture.
+    left_ok = _count(left.good) >= max(4, .08*_count(left.visible), record["left"]["ambiguous"]+1)
+    right_ok = _count(right.good) >= max(4, .08*_count(right.visible), record["right"]["ambiguous"]+1)
     paired = left_ok and right_ok and _count(common) >= max(3, .03*_count(opportunity))
     record.update(dual_cells=dual, left_cells=_unique(bins[left.good]),
                   right_cells=_unique(bins[right.good]),
@@ -353,6 +406,7 @@ def _evaluate(cam, p, ids, cells, gray, texture, views, record, refine, full_med
     for result, name in ((left, "left"), (right, "right")):
         if result.good[at]:
             record[name].update(selected="matched", ncc=_number(result.ncc[at]),
+                                rival_ncc=_number(result.rival[at]),
                                 cycle_px=_number(result.cycle[at]))
         else:
             record[name].update(selected="occluded", occluder_row=int(result.occ_row[at]))

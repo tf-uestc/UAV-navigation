@@ -162,6 +162,49 @@ class VisibilityTests(unittest.TestCase):
         outside = capture(((441, 255, 44, 148., 0.),))
         self.assertIsNone(visibility.complete(*outside, EMPTY).surface_enu)
 
+    def test_periodic_aliases_at_unlisted_integer_and_fractional_offsets(self):
+        rng = np.random.default_rng(23456)
+        periods = (7, 13, 16, 17, 18, 19, 20, 21, 23, 24, 26, 33, 37, 27, 35, 17.5, 27.5, 35.5)
+        for period in periods:
+            with self.subTest(period=period):
+                if isinstance(period, int):
+                    tile = rng.integers(0, 256, (512, period, 3), dtype=np.uint8)
+                    tex = np.tile(tile, (1, 1+512//period, 1))[:, :512].copy()
+                else:
+                    tile = rng.integers(0, 256, (512, round(2*period), 3), dtype=np.uint8)
+                    fine = np.tile(tile, (1, 1+round(512/period), 1))
+                    tex = cv2.GaussianBlur(fine, (7, 3), 1.7)[:, :1024:2].copy()
+                # An incorrect laser surface induces a disparity exactly one
+                # texture repeat away from the actual rendered correspondence.
+                wrong, _, _ = capture(((240, 250, 88, 60.-period, 0.),), texture=tex)
+                _, bgr, sides = capture(((240, 250, 88, 60., 0.),), texture=tex)
+                proof = {}
+                result = visibility.complete(wrong, bgr, sides, EMPTY, evidence=proof)
+                self.assertIsNone(result.surface_enu, proof)
+                record = proof["components"][0]
+                for name in ("left", "right"):
+                    self.assertGreater(record[name]["ambiguous"], record[name]["matched"])
+
+    def test_continuous_peak_search_respects_sign_and_excludes_current_basin(self):
+        # Construct the exact normalized template of a fractional match
+        # between two integer columns, independently of the matcher.
+        image = np.random.default_rng(774).integers(0, 256, (32, 265), dtype=np.uint8)
+        for peak_x, direction in ((238, 1), (12, -1)):
+            for frac in (.125, .39, .5, .8):
+                block = image[12:18, peak_x-2:peak_x+4].astype(float)
+                block = .65*block[:-1]+.35*block[1:]
+                patch = (1.-frac)*block[:, :-1]+frac*block[:, 1:]
+                template = (patch-patch.mean()).reshape(1, -1)
+                template /= np.linalg.norm(template)
+                p = np.array([[128., 14.35]], np.float32)
+                q = np.array([[128.+5.*direction, 14.35]], np.float32)
+                true_peak = np.array([[peak_x+frac, 14.35]], np.float32)
+                rival = visibility._competitor(image, template, p, q, q)
+                self.assertAlmostEqual(rival[0], 1., places=5)
+                for seed in (p-(q-p), true_peak):
+                    no_rival = visibility._competitor(image, template, p, seed, seed)
+                    self.assertLess(no_rival[0], .95)
+
     def test_measured_outside_occluder_can_explain_a_hidden_side(self):
         view, image, sides = self.scene
         points = view.scans[-1].points_enu
