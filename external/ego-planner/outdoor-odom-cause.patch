@@ -1,0 +1,16 @@
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -220,6 +220,12 @@
+         // attitude, velocity and stamp for the emergency stop.
+         have_odom_ = false;
+         if (have_target_) managedStop("NOT_READY", "invalid_rolling_odometry");
++        // Diagnostics only, after revocation. Do not reuse, clamp, re-stamp
++        // or extrapolate a packet that failed any original check.
++        ROS_WARN_STREAM("EGO odometry rejected age_s=" << age
++            << " stamp=" << msg->header.stamp.toNSec() << " previous=" << odom_stamp_.toNSec()
++            << " finite_frame=" << valid
++            << " in_map=" << (position.allFinite() && planner_manager_->grid_map_->isInMap(position)));
+         return;
+       }
+       odom_stamp_ = msg->header.stamp;

@@ -118,6 +118,16 @@ class Planner:
 
     def timing(self, msg):
         audit = self.outdoor
+        if msg.status == "NOT_READY":
+            # Revocation must take effect before any optional diagnostic I/O.
+            self.heartbeat = None
+        if (getattr(self,"laser_map",False) and msg.status not in ("READY","ROLLING_PLAN")
+                and (msg.status!="NOT_READY" or msg.reason not in ("","known_space_guard"))):
+            # Emergency splines and the raw cause can arrive on separate
+            # connections and in either order. Record both, also after cancel.
+            self.log("native_status",status=msg.status,reason=msg.reason,goal=msg.goal_id,
+                     planner=msg.planner_session_id,mission=msg.mission_id,
+                     ready=msg.map_ready,stamp_ns=msg.header.stamp.to_nsec())
         if msg.status == "READY" and msg.map_ready and msg.reason == "known_space_guard":
             if audit is None or not audit.drop("planner_stall"):
                 if getattr(self,"laser_map",False):
@@ -129,8 +139,6 @@ class Planner:
                         self.log("future_pulse_dropped",age_ns=delta,planner=msg.planner_session_id)
                         return
                 self.heartbeat = (time.monotonic(), msg.header.stamp.to_nsec(), msg.planner_session_id)
-        elif msg.status == "NOT_READY":
-            self.heartbeat = None
         if audit is not None and msg.status == "ROLLING_PLAN" and msg.mission_id == self.mission:
             audit.timing(msg)
 
@@ -140,7 +148,9 @@ class Planner:
             return
         if getattr(self,"laser_map",False):
             import rospy
-            if msg.header.stamp.to_nsec()>rospy.Time.now().to_nsec():
+            age=rospy.Time.now().to_nsec()-msg.header.stamp.to_nsec()
+            if age<0:
+                self.log("future_odometry_dropped",age_ns=age,stamp_ns=msg.header.stamp.to_nsec())
                 return
         audit = self.outdoor
         if audit is not None and not audit.odometry(msg):

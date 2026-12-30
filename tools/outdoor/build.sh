@@ -10,7 +10,7 @@ patches=(managed-integration known-space-guard dependency-manifest depth-pixel r
 case "$1" in
   base) ;;
   laser) patches+=(outdoor-grid);;
-  rolling) patches+=(outdoor-grid outdoor-rolling outdoor-witness outdoor-prefix);;
+  rolling) patches+=(outdoor-grid outdoor-rolling outdoor-witness outdoor-prefix outdoor-odom-cause);;
   *) exit 2;;
 esac
 digest=$(for patch in "${patches[@]}"; do sha256sum "external/ego-planner/$patch.patch"; done | sha256sum | cut -c1-14)
