@@ -1,0 +1,353 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+--- a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
++++ b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+@@ -31,7 +31,10 @@
+   int bend_tested = 0, bend_feasible = 0;
+   double exit_slope = 0., exit_offset = 0., through_m = 0.;
+   double y = 0., vy = 0., drift = 0.;
+-  bool bent = false;
++  bool bent = false, parallel = false;
++  int parallel_tested = 0, parallel_feasible = 0;
++  double side_floor = 0., side_limit = 0., pin_min = 0., inward_m = 0.;
++  const char *parallel_reject = nullptr;
+   double outer_radius = 0., inner_ms = 0.;
+   const char *inner_reject = nullptr, *outer_reject = nullptr;
+ };
+@@ -49,11 +52,36 @@
+   return d / speed + (dv0 * dv0 + dv1 * dv1) / (2. * leg.amax * speed);
+ }
+ 
++// EGO searches from its last discrete global progression point. Being
++// within a lateral bound alone does not mean that anchor is still in range.
++// Request the next native solve earlier near the boundary. Keep both the
++// regular 0.55 m minimum stride and getLocalTarget's original horizon test.
++inline bool earlier(double progress, double distance, double h)
++{
++  return progress >= .55 && distance >= h-.30;
++}
++
++template<class V> struct Projection
++{
++  V origin, anchor;
++  double h, trigger = std::numeric_limits<double>::infinity();
++
++  bool admit(const V &point, double t)
++  {
++    if (t > trigger+.15) return true;
++    const double dist = (point-anchor).norm(), progress = (point-origin).norm();
++    if (!std::isfinite(dist) || !std::isfinite(progress) || dist > h-.04) return false;
++    if (earlier(progress,dist,h) || progress >= 1.20) trigger = std::min(trigger,t);
++    return true;
++  }
++};
++
+ // read(p) returns -1 outside, 0 unknown, 1 measured free, 2 inflated.
+ // Only the native nonterminal local target and tangent can change. Neither a
+ // virtual continuation nor a seed ever carries execution authority.
+ template<class V, class Read, class Seed, class Expired>
+-Report propose(const Leg<V> &leg, V &target, V &tangent, Read read, Seed seed, Expired expired)
++Report propose(const Leg<V> &leg, V &target, V &tangent, Read read, Seed seed, Expired expired,
++               const V *projection_anchor = nullptr)
+ {
+   Report out;
+   const auto start = std::chrono::steady_clock::now();
+@@ -153,20 +181,41 @@
+                       && y * drift > 0. && v.dot(axis) >= 0. && out.lead > brake
+                       && h + 1e-8 >= leg.horizon && remaining > h + 2.*brake
+                       && remaining > last + 2.*r + brake && cap > 0;
+-  int end_pass = 0;
+-  for (int serial = 1; serial <= limit || serial <= end_pass; ++serial)
++  // All evidence belongs to this call. A nonzero side and an occupied
++  // task axis permit a parallel continuation even as lateral speed decays.
++  // Keep a radial reserve for EGO's global projection, not just the chord.
++  const double side = y < 0. ? -1. : 1.;
++  const double vn = side * out.vy, inward = std::max(0., -vn), outward = std::max(0., vn);
++  const double stopping = inward * inward / (2.*leg.amax);
++  const double maximum = .90*h;
++  const double floor_y = std::max(2.*r, std::abs(y) - std::min(3.*r, stopping + 2.*r));
++  const double wanted = std::min(maximum, std::abs(y) +
++                                std::min(1., .25*h/leg.vmax)*outward);
++  const double pin_min = std::max(std::abs(y)-r, wanted-.5*r);
++  const bool parallel_ok = axis_hit && std::abs(y) >= 2.*r && side * drift >= r &&
++                          std::abs(y) <= .95*h && stopping <= 2.*r &&
++                          std::abs(y)-stopping >= 2.*r && v.dot(axis) >= 0. &&
++                          remaining > h + 2.*brake && remaining > last + 2.*r + brake &&
++                          h + 1e-8 >= leg.horizon;
++  int end_pass = 0, parallel_first = 0, parallel_last = 0;
++  double parallel_best = std::numeric_limits<double>::infinity();
++  for (int serial = 1; serial <= limit || serial <= end_pass || serial <= parallel_last; ++serial)
+   {
+-    const bool bend = serial > limit;
+-    const int k = bend ? (serial - limit - 1) % cap + 1 : serial;
++    const bool parallel = parallel_first && serial >= parallel_first;
++    const bool bend = serial > limit && !parallel;
++    const int k = parallel ? serial - parallel_first + 1 :
++                  bend ? (serial - limit - 1) % cap + 1 : serial;
+     const double slope = !bend ? 0. : (serial - limit <= cap ? .30 : .50);
+-    const bool outer = k > count || bend;
++    const bool outer = k > count || bend || parallel;
+     for (int sign : {-1, 1})
+     {
+       if (stale()) return out;
+       const double offset = sign * k * r, dy = offset - y;
+       if (std::abs(preferred) > r && preferred * offset < 0.) continue;
+       if (bend && (sign * y < 2.*r || sign * dy < r || sign * drift < r)) continue;
+-      if (outer && (sign * y < -0.5*r || sign * drift < -0.5*r ||
++      if (parallel && (sign * y < 2.*r || sign * offset + 1e-8 < pin_min ||
++                       std::abs(offset) > maximum + 1e-8)) continue;
++      if (outer && !parallel && (sign * y < -0.5*r || sign * drift < -0.5*r ||
+                     sign * dy < -0.5*r)) continue;
+       if (std::abs(dy) >= h) continue;
+       const double advance = std::min(remaining - brake,
+@@ -178,15 +227,17 @@
+       const double exit_y = offset + sign * slope * (through - advance);
+       // Reserve forward distance for a return with slope <= .8 and
+       // another full braking reserve; that future route is not authorized.
+-      if (bend && (through + brake >= remaining || std::abs(exit_y) > 1.5*h ||
++      if ((bend || parallel) && (through + brake >= remaining || std::abs(exit_y) > 1.5*h ||
+                    std::abs(exit_y) > .8 * (remaining - through - brake))) continue;
+       V direction = along + normal * (sign * slope);
+       V pin_velocity = w;
+       if (bend) pin_velocity = direction * (speed / direction.norm());
+       ++out.tested;
+       if (bend) ++out.bend_tested;
++      if (parallel) ++out.parallel_tested;
+       if (outer) ++out.outer_tested;
+-      const char *&first = outer ? out.outer_reject : out.inner_reject;
++      const char *&first = parallel ? out.parallel_reject :
++                           outer ? out.outer_reject : out.inner_reject;
+       auto reject = [&](const char *reason) {
+         if (!first) first = reason;
+         return false;
+@@ -220,6 +271,9 @@
+         if (!(t > 0. && t <= 25.)) return reject("duration");
+         if (!clear(x) || !clear(end)) return false;
+         auto curve = seed(x, u, acc, end, vel, t);
++        const bool screen_anchor = parallel && (x-p).norm() < 1e-8;
++        Projection<V> projection{p, projection_anchor ? *projection_anchor : center, leg.horizon};
++        if (screen_anchor && !projection.admit(x, 0.)) return reject("parallel_anchor");
+         const int steps = static_cast<int>(std::ceil(t / 0.01));
+         const double finish = (end - p).dot(axis);
+         double previous = (x - p).dot(axis);
+@@ -228,12 +282,21 @@
+           if (i % 32 == 0 && stale()) return reject("timeout");
+           const V point = curve.evaluate(t * i / steps);
+           if (!clear(point)) return false;
++          if (screen_anchor && !projection.admit(point,t*i/steps)) return reject("parallel_anchor");
+           if (outer)
+           {
+             const double s = (point - p).dot(axis), side = (point - origin).dot(normal);
+             if (s < previous - 1e-8 || s > finish + 1e-8) return reject("axis_reversal");
+-            if (sign * side < -0.5*r || sign * (side - y) < -0.5*r ||
+-                std::abs(side) > (bend ? std::abs(exit_y) : lateral) + 1e-8)
++            if (parallel)
++            {
++              if (sign*side < floor_y-1e-8 || sign*side > .95*h+1e-8)
++                return reject("parallel_bounds");
++              if (sign*side < peak - (std::abs(y) - floor_y) - 1e-8)
++                return reject("parallel_return");
++              peak = std::max(peak, sign*side);
++            }
++            else if (sign * side < -0.5*r || sign * (side - y) < -0.5*r ||
++                     std::abs(side) > (bend ? std::abs(exit_y) : lateral) + 1e-8)
+               return reject("side_reversal");
+             if (bend)
+             {
+@@ -243,12 +306,16 @@
+             previous = s;
+           }
+         }
++        if (parallel && (sign*(end-origin).dot(normal) < peak - (std::abs(y) - floor_y) - 1e-8 ||
++                         (end-p).dot(axis) < previous - 1e-8)) return reject("parallel_pin");
++        if (parallel) peak = std::max(peak, sign*(end-origin).dot(normal));
+         if (bend)
+         {
+           const double end_side = sign * (end - origin).dot(normal);
+           if (end_side < peak - 0.5*r - 1e-8) return reject("bend_return");
+           peak = std::max(peak, end_side);
+         }
++        if (screen_anchor && !projection.admit(end, t)) return reject("parallel_anchor");
+         return true;
+       };
+       if (!segment(p, v, a, q, pin_velocity)) continue;
+@@ -267,12 +334,16 @@
+       ++out.feasible;
+       if (outer) ++out.outer_feasible;
+       if (bend) ++out.bend_feasible;
++      if (parallel) ++out.parallel_feasible;
+       const double cost = (bend ? std::abs(offset - (y + v.dot(normal))) + r*slope : std::abs(offset - preferred)) + 0.2 * std::abs(offset)
+                         - 1.5 * width * r - (preferred == 0. ? 0. : 0.1 * advance)
+                         - r * room[sign > 0] / ((n + 1) * count);
+-      if (cost < best - 1e-7)
++      const double continuity = std::abs(std::abs(offset) - wanted) - r*width;
++      if (parallel ? continuity < parallel_best-1e-7 : cost < best-1e-7)
+       {
+-        best = cost;
++        if (parallel) parallel_best = continuity;
++        else best = cost;
++        out.parallel = parallel;
+         best_offset = offset;
+         best_clearance = width * r;
+         choice = q;
+@@ -283,7 +354,7 @@
+         out.through_m = through;
+         tied = false;
+       }
+-      else if (std::abs(cost - best) <= 1e-7 && best_offset * offset < 0.)
++      else if (!parallel && std::abs(cost - best) <= 1e-7 && best_offset * offset < 0.)
+         tied = true;
+     }
+     if (!bend && k == count && !out.feasible && !tied && h + 1e-8 >= leg.horizon &&
+@@ -311,6 +382,24 @@
+         out.outer_radius = cap * r;
+       }
+       end_pass = limit + 2 * cap;
++    }
++    // Never break a geometric tie, shorten a prefix or displace an accepted
++    // angled exit. A proven acute re-entry can be improved by a same-side pin.
++    if (!parallel && serial == std::max(limit, end_pass) && parallel_ok && !tied &&
++        !out.bent && (!out.feasible || side*best_offset+1e-8 < pin_min))
++    {
++      if (stale()) return out;
++      if (!out.expanded)
++        out.inner_ms = std::chrono::duration<double, std::milli>(
++            std::chrono::steady_clock::now() - start).count();
++      out.expanded = true;
++      parallel_first = serial + 1;
++      parallel_last = serial + static_cast<int>(std::floor((maximum + 1.e-8) / r));
++      out.outer_radius = std::max(out.outer_radius, (parallel_last-serial)*r);
++      out.side_floor = floor_y;
++      out.side_limit = .95*h;
++      out.pin_min = pin_min;
++      out.inward_m = stopping;
+     }
+   }
+   if (out.expanded && !out.outer_tested) out.outer_reject = "direction_or_reserve";
+@@ -324,7 +413,7 @@
+   tangent = choice_velocity;
+   out.offset = best_offset;
+   out.clearance = best_clearance;
+-  out.reason = out.bent ? "curved_ribbon" : out.expanded ? "expanded_ribbon" : "inflated_ahead";
++  out.reason = out.parallel ? "parallel_ribbon" : out.bent ? "curved_ribbon" : out.expanded ? "expanded_ribbon" : "inflated_ahead";
+   out.selected = true;
+   return out;
+ }
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -436,9 +436,17 @@
+         const double speed = odom_vel_.norm();
+         const double stride = smooth_ ?
+           std::max(0.55, std::min(1.20, replan_thresh_ + 0.8 * (speed - 0.30))) : replan_thresh_;
++        bool request_early = false;
++        if (smooth_ && managed_ && require_known_space_ && progress >= .55)
++        {
++          const Eigen::Vector3d anchor = planner_manager_->global_data_.getPosition(
++              planner_manager_->global_data_.last_progress_time_);
++          request_early = outdoor_detour::earlier(progress, std::max((pos-anchor).norm(),
++                    (odom_pos_-anchor).norm()), planning_horizen_);
++        }
+         if (info->duration_ - t_cur <= emergency_time_ * 0.5)
+           managedStop("FAILED", "rolling_horizon_exhausted");
+-        else if (progress >= stride || info->duration_ - t_cur < emergency_time_ + 0.6)
++        else if (request_early || progress >= stride || info->duration_ - t_cur < emergency_time_ + 0.6)
+           changeFSMExecState(REPLAN_TRAJ, "ROLLING");
+         return;
+       }
+@@ -714,7 +722,12 @@
+              << " angled_probes=" << guide.bend_tested << " angled_feasible=" << guide.bend_feasible
+              << " angled_selected=" << (guide.bent && guide.selected) << " exit_slope=" << guide.exit_slope
+              << " exit_offset_m=" << guide.exit_offset << " through_m=" << guide.through_m
+-             << " y_m=" << guide.y << " vy_mps=" << guide.vy << " drift_m=" << guide.drift;
++             << " y_m=" << guide.y << " vy_mps=" << guide.vy << " drift_m=" << guide.drift
++             << " parallel_probes=" << guide.parallel_tested << " parallel_feasible=" << guide.parallel_feasible
++             << " parallel_selected=" << (guide.parallel && guide.selected)
++             << " parallel_first_reject=" << (guide.parallel_reject ? guide.parallel_reject : "none")
++             << " pin_min_m=" << guide.pin_min << " inward_stop_m=" << guide.inward_m
++             << " side_floor_m=" << guide.side_floor << " side_limit_m=" << guide.side_limit;
+       return detail.str();
+     };
+     ros::SteadyTime solve_begin;
+@@ -742,8 +755,11 @@
+       const outdoor_detour::Leg<V> leg{init_pt_, end_pt_, start_pt_, start_vel_, start_acc_,
+                                       planning_horizen_, planner_manager_->pp_.max_vel_,
+                                       planner_manager_->pp_.max_acc_, map->getResolution(), emergency_time_};
++      const V projection_anchor = planner_manager_->global_data_.getPosition(
++          planner_manager_->global_data_.last_progress_time_);
+       if (map->getInflateOccupancy(odom_pos_) == 0)
+-        guide = outdoor_detour::propose(leg, local_target_pt_, local_target_vel_, read, seed, expired);
++        guide = outdoor_detour::propose(leg, local_target_pt_, local_target_vel_, read, seed, expired,
++                                        &projection_anchor);
+       if (guide.lead >= 0.) guide_scan_ns = map->witnessCheckpoint().scan_ns;
+       guide_ms = elapsed() * 1000.;
+       if (guide.timed_out || expired() || !managedMapReady())
+@@ -825,6 +841,69 @@
+           managedStop("FAILED", reason, false);
+           if (guide.expanded) log_guard(reason, planner_manager_->grid_map_->witnessCheckpoint().scan_ns);
+           return false;
++        }
++        if (guide.parallel && guide.selected)
++        {
++          // Project the actual EGO result, never the candidate seed. The
++          // occupied/unknown guard above remains authoritative for every solve.
++          auto &d = planner_manager_->local_data_;
++          const Eigen::Vector3d h(end_pt_.x()-init_pt_.x(), end_pt_.y()-init_pt_.y(), 0.);
++          const Eigen::Vector3d axis = h.normalized();
++          Eigen::Vector3d normal(-axis.y(), axis.x(), 0.);
++          if (guide.y < 0.) normal *= -1.;
++          auto map = planner_manager_->grid_map_;
++          const double r = map->getResolution();
++          double last_s = 0., peak = std::abs(guide.y), max_vn = 0., max_an = 0.;
++          const Eigen::Vector3d anchor = planner_manager_->global_data_.getPosition(
++              planner_manager_->global_data_.last_progress_time_);
++          outdoor_detour::Projection<Eigen::Vector3d> projection{start_pt_,anchor,planning_horizen_};
++          bool valid = axis.allFinite() && std::isfinite(r) && r > 0.;
++          const int steps = static_cast<int>(std::ceil(d.duration_/.01));
++          for (int i=0; valid && i<=steps; ++i)
++          {
++            const double t = d.duration_ * i/steps;
++            const Eigen::Vector3d x = d.position_traj_.evaluateDeBoorT(t);
++            const Eigen::Vector3d v = d.velocity_traj_.evaluateDeBoorT(t);
++            const Eigen::Vector3d a = d.acceleration_traj_.evaluateDeBoorT(t);
++            const double s = (x-start_pt_).dot(axis), side = (x-init_pt_).dot(normal);
++            valid = x.allFinite() && projection.admit(x,t) && v.allFinite() && a.allFinite() && s >= last_s-1e-6 &&
++                    side >= guide.side_floor-1e-6 && side <= guide.side_limit+1e-6 &&
++                    side >= peak-(std::abs(guide.y)-guide.side_floor)-1e-6 &&
++                    (i < steps || side >= guide.pin_min-1e-6);
++            for (int k=-2; valid && k<=2; ++k)
++            {
++              const Eigen::Vector3d p = x + normal*(k*r);
++              Eigen::Vector3i cell;
++              if (!map->isInMap(p)) { valid=false; break; }
++              map->posToIndex(p, cell);
++              if (!map->isKnownFree(cell)) valid=false;
++            }
++            last_s = s;
++            peak = std::max(peak,side);
++            max_vn = std::max(max_vn,std::abs(v.dot(normal)));
++            max_an = std::max(max_an,std::abs(a.dot(normal)));
++          }
++          const auto detail = [&]() {
++            ROS_INFO_STREAM("E2 parallel check goal=" << managed_goal_ << " attempt=" << attempt_
++                          << " result=" << valid << " peak=" << peak << " max_vn=" << max_vn
++                          << " max_an=" << max_an << " samples=" << steps+1);
++          };
++          if (!valid)
++          {
++            managedStop("FAILED", "parallel_guard", false);
++            detail();
++            log_guard("parallel_guard", map->witnessCheckpoint().scan_ns);
++            return false;
++          }
++          const double elapsed = (ros::WallTime::now() - begin).toSec();
++          if (!(elapsed >= 0. && elapsed <= .25) || !managedMapReady() ||
++              (!splice_stamp_.isZero() && (ros::Time::now()-splice_stamp_).toSec() > .25))
++          {
++            managedStop("FAILED", "stale_rolling_solve", false);
++            log_guard("stale_rolling_solve", map->witnessCheckpoint().scan_ns);
++            return false;
++          }
++          detail();
+         }
+         witness = planner_manager_->grid_map_->witnessCheckpoint();
+         if (guide.expanded)
