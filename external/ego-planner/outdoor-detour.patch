@@ -1,0 +1,281 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+new file mode 100644
+--- /dev/null
++++ b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+@@ -0,0 +1,208 @@
++#pragma once
++
++#include <algorithm>
++#include <cmath>
++#include <initializer_list>
++#include <limits>
++
++namespace ego_planner
++{
++namespace outdoor_detour
++{
++
++// No cache. The current goal defines the axis; the splice PVA carries the
++// side preference. A new command, cancellation or lost map retains no guide.
++template<class V> struct Leg
++{
++  V origin, goal, position, velocity, acceleration;
++  double horizon, vmax, amax, resolution, emergency;
++};
++
++struct Report
++{
++  const char *reason = "clear";
++  int tested = 0, feasible = 0;
++  double lead = -1., radius = 0., offset = 0., clearance = 0.;
++  bool selected = false, timed_out = false;
++};
++
++// EGO's deterministic E2 one-segment initialization time. This is only a
++// screening model; reboundReplan still constructs and optimizes its own seed.
++template<class V>
++double duration(const Leg<V> &leg, const V &p, const V &v, const V &q, const V &w)
++{
++  const double d = (q - p).norm(), speed = leg.vmax;
++  if (d < speed * speed / leg.amax) return 2. * std::sqrt(d / leg.amax);
++  const V direction = (q - p) / d;
++  const double dv0 = std::max(0., speed - direction.dot(v));
++  const double dv1 = std::max(0., speed - direction.dot(w));
++  return d / speed + (dv0 * dv0 + dv1 * dv1) / (2. * leg.amax * speed);
++}
++
++// read(p) returns -1 outside, 0 unknown, 1 measured free, 2 inflated.
++// Only the native nonterminal local target and tangent can change. Neither a
++// virtual continuation nor a seed ever carries execution authority.
++template<class V, class Read, class Seed, class Expired>
++Report propose(const Leg<V> &leg, V &target, V &tangent, Read read, Seed seed, Expired expired)
++{
++  Report out;
++  const V &p = leg.position, &v = leg.velocity, &a = leg.acceleration;
++  const V &origin = leg.origin, &goal = leg.goal;
++  const double r = leg.resolution;
++  if (!origin.allFinite() || !goal.allFinite() || !p.allFinite() || !v.allFinite() ||
++      !a.allFinite() || !target.allFinite() || !tangent.allFinite() ||
++      !(r > 0. && leg.horizon >= 2. && leg.horizon <= 3.5 &&
++        leg.vmax > 0. && leg.amax > 0. && leg.emergency > 0.))
++    return out;
++  const V horizontal(goal.x() - origin.x(), goal.y() - origin.y(), 0.);
++  const double span = horizontal.norm(), speed = std::min(leg.vmax, tangent.norm());
++  if (!(span > 2. * r && speed > 0.05) || (target - goal).norm() <= 1e-5) return out;
++  const V axis = horizontal / span, normal(-axis.y(), axis.x(), 0.);
++  const double remaining = (goal - p).dot(axis);
++  const double reserve = std::max(1.15, (leg.emergency + 0.6) * leg.vmax);
++  const double brake = std::max(leg.emergency * leg.vmax,
++                                 leg.vmax * leg.vmax / (2. * leg.amax) + r);
++  const double h = std::min(leg.horizon, (target - p).norm());
++  if (remaining <= reserve + brake || h < reserve || v.dot(axis) < -0.05) return out;
++  const double y = (p - origin).dot(normal);
++  const V along = axis + V(0., 0., (goal.z() - p.z()) / remaining);
++  const double extent = std::min(remaining, 2. * leg.horizon / along.norm());
++  const V center = p - normal * y;
++  // A blind sector cannot trigger a change of heading. Inspect both the
++  // task line and the proposed chord, bounded by the actual remaining leg.
++  const double step = 0.2 * r;
++  if (!(step > 0.) || std::max(extent, (target - p).norm()) / step > 1024.) return out;
++  const int n = static_cast<int>(std::ceil(std::max(extent, (target - p).norm()) / step));
++  double last = -1.;
++  auto obstacle = [&](const V &point) {
++    const double s = (point - p).dot(axis);
++    if (s >= -1e-8 && s <= remaining + 1e-8 && read(point) == 2)
++    {
++      out.lead = last < 0. ? std::max(0., s) : std::min(out.lead, std::max(0., s));
++      last = std::max(last, std::max(0., s));
++    }
++  };
++  for (int i = 0; i <= n; ++i)
++  {
++    const double u = static_cast<double>(i) / n;
++    obstacle(center + along * (u * extent));
++    obstacle(p + (target - p) * u);
++  }
++  if (last < 0.) return out;
++  if (read(goal) == 2) { out.reason = "occupied_goal"; return out; }
++  if (read(p) != 1) { out.reason = "unconfirmed_start"; return out; }
++  // Additional lateral space beyond the existing inflated map. Neither
++  // unknowns nor the anchor exemption earn credit anywhere in this ribbon.
++  const double drift = y + 0.5 * v.dot(normal);
++  const double preferred = std::abs(drift) < 0.5 * r ? 0. : drift;
++  const int count = static_cast<int>(std::floor(0.65 * h / r));
++  out.radius = count * r;
++  const V w = along * (speed / along.norm());
++  const V zero(0., 0., 0.);
++  double best = std::numeric_limits<double>::infinity(), best_offset = 0., best_clearance = 0.;
++  V choice = target;
++  bool tied = false;
++  auto stale = [&]() {
++    if (out.timed_out) return true;
++    if (!expired()) return false;
++    out.reason = "guide_timeout";
++    out.timed_out = true;
++    return true;
++  };
++  // Break geometric ties using measured room on each side, not the sign
++  // of sub-voxel odometry noise. Unknown cells never count as room.
++  int room[2] = {};
++  for (int i = 0; i <= n; ++i)
++  {
++    if (i % 32 == 0 && stale()) return out;
++    const V row = center + along * (extent * i / n);
++    for (int k = 1; k <= count; ++k)
++    {
++      room[0] += read(row - normal * (k * r)) == 1;
++      room[1] += read(row + normal * (k * r)) == 1;
++    }
++  }
++  for (int k = 1; k <= count; ++k)
++    for (int sign : {-1, 1})
++    {
++      if (stale()) return out;
++      const double offset = sign * k * r, dy = offset - y;
++      if (std::abs(preferred) > r && preferred * offset < 0.) continue;
++      if (std::abs(dy) >= h) continue;
++      const double advance = std::min(remaining - brake,
++                                      std::sqrt(h * h - dy * dy) / along.norm());
++      if (advance < reserve) continue;
++      const V q = center + along * advance + normal * offset;
++      if ((q - p).norm() > h + 1e-8) continue;
++      ++out.tested;
++      int width = 3;
++      auto clear = [&](const V &x) {
++        if (!x.allFinite() || std::abs(x.z()) > 3.5 ||
++            (x - goal).dot(axis) > 1e-8 || read(x) != 1)
++          return false;
++        for (int j = 1; j <= width; ++j)
++          if (read(x + normal * (j * r)) != 1 || read(x - normal * (j * r)) != 1)
++          {
++            width = j - 1;
++            break;
++          }
++        return width >= 2;
++      };
++      auto segment = [&](const V &x, const V &u, const V &acc, const V &end, const V &vel) {
++        const double t = duration(leg, x, u, end, vel);
++        if (!(t > 0. && t <= 25.) || !clear(x) || !clear(end)) return false;
++        auto curve = seed(x, u, acc, end, vel, t);
++        const int steps = static_cast<int>(std::ceil(t / 0.01));
++        for (int i = 1; i < steps; ++i)
++        {
++          if ((i % 32 == 0 && stale()) || !clear(curve.evaluate(t * i / steps)))
++            return false;
++        }
++        return true;
++      };
++      if (!segment(p, v, a, q, w)) continue;
++      // Check at least one braking reserve beyond the pin, including the
++      // visible blockage. If it would reach the end, check a stopped return
++      // to the real goal instead of a parallel line beyond it.
++      const double through = std::max(advance + brake, last + 2. * r);
++      if (through + brake >= remaining)
++      {
++        if (!segment(q, w, zero, goal, zero)) continue;
++      }
++      else
++      {
++        const V beyond = q + along * (through - advance);
++        if (!segment(q, w, zero, beyond, w)) continue;
++      }
++      ++out.feasible;
++      const double cost = std::abs(offset - preferred) + 0.2 * std::abs(offset)
++                        - 1.5 * width * r - (preferred == 0. ? 0. : 0.1 * advance)
++                        - r * room[sign > 0] / ((n + 1) * count);
++      if (cost < best - 1e-7)
++      {
++        best = cost;
++        best_offset = offset;
++        best_clearance = width * r;
++        choice = q;
++        tied = false;
++      }
++      else if (std::abs(cost - best) <= 1e-7 && best_offset * offset < 0.)
++        tied = true;
++    }
++  if (stale()) return out;
++  if (tied || !out.feasible)
++  {
++    out.reason = tied ? "symmetric_tie" : "no_measured_ribbon";
++    return out;
++  }
++  target = choice;
++  tangent = w;
++  out.offset = best_offset;
++  out.clearance = best_clearance;
++  out.reason = "inflated_ahead";
++  out.selected = true;
++  return out;
++}
++
++} // namespace outdoor_detour
++} // namespace ego_planner
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -2,4 +2,5 @@
+ #include <plan_manage/ego_replan_fsm.h>
++#include <plan_manage/outdoor_detour.h>
+ #include <boost/uuid/uuid_generators.hpp>
+ #include <boost/uuid/uuid_io.hpp>
+ #include <sstream>
+@@ -698,4 +699,43 @@
+     const bool polynomial = have_new_target_ || flag_use_poly_init;
++    outdoor_detour::Report guide;
++    double guide_ms = 0.;
++    ros::SteadyTime solve_begin;
++    if (smooth_ && managed_ && require_known_space_ && polynomial && !flag_randomPolyTraj &&
++        managedMapReady())
++    {
++      using V = Eigen::Vector3d;
++      auto map = planner_manager_->grid_map_;
++      const auto timer = ros::SteadyTime::now();
++      const auto elapsed = [&]() { return (ros::SteadyTime::now() - timer).toSec(); };
++      const auto expired = [&]() {
++        const double seconds = elapsed();
++        return !(seconds >= 0. && seconds <= 0.045);
++      };
++      auto read = [&](const V &x) {
++        if (!x.allFinite() || !map->isInMap(x)) return -1;
++        Eigen::Vector3i cell;
++        map->posToIndex(x, cell);
++        if (map->isKnownFree(cell)) return 1;
++        return map->getInflateOccupancy(x) == 1 ? 2 : 0;
++      };
++      auto seed = [](const V &p, const V &v, const V &a, const V &q, const V &w, double t) {
++        return PolynomialTraj::one_segment_traj_gen(p, v, a, q, w, V::Zero(), t);
++      };
++      const outdoor_detour::Leg<V> leg{init_pt_, end_pt_, start_pt_, start_vel_, start_acc_,
++                                      planning_horizen_, planner_manager_->pp_.max_vel_,
++                                      planner_manager_->pp_.max_acc_, map->getResolution(), emergency_time_};
++      if (map->getInflateOccupancy(odom_pos_) == 0)
++        guide = outdoor_detour::propose(leg, local_target_pt_, local_target_vel_, read, seed, expired);
++      guide_ms = elapsed() * 1000.;
++      if (guide.timed_out || expired() || !managedMapReady())
++      {
++        managedStop("FAILED", "stale_rolling_solve", false);
++        ROS_WARN_STREAM("E2 guide revoked reason=" << guide.reason << " probes=" << guide.tested
++                        << " feasible=" << guide.feasible << " guide_ms=" << guide_ms);
++        return false;
++      }
++      if (guide.lead >= 0.) solve_begin = ros::SteadyTime::now();
++    }
+     bool plan_success =
+         planner_manager_->reboundReplan(start_pt_, start_vel_, start_acc_, local_target_pt_, local_target_vel_, polynomial, flag_randomPolyTraj);
+     have_new_target_ = false;
+@@ -702,6 +742,14 @@
+     if (rolling_)
+     {
+       auto &data = planner_manager_->local_data_;
++      if (guide.lead >= 0.)
++        ROS_INFO_STREAM("E2 guide goal=" << managed_goal_ << " attempt=" << (attempt_ + 1)
++                        << " reason=" << guide.reason << " lead_m=" << guide.lead
++                        << " radius_m=" << guide.radius << " probes=" << guide.tested
++                        << " feasible=" << guide.feasible << " offset_m=" << guide.offset
++                        << " extra_clearance_m=" << guide.clearance << " guide_ms=" << guide_ms
++                        << " solve_ms=" << (ros::SteadyTime::now() - solve_begin).toSec() * 1000.
++                        << " total_ms=" << (ros::WallTime::now() - begin).toSec() * 1000.);
+       const double elapsed = (ros::WallTime::now() - begin).toSec();
+       // GoalStatus carries mission, planner epoch and goal. The gateway only
+       // forwards original Bspline messages. Timing does not grant authority.
