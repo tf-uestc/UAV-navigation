@@ -11,13 +11,13 @@ FRAME = "airsim_lidar"
 TOPIC = "/airsim/lidar/"
 
 
-def sensor_pose(scan, center):
-    """The sensor is above the body origin, with the same FLU rotation."""
+def sensor_pose(scan, center, mount_z=HEIGHT):
+    """Use the signed FLU mounting height, with measured body attitude."""
     axes = np.asarray(scan.attitude, dtype=float)
     if (axes.shape != (3, 3) or not np.isfinite(axes).all() or
             not np.allclose(axes.T @ axes, np.eye(3), atol=1e-6) or abs(np.linalg.det(axes)-1.) > 1e-6):
         raise Reject("lidar_attitude")
-    origin = vector(scan.body) - vector(center) + HEIGHT*axes[:, 2]
+    origin = vector(scan.body) - vector(center) + mount_z*axes[:, 2]
     return origin, axes
 
 
@@ -80,13 +80,18 @@ class FusionReceipts:
 
 
 class LidarBridge:
-    def __init__(self):
+    def __init__(self, outdoor=False):
         import rospy
         import tf2_ros
         from geometry_msgs.msg import PoseStamped, TransformStamped
         from sensor_msgs.msg import PointCloud2, PointField
         from std_msgs.msg import Header
 
+        self.outdoor = outdoor
+        self.mount_z, self.limit = HEIGHT, MAX_POINTS
+        if outdoor:
+            from .outdoor import OFFSET_FRD, MAX_SCAN
+            self.mount_z, self.limit = -float(OFFSET_FRD[2]), MAX_SCAN
         self.receipts = FusionReceipts()
         self.xyz = [PointField(name=key, offset=i*4, datatype=PointField.FLOAT32, count=1)
                     for i, key in enumerate("xyz")]
@@ -96,7 +101,7 @@ class LidarBridge:
         self.tf = tf2_ros.StaticTransformBroadcaster()
         mount = TransformStamped(header=Header(stamp=rospy.Time.now(), frame_id="base_link"),
                                  child_frame_id=FRAME)
-        mount.transform.translation.z = HEIGHT
+        mount.transform.translation.z = self.mount_z
         mount.transform.rotation.w = 1.
         self.tf.sendTransform(mount)
 
@@ -127,9 +132,9 @@ class LidarBridge:
 
         if not 0 <= rospy.Time.now().to_nsec()-scan.stamp <= 250_000_000:
             raise Reject("lidar_expired")
-        origin, axes = sensor_pose(scan, center)
+        origin, axes = sensor_pose(scan, center, self.mount_z)
         xyz = scan.points
-        if (xyz.ndim != 2 or xyz.shape[1] != 3 or not 8 <= len(xyz) <= MAX_POINTS
+        if (xyz.ndim != 2 or xyz.shape[1] != 3 or not 8 <= len(xyz) <= self.limit
                 or xyz.dtype != np.dtype("<f4") or not np.isfinite(xyz).all()):
             raise Reject("lidar_cloud_layout")
         stamp = rospy.Time(scan.stamp//NS, scan.stamp % NS)

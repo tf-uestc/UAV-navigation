@@ -52,11 +52,13 @@ def scan_window(rpc,start_ns,count=5):
     start=time.monotonic()
     scans=[]
     prev=int(start_ns)
-    rejected={}
+    rejected={"repeated":0,"out_of_order_or_before_fixture":0}
     while time.monotonic()-start < 1.65 and len(scans)<count:
         packet = rpc.getLidarData(lidar_name=NAME,vehicle_name=DRONE)
         stamp=int(packet.time_stamp)
-        if stamp > prev:
+        if stamp <= prev:
+            rejected["repeated" if stamp==prev else "out_of_order_or_before_fixture"]+=1
+        else:
             prev=stamp
             try:
                 flu=points_flu(packet.point_cloud)
@@ -144,7 +146,9 @@ def capture(rpc,row,folder,retry):
     same_centers=max(math.dist(origins[0],pt) for pt in origins)<.01
     same_dirs=max(np.linalg.norm(matrix(q)-matrix(attitudes[0])) for q in attitudes)<.002
     if not (stable and same_centers and same_dirs and repeated>.95):
-        raise RuntimeError("reference exposure has not stabilized")
+        raise RuntimeError("reference exposure has not stabilized "
+                           f"pose={stable} origins={same_centers} attitudes={same_dirs} "
+                           f"depth_agreement={repeated:.5f}")
     gt,mask=reference(dz,zero,seg,off,on_b,on_ok and off_ok and again_ok and again_off,stable)
     if not gt["reference_verified"] and retry<3:
         raise RuntimeError("unstable instance stencil")
@@ -171,6 +175,8 @@ def capture(rpc,row,folder,retry):
     score_dir=folder/"evaluation"/row["id"]
     raw_dir.mkdir(parents=True,exist_ok=True)
     score_dir.mkdir(parents=True,exist_ok=True)
+    if not cv2.imwrite(str(raw_dir/"image.png"),rgb):
+        raise IOError("lossless reference write")
     if not cv2.imwrite(str(raw_dir/"rgb.jpg"),rgb,[cv2.IMWRITE_JPEG_QUALITY,95]):
         raise IOError("RGB write")
     for key,m in (("before",zero),("after",off),("on",seg),("repeat_on",on_b),("mask",mask.astype("uint8")*255)):

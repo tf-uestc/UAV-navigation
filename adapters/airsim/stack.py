@@ -189,6 +189,15 @@ class Stack:
     def planner(self):
         self.stop("planner")
         options = ["use_lidar:=true"] if self.lidar else []
+        if getattr(self.args, "outdoor_lidar", False):
+            if not self.lidar or not self.px4 or not self.ego:
+                raise RuntimeError("outdoor planner requires paired EGO LiDAR and SITL")
+            options.append("outdoor_lidar:=true")
+        rolling = getattr(self.args, "rolling", "E0")
+        if rolling != "E0":
+            if rolling not in ("E1", "E2") or not getattr(self.args, "outdoor_lidar", False):
+                raise ValueError("invalid outdoor rolling mode")
+            options.append("rolling:="+rolling)
         self.start("planner", ["roslaunch", str(HERE/"planner.launch"), *options])
 
     def __enter__(self):

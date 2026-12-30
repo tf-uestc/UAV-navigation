@@ -11,13 +11,19 @@ from .geometry import FRD_FLU, Reject
 from .lidar_profile import MAX_POINTS, NAME, settings
 from .stream import DRONE, connect
 
+NS_WINDOW = 1_000_000_000
 
-def verify_settings(rpc):
+
+def verify_settings(rpc, outdoor=False):
     """Refuse mismatched frames, missing sensors and stale scene settings before arming."""
     try:
         scene = json.loads(rpc.getSettingsString())
         cfg = scene["Vehicles"][DRONE]["Sensors"][NAME]
-        for key, value in settings().items():
+        expected = settings()
+        if outdoor:
+            from .outdoor import profile
+            expected = profile()
+        for key, value in expected.items():
             if cfg[key] != value or isinstance(cfg[key], bool) != isinstance(value, bool):
                 raise ValueError(key)
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
@@ -96,9 +102,13 @@ class ScanClock:
 
 
 class Reader:
-    def __init__(self, rpc, telemetry):
+    def __init__(self, rpc, telemetry, outdoor=False):
         self.rpc, self.telemetry = rpc, telemetry
         self.clock = ScanClock()
+        self.convert = hits_flu
+        if outdoor:
+            from .outdoor import points_flu
+            self.convert = points_flu
 
     def read(self):
         data = self.rpc.getLidarData(lidar_name=NAME, vehicle_name=DRONE)
@@ -110,14 +120,14 @@ class Reader:
         if stamp is None:
             return None
         # Never read data.pose, data.segmentation or any simulator world position.
-        points = hits_flu(data.point_cloud)
+        points = self.convert(data.point_cloud)
         body, attitude = self.telemetry.history.at(stamp, wait=.12)
         return Scan(stamp, data.time_stamp, body, attitude, points)
 
 
-def preflight(rpc, telemetry, check, log):
-    verify_settings(rpc)
-    reader = Reader(rpc, telemetry)
+def preflight(rpc, telemetry, check, log, outdoor=False):
+    verify_settings(rpc, outdoor)
+    reader = Reader(rpc, telemetry, outdoor)
     end = time.monotonic()+5.
     counts, last = [], "no new scans"
     while time.monotonic() < end:
@@ -142,13 +152,21 @@ class LidarWorker:
         self.done, self.error = threading.Event(), None
         self.last = time.monotonic()
         self.drops = Counter()
+        self.outdoor = getattr(planner.lidar, "outdoor", False)
+        self.window = deque(maxlen=15)
+        self.recent = threading.Lock()
         self.thread = threading.Thread(target=self.loop, daemon=True)
+
+    def at_exposure(self, sim_ns):
+        """Only scans acquired no later than the observation, with their own pose."""
+        with self.recent:
+            return tuple(s for s in self.window if 0 <= sim_ns-s.sim_stamp <= NS_WINDOW)
 
     def loop(self):
         rpc = None
         try:
             rpc = connect(timeout=3)
-            reader = Reader(rpc, self.planner.telemetry)
+            reader = Reader(rpc, self.planner.telemetry, self.outdoor)
             while not self.done.is_set():
                 tick = time.monotonic()
                 center = self.planner.center
@@ -161,6 +179,13 @@ class LidarWorker:
                     if scan is not None and center is self.planner.center:
                         if self.planner.lidar.publish(scan, center):
                             self.last = time.monotonic()
+                            if self.outdoor:
+                                with self.recent:
+                                    self.window.append(scan)
+                                self.planner.log("lidar_sent", stamp_ns=scan.stamp,
+                                     sim_ns=scan.sim_stamp, body=scan.body.tolist(),
+                                     rotation=scan.attitude.tolist(), n=len(scan.points),
+                                     max_m=float(np.linalg.norm(scan.points,axis=1).max()))
                 except Reject as exc:
                     self.drops[str(exc)] += 1
                 if time.monotonic()-self.last > 1. and center is self.planner.center:
