@@ -408,6 +408,13 @@ class Trace:
         start = array(route["start_enu"])
         goals = route["vertices"]
         after = self.first
+        if route["kind"] == "video":
+            begin=one(events,"flight_begin")
+            target=one(events,"demo_observation")
+            if (goals or target["s"]>=begin["s"] or
+                    digest([target["goal"]])!=digest(begin["vertices"])):
+                raise ValueError("unverified observation vertex")
+            goals=begin["vertices"]
         if route["kind"] == "dynamic":
             after = self.at(number(one(events, "rolling_retarget")["s"]))
             goals = route["retarget_route"]
@@ -892,8 +899,9 @@ def authority(route, mode, events, commands, trace, out):
                           dispatch_ms=(cmd["ros_ns"]-t)/1.e6))
     out["handover"] = joins
     out["moving_replans"] = sum(j["moving"] for j in joins)
-    if (mode != "E0" and route["kind"] == "straight" and
-            math.dist(route["start_enu"], route["vertices"][-1]) > 3.5 and not out["moving_replans"]):
+    if (mode != "E0" and route["kind"] in ("straight","video") and
+            math.dist(route["start_enu"], one(events,"flight_begin")["vertices"][-1]) > 3.5
+            and not out["moving_replans"]):
         errors.append("missing_moving_replan")
 
 

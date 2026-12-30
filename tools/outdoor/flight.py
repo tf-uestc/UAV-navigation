@@ -145,6 +145,11 @@ def exercise(flight,route,folder,log,proof,video=None):
                 limits.deadline=math.inf
                 t=sim_mark(flight,log,"flight_end",completed=ok)
                 settle(flight,log,t)
+            if video is not None:
+                # The arrival image is obtained only after a full stationary
+                # interval and is never a correction supplied to the tracker.
+                video.recognize(flight,phase="finish")
+                sim_mark(flight,log,"video_end")
             proof.update(complete=True,reason="completed",generation=generation)
         finally:
             if video is not None:
