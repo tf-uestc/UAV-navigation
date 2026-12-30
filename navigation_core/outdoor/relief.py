@@ -144,6 +144,8 @@ def _components(g):
 def _cliffs(g, patch):
     """Look across a measured step on opposite sides. Empty space never counts."""
     evidence = []
+    if g.step == 1:
+        residual = abs(g.source-cv2.medianBlur(g.source.astype(np.float32), 3))
     for axis, along, across in ((1, g.x, g.y), (0, g.y, g.x)):
         for sign in (-1, 1):
             # Both the following measured point and a second backing sample
@@ -158,8 +160,16 @@ def _cliffs(g, patch):
             else:
                 bank[border] = False
             distinct = np.unique(np.nonzero(bank)[1-axis])
-            evidence.append(bool(len(distinct) >= (2 if g.step > 1 else 5)
-                                 and np.ptp(across[bank]) >= .32))
+            qualified = len(distinct) >= (2 if g.step > 1 else 5) and np.ptp(across[bank]) >= .32
+            if qualified and g.step == 1:
+                # A stuck range outside a valid patch must not manufacture
+                # positive background evidence. Check both measured banks.
+                for shift in (-sign, -2*sign):
+                    d = np.roll(g.source, shift, axis)[bank]
+                    noise = np.median(np.roll(residual, shift, axis)[bank])
+                    qualified &= (np.ptp(np.percentile(d, [10, 90])) >= max(.004, 6.*noise)
+                                  and np.median(abs(d-np.median(d))) >= .0008)
+            evidence.append(bool(qualified))
     return evidence
 
 
@@ -197,6 +207,40 @@ def _surface(g, proof, kind):
     return inside
 
 
+def _ambiguous(view, rays, g, median, proof):
+    """Before accepting a grid, look for a second layer within its own cells."""
+    cam = view.camera
+    center, half = _box(view, cam.width, cam.height)
+    uv = _project(rays.end, cam.K)
+    core = (rays.end[:, 2] > .01) & np.all(abs(uv-center) < .50*half, axis=1)
+    idx = np.flatnonzero(core)
+    if not len(idx):
+        return True
+    u, v = uv[idx].astype(int).T
+    idx = idx[_first(v*cam.width+u, rays.end[idx, 2], uv[idx, 0], uv[idx, 1])]
+    u, v = (uv[idx]/g.step).astype(int).T
+    represented = g.z[v, u]
+    z = rays.end[idx, 2]
+    closer = (z+.08 < .78*represented) | (z+.10 < .60*median)
+    if closer.any():
+        proof["closer_row"] = int(rays.row[idx][closer][0])
+        return True
+    # Compare against the *actual* angular offset to the retained sample.
+    # Continuous relief can span a cell, but interleaved layers cannot share
+    # votes merely because the closer one won a majority of its pixels.
+    position = np.column_stack([g.x[v, u], g.y[v, u]])*half+center
+    separation = np.linalg.norm(uv[idx]-position, axis=1)
+    limit = .045+(.025+1.8*separation/g.focus)*np.minimum(z, represented)
+    alternate = abs(z-represented) > limit
+    cells = v*g.z.shape[1]+u
+    count = np.bincount(cells)
+    votes = np.bincount(cells[alternate], minlength=len(count))
+    fraction = float(np.mean(votes[count > 0]/count[count > 0]))
+    proof.update(core_directions=len(idx), competing_rows=rays.row[idx][alternate].tolist(),
+                 competing_share=fraction)
+    return alternate.sum() >= 3 and np.count_nonzero(votes) >= 2 and fraction >= .15
+
+
 def _pure(view, rays, proof):
     g = _laser_grid(view, rays)
     if g is None:
@@ -211,18 +255,8 @@ def _pure(view, rays, proof):
     if closer.any() or interior.sum() < .70*max(1, (g.core & (g.z > 0.)).sum()):
         proof["laser"] = "competing_core"
         return None
-    # Revisit the unpooled scan: a nearby obstruction cannot be hidden by a
-    # depth medoid or by repeated farther points in the same angular cell.
-    center, half = _box(view, view.camera.width, view.camera.height)
-    uv = _project(rays.end, view.camera.K)
-    core = (rays.end[:, 2] > .01) & np.all(abs(uv-center) < .50*half, axis=1)
-    u, v = (uv[core]/g.step).astype(int).T
-    represented = g.z[v, u]
-    z = rays.end[core, 2]
-    conflict = (z+.08 < .78*represented) | (z+.10 < .60*median)
-    if conflict.any():
-        proof["closer_row"] = int(rays.row[core][conflict][0])
-        proof["laser"] = "closer_unpooled_return"
+    if _ambiguous(view, rays, g, median, proof):
+        proof["laser"] = "mixed_cell_depths"
         return None
     row = g.source[interior]
     xyz = view.scans[-1].points_enu[row]

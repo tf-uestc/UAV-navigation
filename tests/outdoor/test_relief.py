@@ -219,6 +219,33 @@ class ReliefTests(unittest.TestCase):
 
 
 class AdditionalGeometry(unittest.TestCase):
+    def test_checkerboard_and_striped_laser_layers_do_not_disappear_into_medians(self):
+        first = plane(4.)
+        second = first.copy()
+        second[BODY] = (2.10*SCALE)[BODY]
+        for period in (3, 4):
+            d = np.where((U//2) % period == 0, second, first)
+            pts = samples(d, (54, 203), (50, 203), 2)
+            for offset in range(4):
+                view = laser([(u+offset, v, w) for u, v, w in pts])
+                out, proof = measured(view, None)
+                self.assertIs(out, EMPTY)
+                self.assertEqual(proof["laser"], "mixed_cell_depths")
+                self.assertGreaterEqual(proof["competing_share"], .15)
+                self.assertIs(measured(view, plane())[0], EMPTY)
+        for step in (1, 2, 3, 4):
+            d = np.where((U//step+V//step) % 2 == 0, second, first)
+            view = laser(samples(d, (54, 203), (50, 203), step))
+            self.assertIs(measured(view, None)[0], EMPTY)
+
+    def test_stuck_range_around_real_relief_is_not_a_measured_boundary(self):
+        for sigma in (0., .00025, .002):
+            d = 2.45+np.random.default_rng(93).normal(0., sigma, U.shape)
+            d[BODY] = (.70*roof(47., .4))[BODY]
+            out, proof = measured(VIEW, d)
+            self.assertIs(out, EMPTY)
+            self.assertEqual(proof["near_cliffs"], [False]*4)
+
     def test_fixed_elevation_rings_with_camera_offset(self):
         # A plane at 65 cm subtends far fewer laser rings than a plane at
         # 2.2 m because the optical centre is one metre ahead of the scan.
