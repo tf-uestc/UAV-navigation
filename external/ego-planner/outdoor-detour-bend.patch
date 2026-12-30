@@ -99,16 +99,37 @@ diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/
        if (outer) ++out.outer_tested;
        const char *&first = outer ? out.outer_reject : out.inner_reject;
        auto reject = [&](const char *reason) {
-@@ -196,29 +230,30 @@
+@@ -158,6 +192,9 @@
+         return false;
+       };
+       int width = 3;
++      // Keep one peak for both seeds, including the shared boundary.
++      // A turn back can accumulate across many small time steps.
++      double peak = sign * y;
+       auto clear = [&](const V &x) {
+         if (!x.allFinite() || std::abs(x.z()) > 3.5 ||
+             (x - goal).dot(axis) > 1e-8) return reject("bounds");
+@@ -196,29 +233,41 @@
              const double s = (point - p).dot(axis), side = (point - origin).dot(normal);
              if (s < previous - 1e-8 || s > finish + 1e-8) return reject("axis_reversal");
              if (sign * side < -0.5*r || sign * (side - y) < -0.5*r ||
 -                std::abs(side) > lateral + 1e-8) return reject("side_reversal");
 +                std::abs(side) > (bend ? std::abs(exit_y) : lateral) + 1e-8)
 +              return reject("side_reversal");
++            if (bend)
++            {
++              peak = std::max(peak, sign * side);
++              if (sign * side < peak - 0.5*r - 1e-8) return reject("bend_return");
++            }
              previous = s;
            }
          }
++        if (bend)
++        {
++          const double end_side = sign * (end - origin).dot(normal);
++          if (end_side < peak - 0.5*r - 1e-8) return reject("bend_return");
++          peak = std::max(peak, end_side);
++        }
          return true;
        };
 -      if (!segment(p, v, a, q, w)) continue;
@@ -136,7 +157,7 @@ diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/
                          - 1.5 * width * r - (preferred == 0. ? 0. : 0.1 * advance)
                          - r * room[sign > 0] / ((n + 1) * count);
        if (cost < best - 1e-7)
-@@ -227,12 +262,17 @@
+@@ -227,12 +276,17 @@
          best_offset = offset;
          best_clearance = width * r;
          choice = q;
@@ -155,7 +176,7 @@ diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/
          out.lead > leg.horizon + 1e-8 && remaining > h + 2.*brake &&
          remaining > last + 2.*r + brake && v.dot(axis) >= 0.)
      {
-@@ -245,6 +285,18 @@
+@@ -245,6 +299,18 @@
          out.expanded = true;
          out.outer_radius = limit * r;
        }
@@ -174,7 +195,7 @@ diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/
      }
    }
    if (out.expanded && !out.outer_tested) out.outer_reject = "direction_or_reserve";
-@@ -255,10 +307,10 @@
+@@ -255,10 +321,10 @@
      return out;
    }
    target = choice;
@@ -197,7 +218,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
 -             << " outer_window_ms=" << (guide.expanded ? guide_ms - guide.inner_ms : 0.);
 +             << " outer_window_ms=" << (guide.expanded ? guide_ms - guide.inner_ms : 0.)
 +             << " angled_probes=" << guide.bend_tested << " angled_feasible=" << guide.bend_feasible
-+             << " angled_selected=" << guide.bent << " exit_slope=" << guide.exit_slope
++             << " angled_selected=" << (guide.bent && guide.selected) << " exit_slope=" << guide.exit_slope
 +             << " exit_offset_m=" << guide.exit_offset << " through_m=" << guide.through_m
 +             << " y_m=" << guide.y << " vy_mps=" << guide.vy << " drift_m=" << guide.drift;
        return detail.str();

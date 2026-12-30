@@ -29,6 +29,17 @@ int main() {
     assert(std::abs(a.w.y()/a.w.x()-solution.exit_slope)<1.e-8);
     assert(std::abs(solution.exit_offset)<=1.5*a.leg.horizon+1e-8);
     assert(std::abs(a.q.y())<std::abs(solution.exit_offset));
+    // Rebuild the selected seed independently of the screening loop. A
+    // 1.1 m endpoint used to pass despite a return of more than 7 cm.
+    double length=detour::duration(a.leg,a.leg.position,a.leg.velocity,a.q,a.w);
+    auto curve=seed(a.leg.position,a.leg.velocity,a.leg.acceleration,a.q,a.w,length);
+    double peak=side*a.leg.position.y();
+    int samples=int(std::ceil(length/.01));
+    for(int i=1;i<=samples;++i){
+      double offset=side*curve.evaluate(length*i/samples).y();
+      peak=std::max(peak,offset);
+      assert(offset>=peak-.5*a.leg.resolution-1.e-8);
+    }
     assert((a.q-a.leg.position).norm()<=2.+1.e-8 && a.q.x()<a.leg.goal.x());
     // An open ordinary guide retains the original target and axial tangent.
     auto earlier=setup(side);
@@ -86,5 +97,29 @@ int main() {
     auto late=setup(side);
     auto timed=late.solve(field,visits-1);
     assert(timed.timed_out && !timed.selected && timed.bend_tested>0);
+    for (bool strong : {false,true}) {
+      auto lateral=setup(side);
+      lateral.leg.position.b=side*(strong?1.30:.52);
+      lateral.leg.velocity={.05,side*.46,0.};
+      lateral.leg.acceleration={-.02,side*(strong?.32:.20),0.};
+      lateral.q.a=2.7+std::sqrt(4.-lateral.leg.position.b*lateral.leg.position.b);
+      auto checked=lateral.solve([&](V x){
+        if (x.x()>5.5 && x.x()<6.95 && std::abs(x.y())<.86) return 2;
+        if (x.x()>(strong?6.2:6.6) && std::abs(x.y())<1.78) return 0;
+        return 1;
+      });
+      if (!checked.selected) continue;
+      assert(checked.bent);
+      const auto &leg=lateral.leg;
+      double dur=detour::duration(leg,leg.position,leg.velocity,lateral.q,lateral.w);
+      auto check=seed(leg.position,leg.velocity,leg.acceleration,lateral.q,lateral.w,dur);
+      double crest=side*leg.position.y();
+      int count=int(std::ceil(dur/.01));
+      for(int i=1;i<=count;++i){
+        double y=side*check.evaluate(dur*i/count).y();
+        crest=std::max(crest,y);
+        assert(y>=crest-.5*leg.resolution-1.e-8);
+      }
+    }
   }
 }
