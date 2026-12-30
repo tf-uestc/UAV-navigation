@@ -41,11 +41,13 @@ def camera_info(stamp, frame, scale):
 
 
 class Telemetry:
-    def __init__(self):
+    def __init__(self,*,sim_clock=False):
         import rospy
         from nav_msgs.msg import Odometry
         from mavros_msgs.msg import State
         self.history, self.latest, self.link = History(), None, None
+        self.sim_clock=sim_clock
+        self.waited=self.dropped=0
         self.subs = [rospy.Subscriber("/mavros/local_position/odom", Odometry, self.update, queue_size=32),
                      rospy.Subscriber("/mavros/state", State, self.state, queue_size=3)]
 
@@ -55,6 +57,19 @@ class Telemetry:
     def update(self, msg):
         if msg.header.frame_id != "map" or msg.child_frame_id != "base_link":
             return
+        if getattr(self,"sim_clock",False):
+            import rospy
+            # The FCU bridge and this node receive the same /clock over separate
+            # TCP streams. Do not insert a sample before its timestamp arrives.
+            stamp=msg.header.stamp.to_nsec()
+            if stamp>rospy.Time.now().to_nsec():
+                self.waited+=1
+                deadline=time.monotonic()+.045
+                while stamp>rospy.Time.now().to_nsec():
+                    if time.monotonic()>=deadline:
+                        self.dropped+=1
+                        return
+                    time.sleep(.001)
         p, q = components(msg.pose.pose)
         try:
             if self.history.push(msg.header.stamp.to_nsec(), p, q):

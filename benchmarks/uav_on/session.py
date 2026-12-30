@@ -110,8 +110,10 @@ class Recorder:
                     finish = self.stop.is_set()
                     when = time.monotonic()
                     began = time.monotonic_ns()
-                    ros_ns = time.time_ns()
+                    wall_ns = time.time_ns()
                     if self.kinematics:
+                        import rospy
+                        ros_ns=rospy.Time.now().to_nsec()
                         sim_begin=int(rpc.getMultirotorState(vehicle_name=DRONE).timestamp)
                     actual = rpc.simGetObjectPose(DRONE)
                     measured = vector(xyz(actual.position))
@@ -134,7 +136,7 @@ class Recorder:
                         end=time.monotonic_ns()
                         if sim_begin>row["sim_ns"]:
                             raise RuntimeError("simulator clock reversed")
-                        row.update(mono_ns=began, ros_ns=ros_ns,sim_begin_ns=sim_begin,
+                        row.update(mono_ns=began, ros_ns=ros_ns,wall_ns=wall_ns,sim_begin_ns=sim_begin,
                                    sim_end_ns=row["sim_ns"],sim_ns=(sim_begin+row["sim_ns"])//2,
                                    slow_read=end-began>100_000_000,read_end_ns=end, odom_ns=int(odom_ns),
                                    velocity_ned=xyz(gt.linear_velocity),

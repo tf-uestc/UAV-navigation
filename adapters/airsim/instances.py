@@ -38,8 +38,10 @@ def isolated_settings(cfg, slot):
     return cfg
 
 
-def telemetry(template, output, slot):
+def telemetry(template, output, slot, *, sim_time=False):
     tree = xml.parse(str(template))
+    if sim_time:
+        tree.getroot().insert(0,xml.Element("param",name="/use_sim_time",value="true",type="bool"))
     node = tree.find("node")
     node.find("param[@name='fcu_url']").set("value", endpoint(slot))
     node.find("param[@name='target_system_id']").set("value", str(1+slot))

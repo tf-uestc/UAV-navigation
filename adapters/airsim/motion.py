@@ -26,6 +26,7 @@ class Motion:
         self.rpc = connect(timeout=18) if stack.px4 else connect()
         self.telemetry = self.planner = self.depth = self.monitor = None
         self.lidar_worker = None
+        self.sim_clock = None
         self.servo = None
         self.registration = None
         self.airborne = False
@@ -33,11 +34,14 @@ class Motion:
             import rospy
             from .ros_bridge import Telemetry
             rospy.init_node("airsim_continuous", disable_signals=True)
+            if getattr(stack.args,"outdoor_lidar",False):
+                from .clock_bridge import SimClock
+                self.sim_clock=SimClock(journal)
             wait(lambda: rospy.has_param("/mavros/fcu_url"), 15, stack.check, "missing MAVROS launch parameters")
             if (rospy.get_param("/mavros/fcu_url", "") != endpoint(SLOT) or
                     rospy.get_param("/mavros/target_system_id", 0) != 1+SLOT):
                 raise RuntimeError("unexpected telemetry endpoint")
-            self.telemetry = Telemetry()
+            self.telemetry = Telemetry(sim_clock=self.sim_clock is not None)
             def ready():
                 try:
                     self.telemetry.current()
@@ -53,6 +57,8 @@ class Motion:
 
     def check(self):
         self.stack.check()
+        if getattr(self,"sim_clock",None) is not None:
+            self.sim_clock.check()
         if not self.stack.running:
             raise RuntimeError("closed simulator")
         if self.telemetry:
@@ -352,5 +358,10 @@ class Motion:
                 if self.lidar_worker:
                     self.lidar_worker.stop()
             finally:
-                if self.depth:
-                    self.depth.stop()
+                try:
+                    if self.depth:
+                        self.depth.stop()
+                finally:
+                    if getattr(self,"sim_clock",None) is not None:
+                        self.log("odom_clock",waited=self.telemetry.waited,dropped=self.telemetry.dropped)
+                        self.sim_clock.close()

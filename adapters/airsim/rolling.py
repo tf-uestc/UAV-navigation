@@ -230,6 +230,10 @@ class Route:
             if (not pulse or pulse[2] != p.context[-1] or
                     not 0 <= time.monotonic()-pulse[0] <= .35 or
                     not 0 <= clock()-pulse[1] <= 350_000_000):
+                if getattr(p,"laser_map",False):
+                    self.log("pulse_failed",wall_age=time.monotonic()-pulse[0] if pulse else None,
+                             ros_age_ns=clock()-pulse[1] if pulse else None,
+                             matched=bool(pulse and pulse[2]==p.context[-1]))
                 raise NoPlan("planner_heartbeat_stale")
         if self.stream_gap:
             raise NoPlan("command_lease_expired")

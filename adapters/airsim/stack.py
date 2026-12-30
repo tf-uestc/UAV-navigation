@@ -267,9 +267,15 @@ class Stack:
                             PX4_UXRCE_DDS_PORT=str(8888+SLOT),
                             PX4_SYS_AUTOSTART="10016", PX4_SIM_HOST_ADDR="127.0.0.1"))
             wait(tcp_link, 40, self.check, "missing loopback PX4 handshake")
-            launch = telemetry(HERE/"telemetry.launch", self.out/"telemetry.launch", SLOT)
+            launch = telemetry(HERE/"telemetry.launch", self.out/"telemetry.launch", SLOT,
+                               sim_time=getattr(a,"outdoor_lidar",False))
             self.start("mavros", ["roslaunch", "-p", str(PORTS["ros"]), str(launch)])
             wait(lambda: established(PORTS["ros"]), 20, self.check, "private ROS master failed")
+            if getattr(a,"outdoor_lidar",False):
+                import rosgraph
+                master=rosgraph.Master("/outdoor_setup",master_uri=self.env["ROS_MASTER_URI"])
+                wait(lambda: master.hasParam("/use_sim_time") and master.getParam("/use_sim_time") is True,
+                     8,self.check,"private ROS time domain unavailable")
         wait(lambda: established(PORTS["rpc"]), 120, self.check, "missing renderer RPC")
         self.running = True
         self.check()

@@ -50,9 +50,11 @@ def dev_routes():
 
 
 def sim_mark(flight,log,event,**fields):
+    import rospy
     start=time.monotonic_ns()
     value=int(flight.rpc.getMultirotorState(vehicle_name=DRONE).timestamp)
-    log(event,sim_ns=value,mono_ns=(time.monotonic_ns()+start)//2,ros_ns=time.time_ns(),**fields)
+    log(event,sim_ns=value,mono_ns=(time.monotonic_ns()+start)//2,ros_ns=rospy.Time.now().to_nsec(),
+        wall_ns=time.time_ns(),**fields)
     return value
 
 
@@ -109,16 +111,17 @@ def document_map(flight,log):
           "grid_map/max_ray_length","grid_map/local_update_range_x","grid_map/local_update_range_z",
           "grid_map/local_update_range_y","grid_map/enable_independent_cloud","grid_map/virtual_ceil_height",
           "manager/max_vel","manager/max_acc","manager/stop_to_stop","fsm/planning_horizon")}
-    log("map_config",settings=vals,depth_publisher=flight.depth is not None,
+    log("map_config",settings=vals,use_sim_time=rospy.get_param("/use_sim_time"),
+        mount_z=flight.planner.lidar.mount_z,depth_publisher=flight.depth is not None,
         laser_receipts=flight.planner.lidar.summary(),session=flight.planner.ready[1])
 
 
 def exercise(flight,route,folder,log,proof,video=None):
     trigger=Trigger(route) if route.get("retarget_route") is not None or route.get("fault") else None
     flight.stationary()
+    flight.planner.on_map_session=lambda: document_map(flight,log)
     launch(flight,log)
     proof["start_ok"]=True
-    document_map(flight,log)
     with Recorder(flight.telemetry,folder,kinematics=True) as trace:
         limits=TimedLimits(trace,route["timeout_s"])
         flight.monitor=limits

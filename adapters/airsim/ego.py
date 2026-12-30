@@ -120,6 +120,14 @@ class Planner:
         audit = self.outdoor
         if msg.status == "READY" and msg.map_ready and msg.reason == "known_space_guard":
             if audit is None or not audit.drop("planner_stall"):
+                if getattr(self,"laser_map",False):
+                    import rospy
+                    delta=rospy.Time.now().to_nsec()-msg.header.stamp.to_nsec()
+                    if delta<0:
+                        # Never let an early packet replace a still-valid heartbeat
+                        # or hold up an emergency status on this callback thread.
+                        self.log("future_pulse_dropped",age_ns=delta,planner=msg.planner_session_id)
+                        return
                 self.heartbeat = (time.monotonic(), msg.header.stamp.to_nsec(), msg.planner_session_id)
         elif msg.status == "NOT_READY":
             self.heartbeat = None
@@ -130,6 +138,10 @@ class Planner:
         center = self.center
         if center is None or msg.header.frame_id != "map" or msg.child_frame_id != "base_link":
             return
+        if getattr(self,"laser_map",False):
+            import rospy
+            if msg.header.stamp.to_nsec()>rospy.Time.now().to_nsec():
+                return
         audit = self.outdoor
         if audit is not None and not audit.odometry(msg):
             return
@@ -260,6 +272,8 @@ class Planner:
                 self.log("outdoor_map_session",session=self.ready[1],
                          mount_z=self.lidar.mount_z,mode=self.mode,
                          receipts=self.lidar.summary(),origin=self.center.tolist())
+                if getattr(self,"on_map_session",None):
+                    self.on_map_session()
         return self.ready[1]
 
     def track(self, goal, yaw, check, velocity, turn):

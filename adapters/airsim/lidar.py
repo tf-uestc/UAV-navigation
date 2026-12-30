@@ -105,6 +105,7 @@ class Reader:
     def __init__(self, rpc, telemetry, outdoor=False):
         self.rpc, self.telemetry = rpc, telemetry
         self.clock = ScanClock()
+        self.outdoor = outdoor
         self.convert = hits_flu
         if outdoor:
             from .outdoor import points_flu
@@ -115,8 +116,20 @@ class Reader:
         before = time.time_ns()
         state = self.rpc.getMultirotorState(vehicle_name=DRONE)
         after = time.time_ns()
-        self.clock.anchor(state.timestamp, before, after)
-        stamp = self.clock.map(data.time_stamp, after)
+        if self.outdoor:
+            # The published /clock, MAVROS headers and cloud acquisition now
+            # share the actual simulator nanoseconds. Never extrapolate.
+            stamp=data.time_stamp
+            if type(stamp) is not int or stamp<=0 or stamp<self.clock.last:
+                raise Reject("lidar_scan_order")
+            if stamp==self.clock.last:
+                return None
+            if not 0<=state.timestamp-stamp<=200_000_000 or after-before>40_000_000:
+                raise Reject("lidar_stale")
+            self.clock.last=stamp
+        else:
+            self.clock.anchor(state.timestamp, before, after)
+            stamp = self.clock.map(data.time_stamp, after)
         if stamp is None:
             return None
         # Never read data.pose, data.segmentation or any simulator world position.

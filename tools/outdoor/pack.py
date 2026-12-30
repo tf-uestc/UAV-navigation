@@ -44,6 +44,8 @@ def pack(args):
             hashes[name] = hashlib.sha256(data).hexdigest()
             if hashes[name] == old.get(name):
                 continue
+            if name.endswith(".py") and not name.startswith("outside/"):
+                compile(data,name,"exec")
             info = tarfile.TarInfo(name)
             info.size = len(data)
             info.mode = 0o755 if name.endswith(".sh") or "/scripts/" in name else 0o644
