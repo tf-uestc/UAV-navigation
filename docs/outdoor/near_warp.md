@@ -1,6 +1,6 @@
 # F16 近距实测曲面的跨视投影验证
 
-本版是纯传感器合成验证原型。F16 以冻结的 Q2.F4 为基线。若另做 F16A，只允许在 Q2.F15C 上配对。两者都只补空，不能把 F15 的主动撤销视为一次新的测量机会。没有额外模型调用。左右曝光是静态台架后拍，方法不能当作单摄即时飞行输出。
+F16 以冻结的 Q2.F4 为唯一对照输入，只补无距离的真实检测框。F15 主动撤销不能视为一次新的测量机会。没有额外模型调用。左右曝光是静态台架后拍，方法不能当作单摄即时飞行输出。
 
 ## 接口与来源
 
@@ -28,3 +28,18 @@ python -B -m unittest discover -s tests/outdoor -p "test_near_warp*.py"
 ~~~
 
 测试以独立 1/256 像素加全部实际折点枚举检查解析极值，并覆盖空数据、常值和相关噪声、量程边界、真实曲面、截断、重复纹理、曝光错位、镜像、局部与系统偏移、非共心绕行、前片遮挡和真实穿透。单像素扰动可能仍符合重投影误差容限，弱纹理、缺少可靠轮廓或跨时刻运动也会导致拒测。无激光处若错误深度与三幅图像形成完全相容的几何，仍不能证明物体身份。合成检查不能替代冻结后全量配对评分。
+
+## D 盲测原始流
+
+使用 F15 的固定 D 五件传感清单、原六票 Q2 清单、两侧曝光元数据和 F4/F4N 全量原字节摘要，核对 228 站、1,140 扫和 456 份侧图。前后两次核封。不会打开评价目录或读取计划。主输出 warpQ2 内仅有 settings.json 和逐站 JSON，模式为 F16。命令行只显示固定设置和原件摘要，不输出获益、拒测数或逐题信息。
+
+~~~sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B -m tools.outdoor.near_warp_replay D/sensor D-stereo/sensor D/denseQ2 D/warpQ2
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B -m tools.outdoor.near_warp_replay D/sensor D-stereo/sensor D/denseQ2 D/warpQ2 --verify --sealed-sha "$RAW_SHA"
+~~~
+
+首遍 raw_sha 按键排序后依次拼接逐站原始 JSON 字节，不含另行核验的 settings.json。第二遍必须传此摘要，重新执行所有决策与负控，并独立检验原生窗口不重叠、RGB 原位采样、峰值、对侧出屏或遮挡、双向共同中心和真实激光。原点、方向、斜距、窗口与匹配详见各行 near_proof。各窗口以原生 256×256 行优先中心索引存储，sides 内 confirmed 的 index 指向 windows 列表。支持、共同窗口和最终像素分别记录为 support、joint、native_pixel。proof_sha 及各项控制摘要按 Python 的 sha256(json.dumps(proof, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest() 计算。耗时只检查非负及加和，首遍原始流另含计时字节。
+
+每站记录 F9 同名的 11 项控制。none、far_false、nan、near_false、jitter 必须与 F4 逐字段相同。keep_near 只把所有无效区换成 47 m 与 NaN 棋盘，必须与真实值及旁证完全相同。shift_local、shift_all 在局部或全体近值上按 1.65 m 分界加减 0.5 m。mirror_x、mirror_y 与 move_8px 在无效区统一置 NaN 后翻转或右移八像素，计数仅统计近值集合的变化。后三类只作敏感性观察，不能用于事后择优。没有检测框或 F4 已经有值时不解码真实深度，依赖真实原件的变体退至无深度，原值仍保留。完整性哈希仍覆盖全部原始文件。controls_ms 单列控制与相关复核成本，不加入测距时间。
+
+锁流与独审完成后，由独立执行者用原 judge 评分，再以原 range_analysis 全分母对比 Q2.F4、Q2.F8、Q2.F15C 与 Q2.F16。保留匹配后拒绝、有结果却关联错误、无目标仍返回、半米命中、增减与共有样本尾差。只有原生实测给出的增量可以计作近场补测。
