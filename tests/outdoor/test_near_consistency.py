@@ -103,6 +103,18 @@ class Physical(unittest.TestCase):
         tangent = _see(self.plane, _scan([[5., 0., 1.25]], (-5., 0., 1.15)))
         self.assertEqual(geo.SEGMENTS[tangent.segment_class[0]], "grazing")
 
+    def test_opposite_face_is_never_a_common_view(self):
+        # Both lasers land at the same camera pixel and measured range.
+        # One approaches from behind the measured surface.
+        front = _see(self.plane, _scan([[0., 0., 1.2]], (0., 0., -1.)))
+        back = _see(self.plane, _scan([[0., 0., 1.2]], (0., 0., 2.)))
+        self.assertEqual(geo.COMPARISONS[front.comparison[0]], "same_surface")
+        self.assertEqual(geo.COMPARISONS[back.comparison[0]], "opposite_face")
+        through = _see(self.plane, _scan([[0., 0., .8]], (0., 0., 2.)))
+        self.assertEqual(geo.SEGMENTS[through.segment_class[0]], "opposite_face")
+        self.assertEqual(geo.COMPARISONS[through.comparison[0]], "opposite_face")
+        self.assertFalse(len(diag._controls(self.plane, through)[0]))
+
     def test_small_mesh_traversal_matches_exhaustive_triangle_intersection(self):
         depth = np.full_like(SCALE, 47.)
         area = np.s_[109:144, 111:148]

@@ -161,7 +161,7 @@ def _traverse(first, last):
 class Hits:
     t: np.ndarray          # fraction of the real finite beam, +inf when unobserved
     pixel: np.ndarray      # UV on nearest real near-depth triangle
-    incidence: np.ndarray  # minimum of beam and camera normal cosines
+    incidence: np.ndarray  # minimum signed incidence in the camera-facing half-space
     tested_cells: int
 
 
@@ -208,8 +208,10 @@ def intersect(s, origin, end):
         beam = direction[parent]/np.linalg.norm(direction[parent], axis=1)[:, None]
         eye = point[valid][keep]
         eye = eye/np.linalg.norm(eye, axis=1)[:, None]
-        incidence[parent] = np.minimum(abs(np.einsum("ij,ij->i", normal, beam)),
-                                       abs(np.einsum("ij,ij->i", normal, eye)))
+        # n.X=1 fixes the orientation without a normal sign ambiguity.
+        # A beam leaving the hidden side is not a common view.
+        incidence[parent] = np.minimum(np.einsum("ij,ij->i", normal, beam),
+                                       np.einsum("ij,ij->i", normal, eye))
     return Hits(t, pixels, incidence, tested)
 
 
@@ -237,9 +239,9 @@ class Sweep:
 
 REGIONS = ("core", "inner", "collar", "exterior", "unboxed")
 COMPARISONS = ("unknown_patch", "timing", "grazing", "uncertain", "same_surface",
-               "laser_before", "far_unverified", "crossed", "intervening_unknown")
+               "laser_before", "far_unverified", "crossed", "intervening_unknown", "opposite_face")
 SEGMENTS = ("no_measured_hit", "timing", "uncertain_patch", "grazing",
-            "uncertain_distance", "touch", "through")
+            "uncertain_distance", "touch", "through", "opposite_face")
 
 
 def region(box, xy):
@@ -317,6 +319,7 @@ def observe(s, camera, photo_ns, scan, box, *, history=False):
         touch = gap < .038+.015*z-guard
         label = np.where(crossed, 6, np.where(touch, 5, 4))
         label[hits.incidence[seen] < .25] = 3
+        label[hits.incidence[seen] <= -.25] = 7
         label[hit_kind[seen] < PLANE] = 2
         path[seen] = label if aligned else 1
 
@@ -336,7 +339,7 @@ def observe(s, camera, photo_ns, scan, box, *, history=False):
         eye = end[ids]/np.linalg.norm(end[ids], axis=1)[:, None]
         laser = end[ids]-origin
         laser /= np.linalg.norm(laser, axis=1)[:, None]
-        dot = np.minimum(abs(np.sum(eye*norm, axis=1)), abs(np.sum(laser*norm, axis=1)))
+        dot = np.minimum(np.sum(eye*norm, axis=1), np.sum(laser*norm, axis=1))
         dz[ids] = end[ids, 2]-z
         dr[ids] = np.linalg.norm(end[ids], axis=1)-slant
         dn[ids] = np.sum((end[ids]-native)*norm, axis=1)
@@ -351,6 +354,7 @@ def observe(s, camera, photo_ns, scan, box, *, history=False):
         status[np.isin(path[ids], (2, 3))] = 8
         status[path[ids] == 6] = 7
         status[dot < .25] = 2
+        status[(dot <= -.25) | (path[ids] == 7)] = 9
         status[kind[ids] < PLANE] = 0
         comparison[ids] = status if aligned else 1
     return Sweep(rows, origin, end, pixels, nearest, valid, hits, zones, kind, comparison, dz, dr, dn,

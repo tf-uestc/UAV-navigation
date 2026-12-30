@@ -295,7 +295,7 @@ class _Band:
         c["no_projected_beams"] += int(not direct.any())
         c["first_pixels"] += int(direct.sum())
         c["through"] += int(((obs.segment_class == 6) & traversed).sum())
-        c["hit_unknown"] += int((np.isin(obs.segment_class, (1, 2, 3, 4)) & traversed).sum())
+        c["hit_unknown"] += int((np.isin(obs.segment_class, (1, 2, 3, 4, 7)) & traversed).sum())
         _events(c, "surface_", obs.kind[direct], geo.SURFACES)
         _events(c, "direct_", obs.comparison[direct], geo.COMPARISONS)
         usable = direct & np.isin(obs.comparison, (3, 4, 5, 6, 7))
