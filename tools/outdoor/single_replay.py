@@ -101,10 +101,20 @@ def _physical(folder, cam, scans, row):
     return rec["modality"]
 
 
-def _paired(folder, rows, totals):
+def _paired(folder, rows, totals, *, sealed=False):
     first, laser, full = rows
     cam, scans = sensors.read_observation(folder)
-    _need(len(scans) == 5, "requires five original sweeps")
+    if sealed:
+        meta = _read(folder/"sensor.json")
+        counts = meta["point_counts"]
+        _need(len(scans) == len(counts) <= 5 and
+              all(type(n) is int and n == len(s.points_enu) > 0 and
+                  type(t) is int and t == s.stamp_ns and 0 <= cam.stamp_ns-t <= 1_000_000_000
+                  for n, t, s in zip(counts, meta["scans_ns"], scans)), "sealed sweep inventory")
+        totals["sweeps"] += len(scans)
+        totals["no_scans"] += int(not scans)
+    else:
+        _need(len(scans) == 5, "requires five original sweeps")
     _need(_encode(_estimate(laser)) == _encode(full["bare_estimate"]) and
           _encode(laser["laser_proof"]) == _encode(full["laser_proof"]), "different laser passes")
     if first["box"] is not None:
@@ -132,7 +142,18 @@ def _paired(folder, rows, totals):
     totals["stations"] += 1
 
 
-def verify(sensor: Path, predictions: Path, q2_sha: str, *, count=228):
+def sensor_manifest(folders):
+    """Sorted sensor-only digests. Pin after blind capture validation and before inference."""
+    stream = sha256()
+    for folder in folders:
+        for name in ("depth.npz", "image.png", "lidar.npz", "rgb.jpg", "sensor.json"):
+            path = folder/name
+            _need(path.is_file() and not path.is_symlink() and not folder.is_symlink(), "sensor path")
+            stream.update(f"{_sha(path.read_bytes())}  sensor/{folder.name}/{name}\n".encode())
+    return stream.hexdigest()
+
+
+def verify(sensor: Path, predictions: Path, q2_sha: str, *, count=228, sensor_sha=None, sweeps=None):
     """Read-only. The caller pins Q2 before the run. No score files or other camera paths."""
     settings = _read(predictions/"settings.json")
     expected = dict(modes=list(_MODES), base=None, receipt="consensus.json", negative=True)
@@ -141,6 +162,11 @@ def verify(sensor: Path, predictions: Path, q2_sha: str, *, count=228):
     files = sorted(p.name for p in predictions.glob("*.json") if p.name != "settings.json")
     _need(len(folders) == count > 0 and sorted(p.name+".json" for p in folders) == files,
           "incomplete station set")
+    sealed = sensor_sha is not None
+    _need(sealed == (sweeps is not None), "pin sensor SHA and total sweeps together")
+    if sealed:
+        _need(type(sweeps) is int and 0 <= sweeps <= 5*count and
+              sensor_manifest(folders) == sensor_sha, "sensor manifest mismatch")
     listing = "".join(_sha((d/"consensus.json").read_bytes())+"  sensor/"+d.name+"/consensus.json\n"
                       for d in folders)
     _need(_sha(listing.encode()) == q2_sha, "Q2 manifest mismatch")
@@ -157,7 +183,7 @@ def verify(sensor: Path, predictions: Path, q2_sha: str, *, count=228):
         observed = _encode([_stable(r) for r in rows])
         rerun = infer.infer(folder, **settings)
         _need(observed == _encode([_stable(r) for r in rerun]), "single-station replay mismatch")
-        _paired(folder, rows, totals)
+        _paired(folder, rows, totals, sealed=sealed)
         _, a, b = rows
         if a["surface_enu"] is None:
             rejected[a["laser_proof"]["decision"]] += 1
@@ -166,9 +192,13 @@ def verify(sensor: Path, predictions: Path, q2_sha: str, *, count=228):
         primary[a["laser_proof"].get("primary", {}).get("decision", "no_box")] += 1
         stream.update(observed+b"\n")
         inputs.update(_encode(b["single_inputs"])+b"\n")
+    if sealed:
+        _need(totals["sweeps"] == sweeps and sensor_manifest(folders) == sensor_sha,
+              "wrong sweep total or changed sensor archive")
     return dict(counts=dict(totals), primary=dict(primary), laser_rejections=dict(rejected),
                 near_rejections=dict(failed_near), q2_sha=q2_sha,
-                consumed_sha=inputs.hexdigest(), predictions_sha=stream.hexdigest())
+                consumed_sha=inputs.hexdigest(), predictions_sha=stream.hexdigest(),
+                **({"sensor_sha":sensor_sha} if sealed else {}))
 
 
 if __name__ == "__main__":
@@ -176,4 +206,7 @@ if __name__ == "__main__":
     cli.add_argument("sensor", type=Path)
     cli.add_argument("predictions", type=Path)
     cli.add_argument("--q2-sha", required=True)
+    cli.add_argument("--count", type=int, default=228)
+    cli.add_argument("--sensor-sha")
+    cli.add_argument("--sweeps", type=int)
     print(json.dumps(verify(**vars(cli.parse_args())), sort_keys=True, allow_nan=False))

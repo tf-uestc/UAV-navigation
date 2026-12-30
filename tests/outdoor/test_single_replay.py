@@ -127,6 +127,43 @@ class Replay(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._check()
 
+    def test_prebound_zero_and_partial_scan_ledger(self):
+        folders = sorted(self.sensor.iterdir())
+        for d, n in zip(folders, (0, 3, 0, 0)):
+            info = json.loads((d/"sensor.json").read_bytes())
+            with np.load(d/"lidar.npz", allow_pickle=False) as old:
+                keep = {"s%d"%k:old["s%d"%k] for k in range(n)}
+            info.update(scans_ns=info["scans_ns"][:n], point_counts=info["point_counts"][:n])
+            write_json(d/"sensor.json", info)
+            np.savez(d/"lidar.npz", **keep)
+            (d/"rgb.jpg").write_bytes(cv2.imencode(".jpg", cv2.imread(str(d/"image.png")))[1].tobytes())
+            if not (d/"depth.npz").exists():
+                np.savez(d/"depth.npz", perspective=np.full((256,256), np.nan, np.float32))
+        pin = single_replay.sensor_manifest(folders)
+        self._run()
+        def check(**opts):
+            return single_replay.verify(self.sensor, self.out, self.q2_sha, count=4, **opts)
+        with self.assertRaises(ValueError):
+            self._check()
+        for opts in (dict(sensor_sha=pin), dict(sweeps=3),
+                     dict(sensor_sha=pin, sweeps=4), dict(sensor_sha="0"*64, sweeps=3)):
+            with self.assertRaises(ValueError):
+                check(**opts)
+        summary = check(sensor_sha=pin, sweeps=3)
+        self.assertEqual(summary["counts"]["no_scans"], 3)
+        self.assertEqual(summary["counts"]["stations"], 4)
+        self.assertEqual(summary["counts"]["sweeps"], 3)
+        self.assertEqual(summary["sensor_sha"], pin)
+        for name in ("1","3","4"):
+            rows = json.loads((self.out/(name+".json")).read_bytes())["estimates"]
+            self.assertTrue(all(r["surface_enu"] is None for r in rows[:2]))
+            if rows[2]["surface_enu"] is not None:
+                self.assertEqual((name, rows[2]["source"]), ("3","near_depth"))
+        packet = folders[-1]/"lidar.npz"
+        packet.write_bytes(packet.read_bytes()+b"trailing")
+        with self.assertRaisesRegex(ValueError, "sensor manifest"):
+            check(sensor_sha=pin, sweeps=3)
+
     def test_central_only_and_q2_locked_before_io(self):
         for mode, receipt, lateral in ((["F11", "F4"], "consensus.json", None),
                                       (["F11L"], "consensus.json", self.sensor),
