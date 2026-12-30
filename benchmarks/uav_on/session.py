@@ -152,7 +152,9 @@ class Recorder:
                     self.first.set()
                     if row["collision"] or finish:
                         break
-                    hz = 20 if self.kinematics else BUDGET["sample_hz"]
+                    # Outdoors the 50 ms duplicate-tick check must retain
+                    # scheduling margin. Log every read, including repeats.
+                    hz = 25 if self.kinematics else BUDGET["sample_hz"]
                     self.stop.wait(max(.012 if self.kinematics else 0.,1./hz-(time.monotonic()-when)))
         except BaseException as exc:
             self.failure = exc
