@@ -75,9 +75,39 @@ def _counts(view):
     return out
 
 
-def profile(sensor, predictions, *, expected=None):
+def _candidate(folder, f9, lateral, view):
+    """Temporary in-memory analysis. No raw candidates or coordinates are exported."""
+    import cv2
+    from navigation_core.outdoor.contracts import Estimate
+    from navigation_core.outdoor.frustum import supplement
+    from .sensors import stereo_observations
+
+    cv2.setNumThreads(1)
+    raw = json.loads((f9/(folder.name+".json")).read_bytes())
+    row, = (r for r in raw["estimates"] if r["mode"] == "F9")
+    if row["stamp_ns"] != view.camera.stamp_ns or tuple(row["box"]) != view.box:
+        raise ValueError("unpaired F9")
+    baseline = Estimate(**{key: row[key] for key in Estimate.__annotations__})
+    image = cv2.imdecode(np.frombuffer((folder/"image.png").read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    sides, _ = stereo_observations(folder, view.camera, lateral)
+    proof = {}
+    supplement(baseline, view, image, sides, evidence=proof)
+    result = Counter({"decision_"+proof["decision"]: 1})
+    if proof.get("components"):
+        largest = max(proof["components"], key=lambda d: d["current"])
+        result["largest_"+largest["reason"]] += 1
+        result["largest_7plus_cells"] += int(largest.get("cells", 0) >= 7)
+        result["largest_2plus_edges"] += int(largest.get("boundary_hits", 0) >= 2)
+        result["largest_2plus_color"] += int(largest.get("color_hits", 0) >= 2)
+        result["largest_dual"] += int(largest.get("bilateral", False))
+    return result
+
+
+def profile(sensor, predictions, *, expected=None, f9=None, lateral=None):
     if sensor.name != "sensor":
         raise ValueError("use the primary sensor root")
+    if (f9 is not None) != (lateral is not None):
+        raise ValueError("supply both F9 predictions and lateral sensor root")
     folders = sorted(path.parent for path in sensor.glob("*/sensor.json"))
     if not folders:
         raise ValueError("empty sensor root")
@@ -94,7 +124,7 @@ def profile(sensor, predictions, *, expected=None):
         view = view_for(cam, scans, box)
         extent = 2.*box_pixels(view)[1]
         group = ("small" if min(extent) < 32. else "broad" if max(extent) >= 250. else "regular")
-        counts = _counts(view)
+        counts = _counts(view) if f9 is None else _candidate(folder, f9, lateral, view)
         counts.update(cases=1, clipped=int(min(box[0], box[1], 1000.-box[2], 1000.-box[3]) <= 8))
         result[group].update(counts)
         result["all"].update(counts)
@@ -108,4 +138,6 @@ if __name__ == "__main__":
     cli.add_argument("sensor", type=Path)
     cli.add_argument("predictions", type=Path)
     cli.add_argument("--expected", type=int)
+    cli.add_argument("--f9", type=Path)
+    cli.add_argument("--lateral", type=Path)
     print(json.dumps(profile(**vars(cli.parse_args())), sort_keys=True))
