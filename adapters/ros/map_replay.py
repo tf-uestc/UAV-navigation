@@ -1,13 +1,16 @@
 """Offline Livox packet handoff. Only raw measurements and calibrated messages."""
 from dataclasses import asdict
 from hashlib import sha256
+from itertools import chain
 import json
+from operator import attrgetter
 
 import numpy as np
 
+from navigation_core.outdoor.contracts import Cloud
 from navigation_core.outdoor.map_replay import Session
 from . import _messages as msg
-from .outdoor import SensorReader, SensorRig, _rotate
+from .outdoor import SensorReader, SensorRig, _checked, _rotate
 
 
 def livox_session(rig: SensorRig, clock_id, lidar_id, accepted_tags, min_interval_ns):
@@ -23,6 +26,49 @@ def livox_session(rig: SensorRig, clock_id, lidar_id, accepted_tags, min_interva
                    rig.min_range_m, rig.max_range_m)
 
 
+def _offsets(points, allowed):
+    # Check integer types before NumPy conversion. A uint32 cast would wrap
+    # negative offsets, and a floating-point aggregate would accept booleans.
+    for p in points:
+        dt, tag, line, value = p.offset_time, p.tag, p.line, p.reflectivity
+        if type(dt) is not int or type(tag) is not int or type(line) is not int or type(value) is not int:
+            dt, tag, line, value = map(msg.integer, (dt, tag, line, value))
+        if not (0 <= dt < 2**32 and tag in allowed and 0 <= line <= 255 and 0 <= value <= 255):
+            raise ValueError("invalid Livox timing or quality fields")
+        yield dt
+
+
+@_checked
+def _bulk(reader, message, packet, lidar_id, tags):
+    """Original decoder and registration constraints, retaining the initial float64 rays."""
+    rig = reader.rig
+    if (msg.stamp(message, rig.lidar_frame) != packet.start_ns
+            or msg.integer(message.lidar_id, 255) != lidar_id
+            or len(message.points) != packet.count or packet.count > msg.MAX_POINTS):
+        raise ValueError("unpaired Livox message")
+    offsets = np.fromiter(_offsets(message.points, frozenset(tags)), np.int64, count=packet.count)
+    if np.any(offsets[1:] < offsets[:-1]) or offsets[-1] >= rig.max_scan_ns:
+        raise ValueError("out-of-order or excessive firing offsets")
+    end = msg.integer(packet.start_ns+int(offsets[-1]))
+    reader._recent(end)
+    values = chain.from_iterable(map(attrgetter("x", "y", "z"), message.points))
+    xyz = np.fromiter(values, float, count=3*packet.count).reshape(-1, 3)
+    lengths = np.linalg.norm(xyz, axis=1)
+    if (not np.isfinite(xyz).all() or np.any(lengths < rig.min_range_m)
+            or np.any(lengths > rig.max_range_m)):
+        raise ValueError("invalid measured return")
+    stamps = packet.start_ns+offsets
+    # The same child-frame slerp, mount and ENU transform as SensorReader.
+    # Keep these arrays from this single interpolation for both origins and rays.
+    positions, rotations = reader._at(stamps)
+    mount = reader._child_from_body @ rig.body_from_lidar
+    world = rig.enu_from_parent
+    origins = positions + _rotate(rotations, mount[:3, 3])
+    origins = origins @ world[:3, :3].T + world[:3, 3]
+    rays = _rotate(rotations, xyz @ mount[:3, :3].T) @ world[:3, :3].T
+    return Cloud(end, origins+rays, origins[-1]), stamps, origins, rays, lengths
+
+
 def offer_livox(grid, reader: SensorReader, message, packet, *, lidar_id, accepted_tags,
                 min_interval_ns, confirmed=False, grouped=False):
     """Decode exactly one original CustomMsg. Never substitute a split scan or a view."""
@@ -34,6 +80,12 @@ def offer_livox(grid, reader: SensorReader, message, packet, *, lidar_id, accept
             or packet.count != msg.integer(message.point_num)
             or (hasattr(message.header, "seq") and msg.integer(message.header.seq) != packet.sequence)):
         raise ValueError("wrong Livox packet identity")
+    if not grouped:
+        cloud, stamps, origins, rays, lengths = _bulk(reader, message, packet, lidar_id, tags)
+        sink = grid.receiver(source, packet, measured_rays=rays, measured_ranges=lengths)
+        sink.integrate_registered(cloud, stamps, origins)
+        return grid.latest
+    # The original grouped adapter remains the end-to-end comparison path.
     batch = reader.livox(message, lidar_id=lidar_id, accepted_tags=tags)
     # Reuse the original odometry-child interpolation and lever arm, before
     # Cloud reduces the world coordinates to float32. The sink also checks
@@ -43,8 +95,5 @@ def offer_livox(grid, reader: SensorReader, message, packet, *, lidar_id, accept
     mount = reader._child_from_body @ reader.rig.body_from_lidar
     rays = _rotate(rotations, xyz @ mount[:3, :3].T) @ reader.rig.enu_from_parent[:3, :3].T
     sink = grid.receiver(source, packet, measured_rays=rays, measured_ranges=np.linalg.norm(xyz, axis=1))
-    if grouped:
-        reader.offer_scan(batch, sink=sink, confirmed=True)
-    else:
-        sink.integrate_registered(batch.cloud, batch.stamps_ns, batch.origins_enu)
+    reader.offer_scan(batch, sink=sink, confirmed=True)
     return grid.latest

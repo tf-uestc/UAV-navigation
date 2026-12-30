@@ -13,7 +13,8 @@ from navigation_core.outdoor.map_replay import LocalGrid
 
 
 PATCH = Path(__file__).resolve().parents[2]/"external/ego-planner/outdoor-grid.patch"
-HEADER_SHA = "ddcedc37862acaa7c3e5328fcaf4e293324c96535ee6ad1bd8f37f60b8a7cdf4"
+BASE_SHA = "ddcedc37862acaa7c3e5328fcaf4e293324c96535ee6ad1bd8f37f60b8a7cdf4"
+HEADER_SHA = "dd1e508db3efb841e5118004ef67082d9a76fefea360a61fc4ebec08e14f7428"
 
 
 def _header():
@@ -22,8 +23,19 @@ def _header():
     section, = [s for s in parts if s.startswith("a/"+path+" b/"+path+"\n")]
     body = "\n".join(s[1:] for s in section.splitlines()
                      if s.startswith("+") and not s.startswith("+++"))+"\n"
-    if sha256(body.encode()).hexdigest() != HEADER_SHA:
+    if sha256(body.encode()).hexdigest() != BASE_SHA:
         raise ValueError("unverified outdoor_lidar.h")
+    # The second pinned hunk adds only the existing read-only contiguous-z exporter.
+    parts = PATCH.with_name("outdoor-witness.patch").read_text(encoding="utf-8").split("diff --git ")
+    hunk, = [s for s in parts if s.startswith("a/"+path+" b/"+path+"\n")]
+    def lines(sign):
+        return "\n".join(s[1:] for s in hunk.splitlines()[5:] if s.startswith((sign, " ")))+"\n"
+    before = lines("-")
+    if body.count(before) != 1:
+        raise ValueError("missing unique witness context")
+    body = body.replace(before, lines("+"))
+    if sha256(body.encode()).hexdigest() != HEADER_SHA:
+        raise ValueError("unverified window export")
     return body
 
 

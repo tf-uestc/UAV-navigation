@@ -15,6 +15,7 @@ from adapters.airsim.lidar import Scan
 from adapters.airsim.map_replay import airsim_session, offer_airsim
 from adapters.ros.map_replay import livox_session, offer_livox
 from navigation_core.outdoor.contracts import Cloud, GroupedMapSink
+from navigation_core.outdoor.map_delta import changed_rows
 from navigation_core.outdoor.map_replay import ADMIT_NS, Geometry, Packet, Session
 from navigation_core.outdoor.mapping import offer_scan
 from tests.outdoor.test_ros_sensors import MID, START, END, custom, mount, odom, reader, rig
@@ -161,6 +162,56 @@ class WindowTests(unittest.TestCase):
             self.assertEqual(real.lo, sim.lo)
             self.assertFull(sim, oracle(GEOM, [ORIGIN]*len(points), points))
 
+    def test_bulk_matches_grouped_for_nontrivial_extrinsics_and_latest_clock_samples(self):
+        rotate = [[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]]
+        turn = [[0., 0., 1.], [1., 0., 0.], [0., 1., 0.]]
+        cfg = replace(rig(), enu_from_parent=mount(*ORIGIN, rotation=rotate),
+                      body_from_child=mount(.05, .125, .09, rotation=turn),
+                      body_from_lidar=mount(-.4, .15, .55, rotation=rotate))
+        source = livox_session(cfg, "fixture", **OPTIONS)
+        rng = np.random.default_rng(581)
+        with self.grid(source) as vector, self.grid(source) as grouped:
+            for i in range(12):
+                meta = ticket(i, 93)
+                t = meta.start_ns
+                offsets = [0, 1, 19_999_999, 20_000_000, 20_000_001, 80_000_000]
+                offsets += list(map(int, rng.integers(0, 80_000_000, meta.count-len(offsets))))
+                offsets[6:10] = [20_000_000]*4
+                poses = [odom(t+20_000_000*j, .05*i+.1*j, yaw=2.7+.29*j, sign=(-1.)**j)
+                         for j in range(5)]
+                sensor = reader(cfg, poses, now=meta.arrival_ns)
+                xyz = rng.normal(size=(meta.count, 3)).astype(np.float32)
+                xyz[:, 0] += 4.
+                msg = custom([(*p, t+dt) for p, dt in zip(xyz.tolist(), sorted(offsets))], t)
+                msg.points[1].offset_time = np.uint32(1)
+                actual = offer_livox(vector, sensor, msg, meta, confirmed=True, **OPTIONS)
+                original = offer_livox(grouped, sensor, msg, meta, confirmed=True, grouped=True, **OPTIONS)
+                self.assertEqual(actual, original)
+                self.assertEqual(actual.groups, len(set(offsets)))
+                self.assertEqual((actual.first_ns, actual.last_ns), (t, t+80_000_000))
+
+    def test_bulk_and_original_both_reject_malformed_or_partial_raw_messages(self):
+        cfg = replace(rig(), enu_from_parent=mount(*ORIGIN))
+        sensor = reader(cfg)
+        msg = custom([(2., 0., 0., START), (3., .25, 0., MID), (4., .5, 0., END)])
+        point = msg.points[-1]
+        p = ticket(0, 3)
+        with self.grid(livox_session(cfg, "fixture", **OPTIONS)) as grid:
+            for obj, field, wrong in ((point, "line", -1), (point, "line", True),
+                                      (point, "tag", 16.), (point, "tag", 35),
+                                      (point, "reflectivity", 256), (point, "reflectivity", 1.),
+                                      (point, "offset_time", 2**32), (point, "offset_time", True),
+                                      (point, "offset_time", 1), (point, "offset_time", -1),
+                                      (point, "x", -99.), (point, "z", np.inf),
+                                      (msg, "lidar_id", 4), (msg, "point_num", 4),
+                                      (msg, "points", msg.points[:-1]), (msg, "timebase", START-1),
+                                      (msg.header, "frame_id", "map")):
+                for grouped in (True, False):
+                    with self.subTest(field=field, value=wrong, grouped=grouped), \
+                            patch.object(obj, field, wrong), self.assertRaises(ValueError):
+                        offer_livox(grid, sensor, msg, p, confirmed=True, grouped=grouped, **OPTIONS)
+                    self.assertIsNone(grid.latest)
+
     def test_measured_limit_one_float_step_before_at_and_beyond(self):
         # Three float32 ranges can encode exactly the same float32 ENU endpoint.
         origin = (20.25, 10.25, 5.25)
@@ -237,6 +288,7 @@ class WindowTests(unittest.TestCase):
         cfg = Geometry((-8., -7., -2.), (80, 72, 26), .5, (8., 8., 4.), .55, 7.75, 7.5)
         random = np.random.default_rng(13)
         expected = None
+        prior = None
         with self.grid(geometry=cfg) as grid:
             for i, x in enumerate((-7., -3., 0., 4., 10., 16., 26., 31., 18., 11., 7., -7.)):
                 origins = random.uniform([x-.1, .1, 4.1], [x+.1, .3, 4.2], size=(9, 3))
@@ -247,6 +299,39 @@ class WindowTests(unittest.TestCase):
                 expected = oracle(cfg, origins, ends-origins, expected, fresh=i > 0)
                 self.assertFull(out, expected)
                 self.assertEqual(out.code((1000., 1000., 1000.)), 0)
+                if prior:
+                    delta = changed_rows(prior, out)
+                    self.assertEqual(delta.reconstruct(prior), out.data)
+                prior = out
+
+    def test_changed_rows_reconstruct_dropout_and_reject_wrong_base_or_tampering(self):
+        with self.grid() as grid:
+            first = deliver(grid, ticket(0), cloud(START, (14.25, 10.25, 5.25)))
+            next_p = ticket(1)
+            second = deliver(grid, next_p, cloud(next_p.start_ns, (14.25, 10.25, 5.25)))
+            same = changed_rows(first, second)
+            self.assertEqual(len(same.rows), 0)
+            self.assertEqual(same.reconstruct(first), second.data)
+            p = ticket(2, lag=510_000_000)
+            third = deliver(grid, p, cloud(p.start_ns, (10.25, 13.25, 5.25)))
+            delta = changed_rows(second, third)
+            self.assertFalse(third.previous_fresh)
+            self.assertEqual(delta.reconstruct(second), third.data)
+            self.assertGreater(len(delta.rows), 1)
+            self.assertLess(len(delta.indices)+len(delta.codes), len(third.data))
+            self.assertFalse(delta.values.flags.writeable)
+            self.assertFalse(delta.rows.flags.writeable)
+            self.assertEqual(third.code((11.25, 10.25, 5.25)), 0)
+            with self.assertRaisesRegex(ValueError, "matching base"):
+                delta.reconstruct(first)
+            with self.assertRaisesRegex(ValueError, "row indices"):
+                replace(delta, indices=delta.rows[::-1].tobytes()).reconstruct(second)
+            with self.assertRaisesRegex(ValueError, "incomplete row"):
+                replace(delta, codes=bytes([delta.codes[0]^1])+delta.codes[1:]).reconstruct(second)
+            with self.assertRaisesRegex(ValueError, "unrelated"):
+                changed_rows(second, replace(third, session=replace(SOURCE, clock_id="restart")))
+            with self.assertRaisesRegex(ValueError, "reordered"):
+                changed_rows(third, first)
 
     def test_reject_replay_paused_clock_cross_session_and_short_split(self):
         with self.grid() as grid:

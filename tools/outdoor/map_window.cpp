@@ -59,14 +59,9 @@ int main() {
     next.finish(before, radius, ceiling, fresh);
     const std::uint64_t nanos = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now()-started).count();
-    std::vector<std::uint8_t> codes;
-    codes.reserve(cells);
-    for (int x = lo[0]; x <= hi[0]; ++x)
-      for (int y = lo[1]; y <= hi[1]; ++y)
-        for (int z = lo[2]; z <= hi[2]; ++z) {
-          const Cell p{{x, y, z}};
-          codes.push_back(next.evidence(p) | (next.inflated(p) ? 8 : 0));
-        }
+    std::vector<std::uint8_t> codes(cells);
+    const Cell shape{{hi[0]-lo[0]+1, hi[1]-lo[1]+1, hi[2]-lo[2]+1}};
+    if (!next.copyWitness(lo, shape, codes)) return 11;
     if (std::putchar(1) == EOF || std::fwrite(&nanos, sizeof(nanos), 1, stdout) != 1 ||
         std::fwrite(codes.data(), 1, cells, stdout) != cells ||
         std::fflush(stdout)) return 10;
