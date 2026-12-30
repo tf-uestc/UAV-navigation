@@ -68,7 +68,7 @@ class Replay:
         servo.mutex, servo.heading = threading.Lock(), 0.
         servo.audit = servo.tag = None
         servo.set_velocity = self.issue
-        self.time = NS(monotonic=lambda: self.t, sleep=self.tick)
+        self.time = NS(monotonic=lambda: self.t, monotonic_ns=lambda: round(1e9*self.t), sleep=self.tick)
 
     def pose(self):
         return [400.+self.x, -300., 30., 0.]

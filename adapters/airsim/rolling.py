@@ -20,6 +20,28 @@ RECOVERABLE = {"unknown_trajectory", "planner_timeout", "planning_deadline",
                "rolling_horizon_exhausted", "stale_rolling_solve", "stale_map_or_session",
                "map_or_odometry_stale", "stale_map_or_odometry", "missing_fresh_ego_map"}
 DROPS = {"stale_map", "stale_odom", "planner_timeout", "planner_stall"}
+LEG_WALL_NS = 180_000_000_000
+
+
+def tracking_limit(distance):
+    if not math.isfinite(distance) or distance < 0:
+        raise ValueError("invalid mission distance")
+    return round(max(32., 6.*distance)*1.e9)
+
+
+def tracking_timeout(sim_ns, last_ns, begin_ns, limit_ns, wall_ns, stalled_ns):
+    """The speed budget belongs to the simulated vehicle. Liveness never does."""
+    if min(last_ns, begin_ns, limit_ns) <= 0 or sim_ns < last_ns or last_ns < begin_ns:
+        return "rolling_clock_reset"
+    if wall_ns < 0 or stalled_ns < 0:
+        return "monotonic_reset"
+    if stalled_ns > 12_000_000_000:
+        return "no_progress_timeout"
+    if wall_ns > LEG_WALL_NS:
+        return "tracking_wall_timeout"
+    if sim_ns-begin_ns > limit_ns:
+        return "tracking_sim_timeout"
+    return None
 
 
 def verify_profile(planner, get_param):
@@ -370,12 +392,18 @@ class Route:
             p.context = (p.mission, p.seq, ready["planner_session_id"])
             p.player.begin(*p.context)
         key = dict(schema_version=1, gateway_session_id=p.gateway, mission_id=p.mission)
-        start = last_progress = last_tick = time.monotonic()
+        start = last_tick = time.monotonic()
+        start_wall_ns = progress_wall_ns = time.monotonic_ns()
+        last_sim_ns = start_sim_ns = clock()
+        sim_limit_ns = tracking_limit(distance)
         previous, accepted_distance = None, distance
         command_count = 0
         entered_terminal = False
         try:
             self.request(local)
+            self.log("rolling_limits", **self.keys[p.seq], start_sim_ns=start_sim_ns,
+                     start_wall_ns=start_wall_ns, distance_m=distance,
+                     limit_sim_ns=sim_limit_ns, limit_wall_ns=LEG_WALL_NS)
             p.request.publish(message(**key, frame_id="map", goal=local.tolist(), goal_id=p.seq))
             while True:
                 self.flight.check()
@@ -386,10 +414,14 @@ class Route:
                 tick = time.monotonic()
                 if previous is None and tick-start > MOTION["replan_s"]:
                     raise NoPlan("planner_timeout")
-                if tick-start > max(32., distance*6.) or tick-last_progress > 12.:
-                    raise NoPlan("tracking_timeout")
+                check_ns, wall_ns = clock(), time.monotonic_ns()
+                why = tracking_timeout(check_ns, last_sim_ns, start_sim_ns, sim_limit_ns,
+                                       wall_ns-start_wall_ns, wall_ns-progress_wall_ns)
+                if why:
+                    raise NoPlan(why)
+                last_sim_ns = check_ns
                 if gap < accepted_distance-.1:
-                    accepted_distance, last_progress = gap, tick
+                    accepted_distance, progress_wall_ns = gap, wall_ns
                 with p.lock:
                     self.authorize()
                     packets, p.pending = p.pending, []
@@ -485,6 +517,8 @@ class Route:
                 p.player.cancel()
             p.cancel.publish(message(**key, through_goal_id=p.seq))
             self.log("rolling_cancel", **self.keys[p.seq], ros_ns=clock())
+            self.log("rolling_limit_end", **self.keys[p.seq], sim_ns=clock(), wall_ns=time.monotonic_ns(),
+                     last_progress_wall_ns=progress_wall_ns)
 
     def vertex(self, target, actual, settled):
         self.log("rolling_vertex", generation=self.generation, goal=self.p.seq, mode=self.mode,
