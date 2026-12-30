@@ -98,5 +98,105 @@ class ProjectionTests(unittest.TestCase):
                 estimate(view([]), mode)
 
 
+def grid(lo, hi, step, depth):
+    return [(u, v, depth) for u in range(lo, hi, step) for v in range(lo, hi, step)]
+
+
+class ClusterTests(unittest.TestCase):
+    def test_collar_background_and_foreground_branch(self):
+        wall = grid(156, 360, 8, 26.)
+        target = grid(232, 281, 12, 12.)
+        twig = [(257, v, 3.) for v in range(208, 306, 3)]
+        scene = view(wall + twig + target)
+        self.assertGreater(estimate(scene, "R1").range_m(scene.camera), 24.)
+        for mode in ("R3", "R4", "R5"):
+            result = estimate(scene, mode)
+            self.assertEqual(result.support, len(target))
+            self.assertEqual(result.surface_enu, (2., 9., 5.))
+            self.assertAlmostEqual(result.range_m(scene.camera), 12.)
+            self.assertEqual(estimate(view(wall), mode).reason, "background_continuation")
+            repeated = view(wall + target + twig + [twig[2]] * 100 + [target[0]] * 80)
+            self.assertEqual(estimate(repeated, mode), result)
+
+    def test_tiny_distant_goal_with_two_rays(self):
+        target = [(254, 256, 40.), (258, 256, 40.)]
+        small = (490, 490, 510, 510)
+        for mode in ("R3", "R4", "R5"):
+            result = estimate(view(target + grid(249, 265, 2, 55.), small), mode)
+            self.assertEqual(result.support, 2)
+            self.assertAlmostEqual(result.range_m(camera()), 40., delta=.002)
+            self.assertIsNone(result.center_enu)
+            self.assertIsNone(estimate(view(target, BOX), mode).surface_enu)
+            self.assertIsNone(estimate(view(target[:1], small), mode).surface_enu)
+
+    def test_disconnected_and_peripheral_rejected(self):
+        for samples in ([(215, 256, 10), (256, 256, 10), (298, 256, 10)],
+                        [(199, 201, 6), (202, 206, 6), (201, 211, 6)]):
+            self.assertEqual(estimate(view(samples), "R3").reason, "no_supported_cluster")
+
+    def test_sparse_branch_continues_outside_tiny_box(self):
+        tiny = (480, 480, 520, 520)
+        branch = [(256, v, 4.) for v in (242, 251, 260, 269)]
+        target = [(251, 257, 23.), (261, 257, 23.)]
+        self.assertIsNone(estimate(view(branch, tiny), "R3").surface_enu)
+        result = estimate(view(branch + target, tiny), "R3")
+        self.assertAlmostEqual(result.range_m(camera()), 23., delta=.01)
+
+    def test_box_uses_observed_extents_and_returns_an_actual_hit(self):
+        # Oblique facade. The detector centre is biased to the right.
+        samples = [(256 + x * 256 / (12 + .25 * x), 256 - z * 256 / (12 + .25 * x),
+                    12 + .25 * x)
+                   for x in np.linspace(-1.2, 1.2, 9) for z in np.linspace(-.75, .75, 5)]
+        scene = view(samples, (400, 375, 650, 625))
+        simple = estimate(scene, "R3")
+        self.assertIsNone(simple.center_enu)
+        self.assertGreater(simple.surface_enu[0], 2.3)
+        for mode in ("R4", "R5"):
+            result = estimate(scene, mode)
+            np.testing.assert_allclose(result.center_enu, (2., 9., 5.), atol=1e-4)
+            self.assertTrue(np.any(np.all(scene.scans[0].points_enu == result.surface_enu, axis=1)))
+            self.assertAlmostEqual(result.range_m(scene.camera), 12., delta=.01)
+
+    def test_collinear_returns_do_not_imply_a_volume(self):
+        line = [(u, 256, 8.) for u in range(230, 281, 5)]
+        result = estimate(view(line), "R4")
+        self.assertIsNotNone(result.surface_enu)
+        self.assertIsNone(result.center_enu)
+
+
+class FusionTests(unittest.TestCase):
+    def test_sparse_moving_sensor_reprojects_enu_at_camera_time(self):
+        for origins in (((2., -3., 4.92),) * 3,
+                        ((1., -4., 4.8), (1.5, -3.5, 4.85), (2., -3., 4.92))):
+            scans = (scan([(244, 256, 12.)], 1_000_000_000, origins[0]),
+                     scan([(256, 262, 12.)], 500_000_000, origins[1]),
+                     scan([(266, 256, 12.)], 100_000_000, origins[2]))
+            scene = TargetView(camera(), BOX, scans)
+            for mode in ("R1", "R2", "R3", "R4"):
+                self.assertEqual(estimate(scene, mode),
+                                 estimate(TargetView(camera(), BOX, scans[-1:]), mode))
+            self.assertIsNone(estimate(scene, "R3").surface_enu)
+            fused = estimate(scene, "R5")
+            self.assertEqual(fused.support, 3)
+            self.assertAlmostEqual(fused.range_m(scene.camera), 12., delta=.01)
+            old = scan([(244, 256, 12.)], 1_000_000_001, origins[0])
+            stale = TargetView(camera(), BOX, (old,) + scans[1:])
+            self.assertIsNone(estimate(stale, "R5").surface_enu)
+
+    def test_old_target_cannot_replace_a_new_one(self):
+        history = scan(grid(200, 315, 5, 19.), 400_000_000)
+        recent = scan(grid(240, 273, 8, 8.), 10_000_000)
+        scene = TargetView(camera(), BOX, (history, recent))
+        self.assertEqual(estimate(scene, "R5").range_m(scene.camera), 8.)
+        empty = TargetView(camera(), BOX, (history, scan([])))
+        self.assertEqual(estimate(empty, "R5").reason, "no_fresh_support")
+        incompatible = TargetView(camera(), BOX, (history, scan([(256, 256, 7.)])))
+        self.assertIsNone(estimate(incompatible, "R5").surface_enu)
+
+    def test_static_duplicates_cannot_manufacture_support(self):
+        scans = tuple(scan([(256, 256, 10.)], i * 100_000_000) for i in reversed(range(10)))
+        self.assertIsNone(estimate(TargetView(camera(), BOX, scans), "R5").surface_enu)
+
+
 if __name__ == "__main__":
     unittest.main()

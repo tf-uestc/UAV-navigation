@@ -2,6 +2,7 @@
 import numpy as np
 
 from .contracts import Estimate, TargetView
+from ._ranging_clusters import clustered
 from ._ranging_geometry import hit, project, reject
 
 
@@ -39,11 +40,13 @@ def _reliable(box):
 
 def estimate(view: TargetView, mode: str, *, base="R3") -> Estimate:
     """Estimate an observed surface. R0 and R6 belong to their external adapters."""
-    if mode not in ("R1", "R2"):
+    if mode not in ("R1", "R2", "R3", "R4", "R5"):
         raise ValueError("unsupported ranging mode: " + str(mode))
-    points, reason = project(view)
+    points, reason = project(view, history=mode == "R5")
     if points is None:
         return reject(reason)
+    if mode in ("R3", "R4", "R5"):
+        return clustered(view, points, mode)
     box = points.take(points.inside())
     if mode == "R1":
         return _baseline(view.camera, box)
