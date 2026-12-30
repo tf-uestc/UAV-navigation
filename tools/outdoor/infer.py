@@ -19,7 +19,8 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
 PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7","F9","F10")
-SINGLE = ("F11L","F11")
+SINGLE = ("F11L","F11","F12L","F12")
+WITH_NATIVE = ("F11","F12")
 
 
 def _single_only(modes, receipt, lateral):
@@ -41,8 +42,11 @@ def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7",color=None):
     if mode=="F9":
         from navigation_core.outdoor.near_pair import supplement as relief
         fields+=("mirror_x","mirror_y","move_8px")
-    if mode=="F11":
-        from navigation_core.outdoor.single import supplement as relief
+    if mode in WITH_NATIVE:
+        if mode=="F12":
+            from navigation_core.outdoor.beam import supplement as relief
+        else:
+            from navigation_core.outdoor.single import supplement as relief
         fields+=("mirror_x","mirror_y","move_8px")
     for name in fields:
         observations=changed=0
@@ -83,7 +87,7 @@ def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7",color=None):
                     field=np.flip(d,axis=1 if name=="mirror_x" else 0)
                 changed=int(np.count_nonzero(~np.isclose(field,d,rtol=0,atol=0,equal_nan=True)))
                 packet=near_view(cam,view.box,field,native.camera.stamp_ns)
-            if mode=="F11":
+            if mode in WITH_NATIVE:
                 check=relief(baseline,view,packet,bgr=color,evidence=proof)
             else:
                 check=relief(baseline,view,packet,evidence=proof)
@@ -216,13 +220,16 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             from navigation_core.outdoor.foreground import estimate as foreground
             value=foreground(view,color if mode=="F1C" else None)
         elif mode in SINGLE:
-            from navigation_core.outdoor import single
+            if mode in ("F12L","F12"):
+                from navigation_core.outdoor import beam as single
+            else:
+                from navigation_core.outdoor import single
             native=None
             laser_proof={}
             near_proof={}
             bare=value=single.laser(view,color,evidence=laser_proof)
             laser_ms=(time.perf_counter()-t)*1e3
-            if mode=="F11":
+            if mode in WITH_NATIVE:
                 if bare.surface_enu is None and not laser_proof["depth_blocked"] and optional_depth() is not None:
                     native=near_view(cam,box,dep,meta["depth_ns"])
                 value=single.supplement(bare,view,native,bgr=color,evidence=near_proof)
@@ -281,14 +288,14 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             raise ValueError("mode or R7 base not frozen")
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
-                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9","F10","F11") else None)
+                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9","F10")+WITH_NATIVE else None)
         if mode in SINGLE:
             if box is None:
                 bare=value
                 native=None
                 laser_ms=elapsed
                 laser_proof={"modality":"no_box","decision":"no_box"}
-                near_proof={"modality":"no_box"} if mode=="F11" else {}
+                near_proof={"modality":"no_box"} if mode in WITH_NATIVE else {}
             if bare.surface_enu is not None and bare!=value:
                 raise RuntimeError("single-station laser override")
             if value.surface_enu is not None:
@@ -308,7 +315,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             out.update(single_inputs={n:sha256((folder/n).read_bytes()).hexdigest() for n in files},
                        bare_estimate=asdict(bare),laser_proof=laser_proof,near_proof=near_proof,
                        laser_ms=laser_ms,additional_ms=elapsed-laser_ms)
-            if negative and mode=="F11":
+            if negative and mode in WITH_NATIVE:
                 out["controls"]=_relief_controls(view,bare,bare,value,native,cam,mode,color)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
