@@ -18,31 +18,10 @@ import numpy as np
 from adapters.airsim.geometry import optical
 from adapters.airsim.stream import DRONE,connect
 from navigation_core.outdoor.contracts import CameraModel,Cloud,TargetView
-from navigation_core.outdoor.foreground import estimate
+from navigation_core.outdoor.approach import estimate,observation
 from navigation_core.storage import write_json
 from .grounding import detect
 from .sensors import K512
-
-
-def observation(cam,body,measurement):
-    """Hold altitude and stop 4 m (horizontal) from a measured surface."""
-    if (measurement.source!="lidar" or measurement.surface_enu is None or
-            measurement.confidence<.42 or measurement.support<3):
-        raise ValueError("no supported LiDAR foreground")
-    surface=np.asarray(measurement.surface_enu)
-    x=np.asarray(body,float)
-    uv,z=cam.project(surface)
-    if (x.shape!=(3,) or not np.isfinite(x).all() or z<=0 or
-            not (0<=uv[0]<cam.width and 0<=uv[1]<cam.height) or
-            not 0<measurement.range_m(cam)<=20.):
-        raise ValueError("outside demonstration envelope")
-    heading=surface[:2]-x[:2]
-    distance=float(np.linalg.norm(heading))
-    if not 6.<=distance<=21.:
-        raise ValueError("no useful approach at the safe standoff")
-    goal=x.copy()
-    goal[:2]+=(distance-4.)*heading/distance
-    return goal.tolist()
 
 
 class Frames:

@@ -6,7 +6,8 @@ from typing import Iterator, Optional
 import numpy as np
 
 from navigation_core.localization.transforms import inverse, quat_matrix, transform
-from navigation_core.outdoor.contracts import CameraModel, Cloud, TargetView
+from navigation_core.outdoor import approach, mapping
+from navigation_core.outdoor.contracts import CameraModel, Cloud, ScanDestination, TargetView
 from . import _messages as msg
 
 
@@ -200,6 +201,11 @@ class SensorReader:
         start = msg.stamp(message, self.rig.lidar_frame)
         return self._register(start, *msg.point_cloud2(message, offset_field_ns))
 
+    def _body_at(self, exposure):
+        position, rotation = self._at(np.array([exposure], dtype=np.int64))
+        return (self.rig.enu_from_parent @ transform(position[0], quat_matrix(rotation[0])) @
+                self._child_from_body)
+
     @_checked
     def target_view(self, rgb, info, box, *, intrinsics: str, scans=(), depth=None) -> TargetView:
         """Pair one detector box with its exposure, completed scans and optional depth."""
@@ -209,9 +215,7 @@ class SensorReader:
         if msg.stamp(info, frame) != exposure:
             raise ValueError("unsynchronized CameraInfo")
         (height, width), k = msg.camera_intrinsics(rgb, info, intrinsics)
-        position, rotation = self._at(np.array([exposure], dtype=np.int64))
-        optical = (self.rig.enu_from_parent @ transform(position[0], quat_matrix(rotation[0])) @
-                   self._child_from_body @ self.rig.body_from_optical)
+        optical = self._body_at(exposure) @ self.rig.body_from_optical
         camera = CameraModel(exposure, width, height, k, optical[:3, 3], optical[:3, :3], frame)
         clouds = []
         for batch in scans:
@@ -228,3 +232,19 @@ class SensorReader:
                 raise ValueError("unsynchronized depth")
             slant = msg.slant_depth(depth, camera, self.rig.uint16_unit_m)
         return TargetView(camera, box, tuple(clouds), slant)
+
+    def suggest(self, rgb, info, box, *, intrinsics: str, scans=()) -> approach.Advice:
+        """Read-only F1 suggestion using the body and camera at the same exposure."""
+        view = self.target_view(rgb, info, box, intrinsics=intrinsics, scans=scans)
+        body = self._body_at(view.camera.stamp_ns)[:3, 3]
+        return approach.suggest(view, body)
+
+    def offer_scan(self, batch: RayBatch, *, sink: Optional[ScanDestination] = None,
+                   confirmed: bool = False) -> int:
+        """Deliver measured origins only on an explicit, separate request by the caller."""
+        if confirmed is not True or sink is None:
+            return 0
+        if not isinstance(batch, RayBatch) or batch.rig is not self.rig or batch.clock_id != self.clock_id:
+            raise ValueError("mixed calibration or clock session")
+        self._recent(batch.cloud.stamp_ns)
+        return mapping.offer_scan(batch.map_groups(), sink=sink, confirmed=confirmed)

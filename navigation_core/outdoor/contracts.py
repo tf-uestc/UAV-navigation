@@ -6,7 +6,7 @@ LiDAR origin are not interchangeable. Arrays are immutable snapshots, not views.
 """
 from dataclasses import dataclass
 import math
-from typing import Optional, Protocol, Tuple
+from typing import Callable, Optional, Protocol, Sequence, Tuple, Union, runtime_checkable
 
 import numpy as np
 
@@ -119,9 +119,18 @@ class Estimate:
             raise ValueError("invalid measurement metadata")
         if self.surface_enu is None and (self.center_enu is not None or not self.reason):
             raise ValueError("abstention requires reason, no coordinate")
-        for vec in (self.surface_enu, self.center_enu):
-            if vec is not None and (len(vec) != 3 or not all(map(math.isfinite, vec))):
-                raise ValueError("invalid ENU estimate")
+        for name in ("surface_enu", "center_enu"):
+            vec = getattr(self, name)
+            if vec is None:
+                continue
+            # frozen=True alone retains a mutable list, array, or scalar view.
+            try:
+                xyz = tuple(vec)
+                if len(xyz) != 3 or not all(np.isscalar(v) and math.isfinite(v) for v in xyz):
+                    raise ValueError("invalid ENU estimate")
+                object.__setattr__(self, name, tuple(map(float, xyz)))
+            except (TypeError, OverflowError):
+                raise ValueError("invalid ENU estimate") from None
 
     def range_m(self, camera):
         return None if self.surface_enu is None else math.dist(camera.origin, self.surface_enu)
@@ -131,11 +140,27 @@ class RangeProvider(Protocol):
     def estimate(self, view: TargetView) -> Estimate: ...
 
 
+@runtime_checkable
 class MapSink(Protocol):
+    """A physical scan with a single acquisition time and origin."""
     def integrate(self, scan: Cloud) -> None: ...
 
 
+@runtime_checkable
+class GroupedMapSink(Protocol):
+    """One call per physical scan, preserving all firing-time origins together."""
+    def integrate_scan(self, groups: Tuple[Cloud, ...]) -> None: ...
+
+
+ScanDestination = Union[MapSink, GroupedMapSink]
+
+
 class RouteExecutor(Protocol):
-    def follow_route(self, route_enu, generation: int) -> bool:
-        """Consume ENU vertices without a mandated stop at an internal planning horizon."""
+    def follow_route(self, route: Sequence[Sequence[float]], generation: int = 1, *,
+                     inject: Optional[Callable[[dict], Optional[dict]]] = None) -> int:
+        """SITL only. Return the positive final generation, incremented after a redirect.
+
+        The ENU route may cross internal planning horizons without stopping.
+        Execution errors propagate. A boolean is never a generation.
+        """
         ...
