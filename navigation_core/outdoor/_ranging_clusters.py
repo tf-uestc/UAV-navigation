@@ -250,4 +250,8 @@ def clustered(view, points, mode):
         depth = _depth_coordinate(group.z)
         deviation = abs(depth - _quantile(depth, weights, .5))
         index = np.argmin(np.linalg.norm(group.xy, axis=1) + .25 * deviation)
-    return hit(group.xyz[index], best.confidence, len(group.z), center)
+    # The five positive terms in _quality are bounded by weights that sum
+    # to one. In binary64 the fully saturated sum can round one ULP above
+    # one. Correct only that value, *after* all decisions and ranking.
+    confidence = 1. if best.confidence == np.nextafter(1., 2.) else best.confidence
+    return hit(group.xyz[index], confidence, len(group.z), center)

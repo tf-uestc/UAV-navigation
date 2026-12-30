@@ -133,6 +133,31 @@ class Replay(unittest.TestCase):
             return f8_score.evaluate(a, b, self.inputs.stereo.parent, self.inputs.stereo2.parent, self.work,
                                      self.work/label, manifest_sha=result["manifest_sha"], stream_sha=result["stream_sha"])
 
+    def test_saturated_confidence_at_symmetric_49_return_revisit(self):
+        modes = ["R3", "R4", "R5", "R7"]
+        rows = infer.infer(self.later, modes, base="R3")
+        for row in rows:
+            self.assertEqual(row["support"], 49)
+            self.assertEqual(row["confidence"], 1.)
+            self.assertEqual(row["source"], "lidar")
+            self.assertIsNotNone(row["surface_enu"])
+        self.assertEqual(rows[0]["surface_enu"], rows[3]["surface_enu"])
+        from navigation_core.outdoor import _ranging_clusters as clusters
+        original = clusters._choose
+
+        def inject(value):
+            def altered(*args):
+                winner, why = original(*args)
+                return clusters._Cluster(winner.points, value), why
+            return patch.object(clusters, "_choose", altered)
+
+        for bad in (np.nextafter(np.nextafter(1., 2.), 2.), np.inf, np.nan, -.1):
+            with inject(bad), self.assertRaisesRegex(ValueError,"invalid measurement metadata"):
+                infer.infer(self.later, ["R3"])
+        exact = np.nextafter(1., 0.)
+        with inject(exact):
+            self.assertEqual(infer.infer(self.later, ["R3"])[0]["confidence"], exact)
+
     def test_all_branches_replay_and_range_analysis_compatibility(self):
         preview = self.replay(limit=8)
         self.assertEqual(preview["paid"], {"new": 4, "cached_f6": 1, "original_q0": 1})
