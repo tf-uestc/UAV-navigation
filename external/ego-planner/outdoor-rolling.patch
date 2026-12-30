@@ -85,21 +85,65 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        return;
  
      cout << "Triggered!" << endl;
-@@ -194,6 +215,13 @@
-       odom_pos_.allFinite() && odom_vel_.allFinite();
+@@ -173,27 +194,37 @@
+ 
+   void EGOReplanFSM::odometryCallback(const nav_msgs::OdometryConstPtr &msg)
+   {
+-    odom_pos_(0) = msg->pose.pose.position.x;
+-    odom_pos_(1) = msg->pose.pose.position.y;
+-    odom_pos_(2) = msg->pose.pose.position.z;
+-
+-    odom_vel_(0) = msg->twist.twist.linear.x;
+-    odom_vel_(1) = msg->twist.twist.linear.y;
+-    odom_vel_(2) = msg->twist.twist.linear.z;
+-
+-    //odom_acc_ = estimateAcc( msg );
+-
+-    odom_orient_.w() = msg->pose.pose.orientation.w;
+-    odom_orient_.x() = msg->pose.pose.orientation.x;
+-    odom_orient_.y() = msg->pose.pose.orientation.y;
+-    odom_orient_.z() = msg->pose.pose.orientation.z;
+-
+-    if (odom_velocity_in_body_)
+-      odom_vel_ = odom_orient_.normalized().toRotationMatrix() * odom_vel_;
+-    have_odom_ = odom_orient_.norm() > 0.99 && odom_orient_.norm() < 1.01 &&
+-      odom_pos_.allFinite() && odom_vel_.allFinite();
++    const auto &p = msg->pose.pose.position;
++    const auto &q = msg->pose.pose.orientation;
++    const auto &v = msg->twist.twist.linear;
++    const Eigen::Vector3d position(p.x, p.y, p.z);
++    const Eigen::Quaterniond attitude(q.w, q.x, q.y, q.z);
++    Eigen::Vector3d velocity(v.x, v.y, v.z);
++    bool valid = attitude.norm() > 0.99 && attitude.norm() < 1.01 &&
++      position.allFinite() && velocity.allFinite();
++    if (valid && odom_velocity_in_body_)
++      velocity = attitude.normalized().toRotationMatrix() * velocity;
++    valid = valid && velocity.allFinite();
      if (managed_ && (msg->header.frame_id != "map" || msg->child_frame_id != "base_link"))
-       have_odom_ = false;
+-      have_odom_ = false;
++      valid = false;
 +    if (rolling_)
 +    {
 +      const double age = (ros::Time::now() - msg->header.stamp).toSec();
-+      if (age < 0.0 || age > 0.25 || msg->header.stamp <= odom_stamp_)
++      if (!valid || !(age >= 0.0 && age <= 0.25) || msg->header.stamp <= odom_stamp_ ||
++          !planner_manager_->grid_map_->isInMap(position))
++      {
++        // Revoke before the next timer tick. Retain the last accepted pose,
++        // attitude, velocity and stamp for the emergency stop.
 +        have_odom_ = false;
-+      if (have_odom_) odom_stamp_ = msg->header.stamp;
++        if (have_target_) managedStop("NOT_READY", "invalid_rolling_odometry");
++        return;
++      }
++      odom_stamp_ = msg->header.stamp;
 +    }
++    odom_pos_ = position;
++    odom_vel_ = velocity;
++    odom_orient_ = attitude;
++    have_odom_ = valid;
      if (have_odom_) odom_wall_ = ros::WallTime::now();
      if (managed_ && have_odom_) {
        geometry_msgs::Vector3Stamped v;
-@@ -251,7 +279,8 @@
+@@ -251,7 +282,8 @@
      {
        if (!managedMapReady() || !have_target_) return;
        if ((exec_state_ == GEN_NEW_TRAJ || exec_state_ == REPLAN_TRAJ) &&
@@ -109,7 +153,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        { managedStop("FAILED", "planning_deadline"); return; }
      }
      switch (exec_state_)
-@@ -286,10 +315,11 @@
+@@ -286,10 +318,11 @@
        start_pt_ = odom_pos_;
        start_vel_ = odom_vel_;
        start_acc_.setZero();
@@ -122,7 +166,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        {
          managedStop("FAILED", "goal_too_close", false);
          break;
-@@ -312,7 +342,7 @@
+@@ -312,7 +345,7 @@
          changeFSMExecState(EXEC_TRAJ, "FSM");
          flag_escape_emergency_ = true;
        }
@@ -131,7 +175,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        {
          changeFSMExecState(GEN_NEW_TRAJ, "FSM");
        }
-@@ -326,7 +356,7 @@
+@@ -326,7 +359,7 @@
        {
          changeFSMExecState(EXEC_TRAJ, "FSM");
        }
@@ -140,7 +184,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        {
          changeFSMExecState(REPLAN_TRAJ, "FSM");
        }
-@@ -344,6 +374,21 @@
+@@ -344,6 +377,21 @@
  
        Eigen::Vector3d pos = info->position_traj_.evaluateDeBoorT(t_cur);
  
@@ -162,7 +206,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        /* && (end_pt_ - pos).norm() < 0.5 */
        if (t_cur > info->duration_ - 1e-2)
        {
-@@ -352,7 +397,7 @@
+@@ -352,7 +400,7 @@
          // give the tracker a bounded chance to brake. Never report completion
          // here. Keep checking actual position, map freshness and occupancy.
          const double age = (time_now - info->start_time_).toSec() - info->duration_;
@@ -171,7 +215,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
              age <= 0.30 && (odom_pos_ - end_pt_).norm() < 0.2 && odom_vel_.norm() > 0.1)
          {
            if (const char *reason = managedSpaceViolation(t_cur, true, guarded_start_))
-@@ -371,7 +416,7 @@
+@@ -371,7 +419,7 @@
          changeFSMExecState(WAIT_TARGET, "FSM");
          return;
        }
@@ -180,7 +224,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        {
          // cout << "near end" << endl;
          return;
-@@ -419,6 +464,13 @@
+@@ -419,6 +467,13 @@
      ros::Time time_now = ros::Time::now();
      double t_cur = (time_now - info->start_time_).toSec();
  
@@ -194,7 +238,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
      //cout << "info->velocity_traj_=" << info->velocity_traj_.get_control_points() << endl;
  
      if (managed_ && (odom_pos_ - info->position_traj_.evaluateDeBoorT(std::min(t_cur, info->duration_))).norm() > 0.2)
-@@ -429,12 +481,13 @@
+@@ -429,12 +484,13 @@
      start_pt_ = info->position_traj_.evaluateDeBoorT(t_cur);
      start_vel_ = info->velocity_traj_.evaluateDeBoorT(t_cur);
      start_acc_ = info->acceleration_traj_.evaluateDeBoorT(t_cur);
@@ -211,7 +255,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        //changeFSMExecState(EXEC_TRAJ, "FSM");
        if (!success && (!managed_ || have_target_))
        {
-@@ -457,14 +510,16 @@
+@@ -457,14 +513,16 @@
      Eigen::Vector3i start_voxel;
      map->posToIndex(anchor, start_voxel);
      const double anchor_tolerance = std::min(0.05, 0.5 * map->getResolution());
@@ -230,7 +274,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        if (check_occupied && map->getInflateOccupancy(point) != 0)
          return "occupied_trajectory";
        // The depth camera cannot observe the volume currently occupied by
-@@ -499,11 +554,31 @@
+@@ -499,11 +557,31 @@
  
      if ((managed_ && (!have_target_ || !managedMapReady())) || exec_state_ == WAIT_TARGET || info->start_time_.toSec() < 1e-5)
        return;
@@ -263,7 +307,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
      {
        if (const char *reason = managedSpaceViolation(t_cur, false, guarded_start_))
        {
-@@ -514,11 +589,16 @@
+@@ -514,11 +592,16 @@
      double t_2_3 = info->duration_ * 2 / 3;
      for (double t = t_cur; t < info->duration_; t += time_step)
      {
@@ -281,7 +325,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
          if (planFromCurrentTraj()) // Make a chance
          {
            changeFSMExecState(EXEC_TRAJ, "SAFETY");
-@@ -529,6 +609,11 @@
+@@ -529,6 +612,11 @@
          {
            if (managed_ && !have_target_)
              return;
@@ -293,7 +337,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
            if (t - t_cur < emergency_time_) // 0.8s of emergency time
            {
              ROS_WARN("Suddenly discovered obstacles. emergency stop! time=%f", t - t_cur);
-@@ -550,11 +635,51 @@
+@@ -550,11 +638,51 @@
    bool EGOReplanFSM::callReboundReplan(bool flag_use_poly_init, bool flag_randomPolyTraj)
    {
  
@@ -348,7 +392,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
  
      cout << "final_plan_success=" << plan_success << endl;
  
-@@ -652,7 +777,7 @@
+@@ -652,7 +780,7 @@
      return true;
    }
  
@@ -357,7 +401,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
    {
      double t;
  
-@@ -671,7 +796,7 @@
+@@ -671,7 +799,7 @@
          ROS_ERROR("last_progress_time_ ERROR !!!!!!!!!");
          ROS_ERROR("last_progress_time_ ERROR !!!!!!!!!");
          ROS_ERROR("last_progress_time_ ERROR !!!!!!!!!");
@@ -366,7 +410,7 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        }
        if (dist < dist_min)
        {
-@@ -701,11 +826,27 @@
+@@ -701,11 +829,27 @@
        local_target_vel_ = planner_manager_->global_data_.getVelocity(t);
        // cout << "AA" << endl;
      }
@@ -394,7 +438,19 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
      return have_odom_ && (ros::WallTime::now()-odom_wall_).toSec() < 0.6 &&
        planner_manager_->grid_map_->inputFresh(0.6);
    }
-@@ -761,7 +902,8 @@
+@@ -722,7 +866,10 @@
+ 
+   void EGOReplanFSM::managedStop(const std::string &status, const std::string &reason, bool publish_emergency)
+   {
+-    if (have_target_ && publish_emergency) callEmergencyStop(odom_pos_);
++    if (have_target_ && publish_emergency &&
++        (!rolling_ || (!odom_stamp_.isZero() && odom_pos_.allFinite() &&
++                       planner_manager_->grid_map_->isInMap(odom_pos_))))
++      callEmergencyStop(odom_pos_);
+     have_target_ = false; have_new_target_ = false; trigger_ = false;
+     changeFSMExecState(WAIT_TARGET, "MANAGED_STOP");
+     managedStatus(status, reason);
+@@ -761,7 +908,8 @@
      if (!managedMapReady()) { reject("MAP_NOT_READY"); return; }
      Eigen::Vector3d target(msg->goal.x,msg->goal.y,msg->goal.z);
      if (!target.allFinite() || !planner_manager_->grid_map_->isInMap(target) ||
