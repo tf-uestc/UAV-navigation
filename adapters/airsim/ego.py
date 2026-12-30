@@ -32,17 +32,17 @@ def braking_radius(distance):
     return min(MOTION["arrival_m"], distance-.075)
 
 
-def extrema(curve, samples):
+def extrema(curve, samples, limits=LIMITS):
     """Audit the existing samples plus all knot boundaries, without retiming.
 
     For cubic EGO curves the acceleration is linear on each span. Its norm
     therefore cannot exceed the larger of the two endpoint norms.
     """
-    peaks = {k: (0., 0.) for k in LIMITS}
+    peaks = {k: (0., 0.) for k in limits}
 
     def observe(t, p, v, a):
         values = (abs(p[0]), abs(p[1]), abs(p[2]), math.hypot(*v), math.hypot(*a))
-        for key, value in zip(LIMITS, values):
+        for key, value in zip(limits, values):
             if not math.isfinite(value):
                 raise NoPlan("nonfinite_spline")
             if peaks[key][0] < value:
@@ -57,17 +57,17 @@ def extrema(curve, samples):
             if curve.begin < knot < curve.end:
                 t = knot-curve.begin
                 observe(t, curve.evaluate(t), velocity.evaluate(t), acceleration.evaluate(t))
-    return {k: dict(value=value, t=t, limit=LIMITS[k]) for k, (value, t) in peaks.items()}
+    return {k: dict(value=value, t=t, limit=limits[k]) for k, (value, t) in peaks.items()}
 
 
-def trajectory(msg, yaw, log=None):
+def trajectory(msg, yaw, log=None, *, limits=LIMITS):
     if msg.emergency_stop:
         raise NoPlan("emergency_stop")
     curve = BSpline([(p.x, p.y, p.z) for p in msg.pos_pts], msg.knots, msg.order)
     if not .01 <= curve.duration <= 25:
         raise NoPlan("spline_duration")
     samples = list(curve.samples())
-    peaks = extrema(curve, samples)
+    peaks = extrema(curve, samples, limits)
     over = [k for k, item in peaks.items() if item["value"] > item["limit"]]
     if log:
         # Retain the actual rejected curve for a reproducible failure, never
@@ -86,9 +86,13 @@ class Planner:
     def __init__(self, stack, telemetry, journal):
         import rospy
         from nav_msgs.msg import Odometry
-        from ego_planner.msg import Bspline
+        from ego_planner.msg import Bspline, GoalStatus
         from std_msgs.msg import String
         self.stack, self.telemetry, self.log = stack, telemetry, journal
+        self.mode = getattr(stack.args, "rolling", "E0")
+        if self.mode not in ("E0", "E1", "E2"):
+            raise ValueError("invalid outdoor profile")
+        self.outdoor = self.heartbeat = None
         self.ready = self.center = self.context = None
         self.frames = 0
         self.lock = threading.RLock()
@@ -108,10 +112,25 @@ class Planner:
             rospy.Subscriber("/uav/planning/readiness", String, self.readiness, queue_size=1),
             rospy.Subscriber("/uav/planning/result", String, self.result, queue_size=20),
             rospy.Subscriber("/uav/planning/trajectory", Bspline, self.spline, queue_size=5)]
+        if self.mode != "E0":
+            self.subs.append(rospy.Subscriber("/uav/ego/status", GoalStatus, self.timing, queue_size=32))
+
+    def timing(self, msg):
+        audit = self.outdoor
+        if msg.status == "READY" and msg.map_ready and msg.reason == "known_space_guard":
+            if audit is None or not audit.drop("planner_stall"):
+                self.heartbeat = (time.monotonic(), msg.header.stamp.to_nsec(), msg.planner_session_id)
+        elif msg.status == "NOT_READY":
+            self.heartbeat = None
+        if audit is not None and msg.status == "ROLLING_PLAN" and msg.mission_id == self.mission:
+            audit.timing(msg)
 
     def relay(self, msg):
         center = self.center
         if center is None or msg.header.frame_id != "map" or msg.child_frame_id != "base_link":
+            return
+        audit = self.outdoor
+        if audit is not None and not audit.odometry(msg):
             return
         local = copy.deepcopy(msg)
         p = local.pose.pose.position
@@ -126,6 +145,9 @@ class Planner:
                 self.frames += 1
 
     def readiness(self, msg):
+        audit = self.outdoor
+        if audit is not None and audit.drop("stale_map"):
+            return
         self.ready = (time.monotonic(), json.loads(msg.data))
 
     def spline(self, msg):
@@ -133,10 +155,21 @@ class Planner:
             if self.context == (msg.mission_id, msg.goal_id, msg.planner_session_id):
                 if msg.emergency_stop:
                     self.abort = "emergency_stop"
-                elif len(self.pending) < 8:
+                    if self.outdoor is not None:
+                        self.outdoor.stop_stream()
+                if self.outdoor is not None and not self.outdoor.spline(msg):
+                    return
+                if msg.emergency_stop:
+                    return
+                if len(self.pending) < 8:
                     self.pending.append(msg)
                 else:
                     self.abort = "delivery_backlog"
+                if self.abort and self.outdoor is not None:
+                    self.outdoor.stop_stream()
+            elif self.outdoor is not None:
+                self.log("rolling_discard", goal=msg.goal_id, trajectory=msg.traj_id,
+                         planner=msg.planner_session_id, reason="context_mismatch")
 
     def result(self, msg):
         row = json.loads(msg.data)
@@ -144,8 +177,13 @@ class Planner:
             if (self.context and (row["mission_id"], row["goal_id"], row["planner_session_id"]) == self.context
                     and row["gateway_session_id"] == self.gateway):
                 self.log("planner_status", status=row["status"], goal=self.seq, reason=row["reason"])
+                if self.outdoor is not None:
+                    self.outdoor.status(row)
                 if row["status"] not in ("ACCEPTED", "PLANNING", "OK", "COMPLETED"):
-                    self.abort = row["reason"] or row["status"]
+                    if self.outdoor is not None:
+                        self.outdoor.reject(row["reason"] or row["status"])
+                    else:
+                        self.abort = row["reason"] or row["status"]
 
     def prepared(self):
         data = self.ready
@@ -157,18 +195,20 @@ class Planner:
         import rospy
         start = self.telemetry.current()[0]
         delta = np.array(goal if goal is not None else start)-start
-        if abs(delta[2]) > .9 or np.linalg.norm(delta) > MOTION["segment_m"]+.4:
+        rolling = self.mode != "E0"
+        if not rolling and (abs(delta[2]) > .9 or np.linalg.norm(delta) > MOTION["segment_m"]+.4):
             raise NoPlan("outside_local_horizon")
-        if self.center is None or any(max(abs((p-self.center)[:2])) > 14 or not .51 <= p[2]-self.center[2] <= 2.39
-                                      for p in [start, start+delta]):
+        if self.center is None or (not rolling and any(
+                max(abs((p-self.center)[:2])) > 14 or not .51 <= p[2]-self.center[2] <= 2.39
+                for p in [start, start+delta])):
             if self.context:
                 raise RuntimeError("cannot shift an active map")
             previous = self.ready[1]["gateway_session_id"] if self.ready else None
             self.center, self.ready = None, None
             self.stack.planner()
             self.frames = 0
-            # Pinned managed EGO admits z in [0.5, 2.4]. Translate the entire local
-            # ENU frame, including rays, odometry and trajectory. Never clip a world goal.
+            # E0 admits z in [0.5, 2.4]. All profiles translate rays, odometry,
+            # goals and spline samples by the same fixed local origin.
             center = start-np.array([0., 0., 1.45])
             if self.lidar is not None:
                 self.lidar.reset(center)
@@ -191,7 +231,10 @@ class Planner:
         if (rospy.get_param("/ego_planner_node/fsm/require_known_space", False) is not True or
                 rospy.get_param("/ego_planner_node/grid_map/obstacles_inflation", 0) < .35):
             raise RuntimeError("missing known-space guard or inflation")
-        if (rospy.get_param("/ego_planner_node/manager/stop_to_stop", False) is not True
+        if rolling:
+            from .rolling import verify_profile
+            verify_profile(self, rospy.get_param)
+        elif (rospy.get_param("/ego_planner_node/manager/stop_to_stop", False) is not True
                 or rospy.get_param("/ego_planner_node/manager/short_leg_model", 0) != 2):
             raise RuntimeError("rebuild the AirSim planner with short-legs.patch and end-settle.patch")
         if self.lidar is not None:
@@ -220,6 +263,8 @@ class Planner:
     def follow(self, goal, yaw, check, velocity):
         import rospy
         from std_msgs.msg import String
+        if getattr(self, "mode", "E0") != "E0":
+            raise RuntimeError("rolling profiles require follow_route")
         # A turn, depth warm-up or extra observation can change the range.
         # Never turn an unplanned short request into a successful movement.
         self.request_distance(goal, check)
@@ -237,10 +282,14 @@ class Planner:
         then = time.monotonic()
         accepted = False
         try:
+            if self.outdoor is not None:
+                self.outdoor.request(local)
             self.request.publish(String(data=json.dumps(dict(key, goal=local.tolist(), goal_id=self.seq,
                                                              frame_id="map"))))
             while True:
                 check()
+                if self.outdoor is not None:
+                    self.outdoor.poll()
                 if (not self.prepared() or self.ready[1]["gateway_session_id"] != self.gateway or
                         self.ready[1]["planner_session_id"] != self.context[-1]):
                     raise NoPlan("stale_map_or_session")
@@ -292,6 +341,8 @@ class Planner:
             raise
         finally:
             with self.lock:
+                if self.outdoor is not None:
+                    self.outdoor.stop_stream()
                 self.context = None
                 self.player.cancel()
             self.cancel.publish(String(data=json.dumps(dict(key, through_goal_id=self.seq))))

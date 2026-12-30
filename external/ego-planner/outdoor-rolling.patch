@@ -1,0 +1,572 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h b/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h
+--- a/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h
++++ b/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h
+@@ -79,6 +79,9 @@
+     bool flag_escape_emergency_;
+ 
+     bool managed_ = false;
++    bool rolling_ = false, smooth_ = false;
++    ros::Time odom_stamp_, splice_stamp_;
++    uint64_t attempt_ = 0;
+     bool odom_velocity_in_body_ = false;
+     std::string managed_session_, managed_mission_;
+     uint64_t managed_goal_ = 0;
+@@ -114,7 +117,7 @@
+     void printFSMExecState();
+ 
+     void planGlobalTrajbyGivenWps();
+-    void getLocalTarget();
++    bool getLocalTarget();
+ 
+     /* ROS functions */
+     void execFSMCallback(const ros::TimerEvent &e);
+diff --git a/src/planner/plan_manage/include/plan_manage/planner_manager.h b/src/planner/plan_manage/include/plan_manage/planner_manager.h
+--- a/src/planner/plan_manage/include/plan_manage/planner_manager.h
++++ b/src/planner/plan_manage/include/plan_manage/planner_manager.h
+@@ -39,6 +39,7 @@
+ 
+     PlanParameters pp_;
+     bool stop_to_stop_{false};
++    bool rolling_{false}, smooth_{false};
+     LocalTrajData local_data_;
+     GlobalTrajData global_data_;
+     GridMap::Ptr grid_map_;
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -2,6 +2,8 @@
+ #include <plan_manage/ego_replan_fsm.h>
+ #include <boost/uuid/uuid_generators.hpp>
+ #include <boost/uuid/uuid_io.hpp>
++#include <sstream>
++#include <stdexcept>
+ 
+ namespace ego_planner
+ {
+@@ -30,6 +32,12 @@
+     nh.param("fsm/planning_horizon", planning_horizen_, -1.0);
+     nh.param("fsm/planning_horizen_time", planning_horizen_time_, -1.0);
+     nh.param("fsm/emergency_time_", emergency_time_, 1.0);
++    std::string mode;
++    nh.param<std::string>("fsm/outdoor_rolling", mode, "E0");
++    rolling_ = mode == "E1" || mode == "E2";
++    smooth_ = mode == "E2";
++    if (mode != "E0" && !rolling_)
++      throw std::runtime_error("Unknown outdoor rolling profile");
+ 
+     nh.param("fsm/waypoint_num", waypoint_num_, -1);
+     for (int i = 0; i < waypoint_num_; i++)
+@@ -43,6 +51,19 @@
+     visualization_.reset(new PlanningVisualization(nh));
+     planner_manager_.reset(new EGOPlannerManager);
+     planner_manager_->initPlanModules(nh, visualization_);
++    if (rolling_)
++    {
++      if (!managed_ || !require_known_space_ || !odom_velocity_in_body_ ||
++          planner_manager_->stop_to_stop_ || !(planning_horizen_ >= 2.0 && planning_horizen_ <= 3.5) ||
++          !(replan_thresh_ > 0.0 && replan_thresh_ < planning_horizen_ - 0.8) ||
++          !(emergency_time_ >= 1.0 && planner_manager_->pp_.max_vel_ > 0.0 &&
++            planner_manager_->pp_.max_vel_ <= 0.52 && planner_manager_->pp_.max_acc_ > 0.0 &&
++            planner_manager_->pp_.max_acc_ <= 0.52))
++        throw std::runtime_error("Invalid guarded outdoor planner configuration");
++      planner_manager_->rolling_ = true;
++      planner_manager_->smooth_ = smooth_;
++      nh.setParam("fsm/rolling_session", managed_session_);
++    }
+ 
+     /* callback */
+     exec_timer_ = nh.createTimer(ros::Duration(0.01), &EGOReplanFSM::execFSMCallback, this);
+@@ -127,7 +148,7 @@
+ 
+   void EGOReplanFSM::waypointCallback(const nav_msgs::PathConstPtr &msg)
+   {
+-    if (msg->poses.empty() || msg->poses[0].pose.position.z < -0.1)
++    if (msg->poses.empty() || (!rolling_ && msg->poses[0].pose.position.z < -0.1))
+       return;
+ 
+     cout << "Triggered!" << endl;
+@@ -173,27 +194,37 @@
+ 
+   void EGOReplanFSM::odometryCallback(const nav_msgs::OdometryConstPtr &msg)
+   {
+-    odom_pos_(0) = msg->pose.pose.position.x;
+-    odom_pos_(1) = msg->pose.pose.position.y;
+-    odom_pos_(2) = msg->pose.pose.position.z;
+-
+-    odom_vel_(0) = msg->twist.twist.linear.x;
+-    odom_vel_(1) = msg->twist.twist.linear.y;
+-    odom_vel_(2) = msg->twist.twist.linear.z;
+-
+-    //odom_acc_ = estimateAcc( msg );
+-
+-    odom_orient_.w() = msg->pose.pose.orientation.w;
+-    odom_orient_.x() = msg->pose.pose.orientation.x;
+-    odom_orient_.y() = msg->pose.pose.orientation.y;
+-    odom_orient_.z() = msg->pose.pose.orientation.z;
+-
+-    if (odom_velocity_in_body_)
+-      odom_vel_ = odom_orient_.normalized().toRotationMatrix() * odom_vel_;
+-    have_odom_ = odom_orient_.norm() > 0.99 && odom_orient_.norm() < 1.01 &&
+-      odom_pos_.allFinite() && odom_vel_.allFinite();
++    const auto &p = msg->pose.pose.position;
++    const auto &q = msg->pose.pose.orientation;
++    const auto &v = msg->twist.twist.linear;
++    const Eigen::Vector3d position(p.x, p.y, p.z);
++    const Eigen::Quaterniond attitude(q.w, q.x, q.y, q.z);
++    Eigen::Vector3d velocity(v.x, v.y, v.z);
++    bool valid = attitude.norm() > 0.99 && attitude.norm() < 1.01 &&
++      position.allFinite() && velocity.allFinite();
++    if (valid && odom_velocity_in_body_)
++      velocity = attitude.normalized().toRotationMatrix() * velocity;
++    valid = valid && velocity.allFinite();
+     if (managed_ && (msg->header.frame_id != "map" || msg->child_frame_id != "base_link"))
+-      have_odom_ = false;
++      valid = false;
++    if (rolling_)
++    {
++      const double age = (ros::Time::now() - msg->header.stamp).toSec();
++      if (!valid || !(age >= 0.0 && age <= 0.25) || msg->header.stamp <= odom_stamp_ ||
++          !planner_manager_->grid_map_->isInMap(position))
++      {
++        // Revoke before the next timer tick. Retain the last accepted pose,
++        // attitude, velocity and stamp for the emergency stop.
++        have_odom_ = false;
++        if (have_target_) managedStop("NOT_READY", "invalid_rolling_odometry");
++        return;
++      }
++      odom_stamp_ = msg->header.stamp;
++    }
++    odom_pos_ = position;
++    odom_vel_ = velocity;
++    odom_orient_ = attitude;
++    have_odom_ = valid;
+     if (have_odom_) odom_wall_ = ros::WallTime::now();
+     if (managed_ && have_odom_) {
+       geometry_msgs::Vector3Stamped v;
+@@ -251,7 +282,8 @@
+     {
+       if (!managedMapReady() || !have_target_) return;
+       if ((exec_state_ == GEN_NEW_TRAJ || exec_state_ == REPLAN_TRAJ) &&
+-          (ros::WallTime::now() - planning_wall_).toSec() > 8.0)
++          (ros::WallTime::now() - planning_wall_).toSec() >
++            ((rolling_ && exec_state_ == REPLAN_TRAJ) ? 0.35 : 8.0))
+       { managedStop("FAILED", "planning_deadline"); return; }
+     }
+     switch (exec_state_)
+@@ -286,10 +318,11 @@
+       start_pt_ = odom_pos_;
+       start_vel_ = odom_vel_;
+       start_acc_.setZero();
++      splice_stamp_ = ros::Time();
+ 
+       // Close the race between command submission and the new odometry sample.
+       // The manager cannot solve this goal. Never claim an unexecuted arrival.
+-      if (managed_ && planner_manager_->stop_to_stop_ && (end_pt_ - start_pt_).norm() < 0.2)
++      if (managed_ && (planner_manager_->stop_to_stop_ || rolling_) && (end_pt_ - start_pt_).norm() < 0.2)
+       {
+         managedStop("FAILED", "goal_too_close", false);
+         break;
+@@ -312,7 +345,7 @@
+         changeFSMExecState(EXEC_TRAJ, "FSM");
+         flag_escape_emergency_ = true;
+       }
+-      else
++      else if (!rolling_ || have_target_)
+       {
+         changeFSMExecState(GEN_NEW_TRAJ, "FSM");
+       }
+@@ -326,7 +359,7 @@
+       {
+         changeFSMExecState(EXEC_TRAJ, "FSM");
+       }
+-      else
++      else if (!rolling_ || have_target_)
+       {
+         changeFSMExecState(REPLAN_TRAJ, "FSM");
+       }
+@@ -344,6 +377,21 @@
+ 
+       Eigen::Vector3d pos = info->position_traj_.evaluateDeBoorT(t_cur);
+ 
++      // A far goal is a global guide only. Never coast to the end of a
++      // nonterminal piece. Re-enter the native EGO in-flight replan state.
++      if (rolling_ && (local_target_pt_ - end_pt_).norm() > 1e-5)
++      {
++        const double progress = (info->start_pos_ - pos).norm();
++        const double speed = odom_vel_.norm();
++        const double stride = smooth_ ?
++          std::max(0.55, std::min(1.20, replan_thresh_ + 0.8 * (speed - 0.30))) : replan_thresh_;
++        if (info->duration_ - t_cur <= emergency_time_ * 0.5)
++          managedStop("FAILED", "rolling_horizon_exhausted");
++        else if (progress >= stride || info->duration_ - t_cur < emergency_time_ + 0.6)
++          changeFSMExecState(REPLAN_TRAJ, "ROLLING");
++        return;
++      }
++
+       /* && (end_pt_ - pos).norm() < 0.5 */
+       if (t_cur > info->duration_ - 1e-2)
+       {
+@@ -352,7 +400,7 @@
+         // give the tracker a bounded chance to brake. Never report completion
+         // here. Keep checking actual position, map freshness and occupancy.
+         const double age = (time_now - info->start_time_).toSec() - info->duration_;
+-        if (managed_ && require_known_space_ && planner_manager_->stop_to_stop_ &&
++        if (managed_ && require_known_space_ && (planner_manager_->stop_to_stop_ || rolling_) &&
+             age <= 0.30 && (odom_pos_ - end_pt_).norm() < 0.2 && odom_vel_.norm() > 0.1)
+         {
+           if (const char *reason = managedSpaceViolation(t_cur, true, guarded_start_))
+@@ -371,7 +419,7 @@
+         changeFSMExecState(WAIT_TARGET, "FSM");
+         return;
+       }
+-      else if ((end_pt_ - pos).norm() < no_replan_thresh_)
++      else if (rolling_ || (end_pt_ - pos).norm() < no_replan_thresh_)
+       {
+         // cout << "near end" << endl;
+         return;
+@@ -419,6 +467,13 @@
+     ros::Time time_now = ros::Time::now();
+     double t_cur = (time_now - info->start_time_).toSec();
+ 
++    splice_stamp_ = ros::Time();
++    if (rolling_ && (t_cur < 0.0 || t_cur > info->duration_ - 0.4))
++    {
++      managedStop("FAILED", "rolling_horizon_exhausted");
++      return false;
++    }
++
+     //cout << "info->velocity_traj_=" << info->velocity_traj_.get_control_points() << endl;
+ 
+     if (managed_ && (odom_pos_ - info->position_traj_.evaluateDeBoorT(std::min(t_cur, info->duration_))).norm() > 0.2)
+@@ -429,12 +484,13 @@
+     start_pt_ = info->position_traj_.evaluateDeBoorT(t_cur);
+     start_vel_ = info->velocity_traj_.evaluateDeBoorT(t_cur);
+     start_acc_ = info->acceleration_traj_.evaluateDeBoorT(t_cur);
+-
+-    bool success = callReboundReplan(false, false);
++    if (smooth_) splice_stamp_ = time_now;
++
++    bool success = callReboundReplan(smooth_, false);
+ 
+     if (!success && (!managed_ || have_target_))
+     {
+-      success = callReboundReplan(true, false);
++      if (!smooth_) success = callReboundReplan(true, false);
+       //changeFSMExecState(EXEC_TRAJ, "FSM");
+       if (!success && (!managed_ || have_target_))
+       {
+@@ -457,14 +513,16 @@
+     Eigen::Vector3i start_voxel;
+     map->posToIndex(anchor, start_voxel);
+     const double anchor_tolerance = std::min(0.05, 0.5 * map->getResolution());
+-    constexpr double time_step = 0.04;
++    const double time_step = rolling_ ? 0.01 : 0.04;
+     const double first = std::floor(std::max(0.0, std::min(start, trajectory.duration_)) / time_step);
+     for (double index = first;; ++index)
+     {
+       const double sample = std::min(index * time_step, trajectory.duration_);
+       const Eigen::Vector3d point = trajectory.position_traj_.evaluateDeBoorT(sample);
+-      if (!map->isInMap(point))
++      if (!point.allFinite() || !map->isInMap(point))
+         return "outside_known_map";
++      if (rolling_ && point.cwiseAbs().z() > 3.5)
++        return "outside_tracking_volume";
+       if (check_occupied && map->getInflateOccupancy(point) != 0)
+         return "occupied_trajectory";
+       // The depth camera cannot observe the volume currently occupied by
+@@ -499,11 +557,31 @@
+ 
+     if ((managed_ && (!have_target_ || !managedMapReady())) || exec_state_ == WAIT_TARGET || info->start_time_.toSec() < 1e-5)
+       return;
++    if (rolling_ && exec_state_ != EXEC_TRAJ && exec_state_ != REPLAN_TRAJ)
++      return; // A previous goal's curve cannot authorize the next goal.
+ 
+     /* ---------- check trajectory ---------- */
+     constexpr double time_step = 0.01;
+     double t_cur = (ros::Time::now() - info->start_time_).toSec();
+-    if (managed_ && require_known_space_ && exec_state_ == EXEC_TRAJ)
++    if (rolling_)
++    {
++      if (!map->isInMap(odom_pos_) || map->getInflateOccupancy(odom_pos_) != 0)
++      {
++        managedStop("FAILED", "occupied_aircraft");
++        return;
++      }
++      if (map->getInflateOccupancy(info->position_traj_.evaluateDeBoorT(info->duration_)) != 0)
++      {
++        managedStop("FAILED", "occupied_endpoint");
++        return;
++      }
++      if (const char *reason = managedSpaceViolation(t_cur, false, guarded_start_))
++      {
++        managedStop("FAILED", reason, false);
++        return;
++      }
++    }
++    else if (managed_ && require_known_space_ && exec_state_ == EXEC_TRAJ)
+     {
+       if (const char *reason = managedSpaceViolation(t_cur, false, guarded_start_))
+       {
+@@ -514,11 +592,16 @@
+     double t_2_3 = info->duration_ * 2 / 3;
+     for (double t = t_cur; t < info->duration_; t += time_step)
+     {
+-      if (t_cur < t_2_3 && t >= t_2_3) // If t_cur < t_2_3, only the first 2/3 partition of the trajectory is considered valid and will get checked.
++      if (!rolling_ && t_cur < t_2_3 && t >= t_2_3) // Rolling execution protects the full authorized spline.
+         break;
+ 
+       if (map->getInflateOccupancy(info->position_traj_.evaluateDeBoorT(t)))
+       {
++        if (rolling_ && t - t_cur <= emergency_time_)
++        {
++          managedStop("FAILED", "occupied_braking_horizon");
++          return;
++        }
+         if (planFromCurrentTraj()) // Make a chance
+         {
+           changeFSMExecState(EXEC_TRAJ, "SAFETY");
+@@ -529,6 +612,11 @@
+         {
+           if (managed_ && !have_target_)
+             return;
++          if (rolling_)
++          {
++            managedStop("FAILED", "occupied_trajectory");
++            return;
++          }
+           if (t - t_cur < emergency_time_) // 0.8s of emergency time
+           {
+             ROS_WARN("Suddenly discovered obstacles. emergency stop! time=%f", t - t_cur);
+@@ -550,11 +638,51 @@
+   bool EGOReplanFSM::callReboundReplan(bool flag_use_poly_init, bool flag_randomPolyTraj)
+   {
+ 
+-    getLocalTarget();
+-
++    const ros::WallTime begin = ros::WallTime::now();
++    if (!getLocalTarget())
++    {
++      managedStop("FAILED", "invalid_local_target", false);
++      return false;
++    }
++
++    const bool polynomial = have_new_target_ || flag_use_poly_init;
+     bool plan_success =
+-        planner_manager_->reboundReplan(start_pt_, start_vel_, start_acc_, local_target_pt_, local_target_vel_, (have_new_target_ || flag_use_poly_init), flag_randomPolyTraj);
++        planner_manager_->reboundReplan(start_pt_, start_vel_, start_acc_, local_target_pt_, local_target_vel_, polynomial, flag_randomPolyTraj);
+     have_new_target_ = false;
++    if (rolling_)
++    {
++      auto &data = planner_manager_->local_data_;
++      const double elapsed = (ros::WallTime::now() - begin).toSec();
++      // GoalStatus carries mission, planner epoch and goal. The gateway only
++      // forwards original Bspline messages. Timing does not grant authority.
++      std::ostringstream detail;
++      detail << "{\"attempt\":" << ++attempt_ << ",\"trajectory\":"
++             << (plan_success ? data.traj_id_ : -1) << ",\"ms\":" << elapsed * 1000.
++             << ",\"ok\":" << (plan_success ? "true" : "false") << ",\"reason\":\""
++             << (exec_state_ == GEN_NEW_TRAJ ? "initial" : exec_state_ == EXEC_TRAJ ? "collision" : "replan")
++             << "\",\"polynomial\":" << (polynomial ? "true" : "false")
++             << ",\"splice_ns\":" << splice_stamp_.toNSec() << "}";
++      managedStatus("ROLLING_PLAN", detail.str());
++      if (!managedMapReady() || elapsed < 0.0 || elapsed > 0.25 ||
++          (!splice_stamp_.isZero() && (ros::Time::now() - splice_stamp_).toSec() > 0.25))
++      {
++        managedStop("FAILED", "stale_rolling_solve", false);
++        return false;
++      }
++      if (plan_success)
++      {
++        if (!(data.duration_ > 0.01 && data.duration_ <= 25.0) ||
++            !data.position_traj_.getControlPoint().allFinite() ||
++            planner_manager_->grid_map_->getInflateOccupancy(odom_pos_) != 0)
++        {
++          managedStop("FAILED", "invalid_rolling_candidate", false);
++          return false;
++        }
++        // The E2 boundary was sampled on the predecessor at this instant.
++        // Give that exact instant to the gateway, including solve latency.
++        if (!splice_stamp_.isZero()) data.start_time_ = splice_stamp_;
++      }
++    }
+ 
+     cout << "final_plan_success=" << plan_success << endl;
+ 
+@@ -652,7 +780,7 @@
+     return true;
+   }
+ 
+-  void EGOReplanFSM::getLocalTarget()
++  bool EGOReplanFSM::getLocalTarget()
+   {
+     double t;
+ 
+@@ -671,7 +799,7 @@
+         ROS_ERROR("last_progress_time_ ERROR !!!!!!!!!");
+         ROS_ERROR("last_progress_time_ ERROR !!!!!!!!!");
+         ROS_ERROR("last_progress_time_ ERROR !!!!!!!!!");
+-        return;
++        return !rolling_;
+       }
+       if (dist < dist_min)
+       {
+@@ -701,11 +829,27 @@
+       local_target_vel_ = planner_manager_->global_data_.getVelocity(t);
+       // cout << "AA" << endl;
+     }
++    if (rolling_)
++    {
++      if (!local_target_pt_.allFinite() || !local_target_vel_.allFinite() ||
++          (local_target_pt_ - start_pt_).norm() > planning_horizen_ * 1.20)
++        return false;
++      const double speed = local_target_vel_.norm();
++      if (speed > planner_manager_->pp_.max_vel_)
++        local_target_vel_ *= planner_manager_->pp_.max_vel_ / speed;
++    }
++    return true;
+   }
+ 
+ 
+   bool EGOReplanFSM::managedMapReady()
+   {
++    if (rolling_)
++    {
++      const double age = (ros::Time::now() - odom_stamp_).toSec();
++      if (age < 0.0 || age > 0.25 || (ros::WallTime::now() - odom_wall_).toSec() > 0.25)
++        return false;
++    }
+     return have_odom_ && (ros::WallTime::now()-odom_wall_).toSec() < 0.6 &&
+       planner_manager_->grid_map_->inputFresh(0.6);
+   }
+@@ -722,7 +866,10 @@
+ 
+   void EGOReplanFSM::managedStop(const std::string &status, const std::string &reason, bool publish_emergency)
+   {
+-    if (have_target_ && publish_emergency) callEmergencyStop(odom_pos_);
++    if (have_target_ && publish_emergency &&
++        (!rolling_ || (!odom_stamp_.isZero() && odom_pos_.allFinite() &&
++                       planner_manager_->grid_map_->isInMap(odom_pos_))))
++      callEmergencyStop(odom_pos_);
+     have_target_ = false; have_new_target_ = false; trigger_ = false;
+     changeFSMExecState(WAIT_TARGET, "MANAGED_STOP");
+     managedStatus(status, reason);
+@@ -761,7 +908,8 @@
+     if (!managedMapReady()) { reject("MAP_NOT_READY"); return; }
+     Eigen::Vector3d target(msg->goal.x,msg->goal.y,msg->goal.z);
+     if (!target.allFinite() || !planner_manager_->grid_map_->isInMap(target) ||
+-        target.z() < 0.5 || target.z() > 2.4 ||
++        target.z() < (rolling_ ? -0.75 : 0.5) || target.z() > (rolling_ ? 3.5 : 2.4) ||
++        (rolling_ && ((target - odom_pos_).norm() < 0.2 || target.head<2>().cwiseAbs().maxCoeff() > 54.0)) ||
+         planner_manager_->grid_map_->getInflateOccupancy(target) == 1)
+       { reject("invalid_or_occupied_goal"); return; }
+     if (have_target_) managedStop("CANCELLED", "superseded");
+diff --git a/src/planner/plan_manage/src/planner_manager.cpp b/src/planner/plan_manage/src/planner_manager.cpp
+--- a/src/planner/plan_manage/src/planner_manager.cpp
++++ b/src/planner/plan_manage/src/planner_manager.cpp
+@@ -4,6 +4,20 @@
+ 
+ namespace ego_planner
+ {
++
++  namespace
++  {
++    // For a uniform cubic, position, velocity and acceleration at knot 0
++    // determine its first three control points. EGO optimizes the interior.
++    // Apply before both rebound and refine, including native time allocation.
++    void pinBoundary(Eigen::MatrixXd &q, int i, double dt, const Eigen::Vector3d &p,
++                     const Eigen::Vector3d &v, const Eigen::Vector3d &a)
++    {
++      q.col(i)     = p - dt * v + dt * dt * a / 3.;
++      q.col(i + 1) = p          - dt * dt * a / 6.;
++      q.col(i + 2) = p + dt * v + dt * dt * a / 3.;
++    }
++  }
+ 
+   // SECTION interfaces for setup and query
+ 
+@@ -88,8 +102,18 @@
+         // A triangular stop-to-stop profile needs both acceleration and braking.
+         // Match the long-leg seed continuously at d = v^2/a. Keep the measured
+         // boundary derivatives, optimizer, original knots and safety checks.
+-        if (stop_to_stop_ && dist < pp_.max_vel_ * pp_.max_vel_ / pp_.max_acc_)
++        if ((stop_to_stop_ || rolling_) && dist < pp_.max_vel_ * pp_.max_vel_ / pp_.max_acc_)
+           time = 2.0 * sqrt(dist / pp_.max_acc_);
++        else if (smooth_)
++        {
++          // Reserve acceleration time only for the missing along-track
++          // velocity. At cruise a new horizon starts at cruise speed.
++          const Eigen::Vector3d axis = (local_target_pt - start_pt) / dist;
++          const double v = pp_.max_vel_;
++          const double dv0 = std::max(0.0, v - axis.dot(start_vel));
++          const double dv1 = std::max(0.0, v - axis.dot(local_target_vel));
++          time = dist / v + (dv0 * dv0 + dv1 * dv1) / (2.0 * pp_.max_acc_ * v);
++        }
+ 
+         if (!flag_randomPolyTraj)
+         {
+@@ -98,6 +122,8 @@
+         else
+         {
+           Eigen::Vector3d horizen_dir = ((start_pt - local_target_pt).cross(Eigen::Vector3d(0, 0, 1))).normalized();
++          if (rolling_ && (!horizen_dir.allFinite() || horizen_dir.squaredNorm() < 0.5))
++            horizen_dir = (start_pt - local_target_pt).unitOrthogonal();
+           Eigen::Vector3d vertical_dir = ((start_pt - local_target_pt).cross(horizen_dir)).normalized();
+           Eigen::Vector3d random_inserted_pt = (start_pt + local_target_pt) / 2 +
+                                                (((double)rand()) / RAND_MAX - 0.5) * (start_pt - local_target_pt).norm() * horizen_dir * 0.8 * (-0.978 / (continous_failures_count_ + 0.989) + 0.989) +
+@@ -133,6 +159,16 @@
+           }
+         } while (flag_too_far || point_set.size() < 7); // To make sure the initial path has enough points.
+         t -= ts;
++        if (smooth_)
++        {
++          // Include the exact endpoint and keep the control spacing uniform.
++          const size_t spans = std::max<size_t>(6, std::ceil(time / ts));
++          ts = time / spans;
++          point_set.clear();
++          for (size_t k = 0; k < spans; ++k)
++            point_set.push_back(gl_traj.evaluate(k * ts));
++          point_set.push_back(local_target_pt);
++        }
+         start_end_derivatives.push_back(gl_traj.evaluateVel(0));
+         start_end_derivatives.push_back(local_target_vel);
+         start_end_derivatives.push_back(gl_traj.evaluateAcc(0));
+@@ -181,6 +217,8 @@
+           }
+         }
+ 
++        if (rolling_ && (pseudo_arc_length.size() < 2 || !(pseudo_arc_length.back() > 1e-4)))
++          return false; // Avoid unsigned underflow on a depleted predecessor.
+         double sample_length = 0;
+         double cps_dist = pp_.ctrl_pt_dist * 1.5; // cps_dist will be divided by 1.5 in the next
+         size_t id = 0;
+@@ -218,7 +256,18 @@
+     } while (flag_regenerate);
+ 
+     Eigen::MatrixXd ctrl_pts;
++    if (smooth_)
++    {
++      start_end_derivatives[0] = start_vel;
++      start_end_derivatives[2] = start_acc;
++      start_end_derivatives[3].setZero();
++    }
+     UniformBspline::parameterizeToBspline(ts, point_set, start_end_derivatives, ctrl_pts);
++    if (smooth_)
++    {
++      pinBoundary(ctrl_pts, 0, ts, start_pt, start_vel, start_acc);
++      pinBoundary(ctrl_pts, ctrl_pts.cols() - 3, ts, local_target_pt, local_target_vel, Eigen::Vector3d::Zero());
++    }
+ 
+     vector<vector<Eigen::Vector3d>> a_star_pathes;
+     a_star_pathes = bspline_optimizer_rebound_->initControlPoints(ctrl_pts, true);
+@@ -488,6 +537,11 @@
+       point_set.push_back(bspline.evaluateDeBoorT(time));
+     }
+     UniformBspline::parameterizeToBspline(dt, point_set, start_end_derivative, ctrl_pts);
++    if (smooth_)
++    {
++      pinBoundary(ctrl_pts, 0, dt, point_set.front(), start_end_derivative[0], start_end_derivative[2]);
++      pinBoundary(ctrl_pts, ctrl_pts.cols() - 3, dt, point_set.back(), start_end_derivative[1], start_end_derivative[3]);
++    }
+   }
+ 
+ } // namespace ego_planner

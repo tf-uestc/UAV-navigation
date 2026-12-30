@@ -1,5 +1,6 @@
 <launch>
   <arg name="use_lidar" default="false"/>
+  <arg name="rolling" default="E0"/>
   <!-- Independent local ENU map. Relaunch at rest only, with new map/goal session IDs. -->
   <include file="$(find uav_vln_bringup)/launch/planner_verified.launch">
     <arg name="with_camera_bridge" value="false"/>
@@ -11,8 +12,18 @@
     <arg name="map_min_z" value="-4.0"/>
     <arg name="map_size_z" value="8.0"/>
   </include>
-  <!-- AirSim stops to survey. Opt in only here, never in the hardware launch. -->
-  <param name="/ego_planner_node/manager/stop_to_stop" value="true" type="bool"/>
+  <!-- E0 is the existing stop-to-stop SITL graph. Only explicit E1/E2
+       runs change the local horizon and allocate the long route volume. -->
+  <param name="/ego_planner_node/fsm/outdoor_rolling" value="$(arg rolling)" type="str"/>
+  <param name="/ego_planner_node/manager/stop_to_stop" value="$(eval arg('rolling') == 'E0')" type="bool"/>
+  <group if="$(eval arg('rolling') != 'E0')">
+    <param name="/ego_planner_node/grid_map/map_size_x" value="112.0"/>
+    <param name="/ego_planner_node/grid_map/map_size_y" value="112.0"/>
+    <param name="/ego_planner_node/fsm/planning_horizon" value="2.8"/>
+    <param name="/ego_planner_node/manager/planning_horizon" value="2.8"/>
+    <param name="/ego_planner_node/fsm/thresh_replan" value="0.85"/>
+    <param name="/ego_planner_node/fsm/emergency_time_" value="1.5"/>
+  </group>
   <param name="/ego_planner_node/grid_map/airsim_lidar" value="$(arg use_lidar)" type="bool"/>
   <param name="/ego_planner_node/grid_map/fx" value="128.0"/>
   <param name="/ego_planner_node/grid_map/fy" value="128.0"/>

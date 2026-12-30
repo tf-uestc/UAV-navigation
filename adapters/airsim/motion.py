@@ -304,10 +304,18 @@ class Motion:
         # No early exits from Planner.track count as a completed visit.
         return self.planner is not None
 
+    def follow_route(self, route, generation=1, *, inject=None):
+        """Explicit outdoor SITL route. Coordinates are world ENU metres."""
+        from .rolling import follow_route
+        return follow_route(self, route, generation, inject=inject)
+
     def velocity(self, v):
         self.check()
         if self.servo:
-            self.servo.set_velocity(v)
+            if self.planner and self.planner.outdoor is not None:
+                self.planner.outdoor.send(v)
+            else:
+                self.servo.set_velocity(v)
             time.sleep(.035)
             return
         # The follower and the simulated PX4 velocity service both use the local
