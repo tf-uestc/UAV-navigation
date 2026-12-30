@@ -172,16 +172,37 @@ def release_bytes(path):
     return release_sha, publications[release_sha]
 
 
-def freeze(design, batch, release, *, e2_only=False, modes=None):
+def panel_jobs(roster, modes):
+    """Unbalanced D pressure probes only. Never reorder the original manifest."""
+    require(modes == ["E2"] and isinstance(roster, list) and 0 < len(roster) <= 72,
+            "development panels require a bounded E2 roster")
+    for row in roster:
+        route_rules(row, "D")
+    require({r["kind"] for r in roster} < set(KINDS) and
+            len({r["id"].lower() for r in roster}) == len(roster) and
+            len({flight_score.geometry_key(r) for r in roster}) == len(roster) and
+            len({(r["mount_z"], r["horizon"]) for r in roster}) == 1,
+            "development panels require missing categories and distinct tasks")
+    return [dict(run_id="d-panel-%03d-e2" % i, route_id=route["id"], mode="E2")
+            for i,route in enumerate(roster, 1)]
+
+
+def freeze(design, batch, release, *, e2_only=False, modes=None, development_panel=False):
     design, batch, release = Path(design), Path(batch), Path(release)
     disjoint(batch, design, release)
     roster = exact(design/"manifest.json")
-    jobs = schedule(roster, e2_only, modes=modes)
-    chosen = modes_for(roster[0]["split"], e2_only, modes)
+    if development_panel:
+        chosen = modes_for("D", e2_only or modes is None, modes)
+        jobs = panel_jobs(roster, chosen)
+    else:
+        jobs = schedule(roster, e2_only, modes=modes)
+        chosen = modes_for(roster[0]["split"], e2_only, modes)
     release_sha, data = release_bytes(release)
     frozen = dict(schema=SCHEMA, split=roster[0]["split"], modes=chosen, total=len(jobs),
                   manifest_sha=digest(roster), jobs_sha=digest(jobs), release_sha=release_sha,
                   static=static_files(design, roster), cutoff=CUTOFF)
+    if development_panel:
+        frozen["development_panel"] = True
     batch.mkdir(mode=0o700, parents=True, exist_ok=False)
     (batch/"runs").mkdir()
     (batch/"ledger").mkdir()
@@ -414,8 +435,13 @@ def inspect(batch, pins=None, *, fast=False, checkpoint=None):
             (pins is None or pins == {k:frozen[k] for k in PINS}), "course pins differ")
     roster, routes, jobs = bundle.load_jobs(root/"manifest.json", root/"runs", root/"jobs.json",
                                             None, frozen["manifest_sha"])
-    require(frozen["split"] == roster[0]["split"] and len(jobs) == frozen["total"] and
-            schedule(roster, modes=frozen["modes"]) == jobs, "changed task order")
+    if "development_panel" in frozen:
+        require(frozen["development_panel"] is True and frozen["split"] == "D" and
+                len(jobs) == frozen["total"] and panel_jobs(roster, frozen["modes"]) == jobs,
+                "changed development panel")
+    else:
+        require(frozen["split"] == roster[0]["split"] and len(jobs) == frozen["total"] and
+                schedule(roster, modes=frozen["modes"]) == jobs, "changed task order")
     require(frozen["release_sha"] == release_bytes(root/"release.json")[0], "wrong release")
     b = Batch(root, frozen, routes, jobs, digest(frozen))
     b.pinned()
@@ -719,6 +745,8 @@ def main(argv=None):
     freeze_cmd.add_argument("design", type=Path)
     freeze_cmd.add_argument("batch", type=Path)
     freeze_cmd.add_argument("--release", type=Path, required=True)
+    freeze_cmd.add_argument("--development-panel", action="store_true",
+                            help="D only: incomplete category panel, E2 in manifest order")
     group = freeze_cmd.add_mutually_exclusive_group()
     group.add_argument("--e2-only", action="store_true")
     group.add_argument("--modes", nargs="+", choices=bundle.MODES)
@@ -744,7 +772,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.action == "freeze":
-            emit(freeze(args.design, args.batch, args.release, e2_only=args.e2_only, modes=args.modes))
+            emit(freeze(args.design, args.batch, args.release, e2_only=args.e2_only, modes=args.modes,
+                        development_panel=args.development_panel))
         elif args.action == "stop":
             emit(mark_stop(args.batch))
         elif args.action == "_score":

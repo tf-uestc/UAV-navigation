@@ -67,3 +67,14 @@ python -B -m unittest tests.outdoor.test_course
 ~~~
 
 单测使用合成清单和受控假进程，覆盖 72 个作业分九段运行、只读复核、摘要篡改、阶段中断、停发与恢复、已安装版本和截止保护。合成结果只验证调度机制，不提供实飞证据。
+
+## D2 非完整类别的开发压力测试
+
+另用显式 `--development-panel` 仅接受 D 组、至少缺少一类的开发清单。只发 E2，严格沿用清单原顺序，仍检查几何去重、传感器参数一致性、静态核验、三份冻结摘要和单次调度回执。完整六类 D 和 H 均不能使用这个开关。
+
+~~~sh
+python -B -m tools.outdoor.course freeze "$DESIGN_D2" "$BATCH_D2" --release "$RELEASE" --development-panel
+UAV_COURSE_D2="$DESIGN_D2" python -B -m unittest tests.outdoor.test_course.DevelopmentPanel
+~~~
+
+开发清单 `route-D2/manifest.json` 的 SHA256 为 `a6f32a69efab6b5120b1227bf155b94b9d1ea74390f40d2fcff97a28ae8eb129`。对应 7 条 E2 作业的 `jobs_sha` 为 `03cf68aeedca202358d69f3f26308c18f82d7f9928fdbaf0da6971c4732e0655`。该回归只读公开任务和静态文件摘要，在临时目录内用假进程验证分段 3+4 后再次续跑发车数为零。后续运行和归档命令与标准批次相同。

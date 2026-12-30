@@ -1,8 +1,10 @@
 """Synthetic control files and in-process stand-ins. Never start a simulator."""
 from collections import Counter, defaultdict
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
+import io
 from itertools import permutations
 from pathlib import Path
+import runpy
 import subprocess
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -120,7 +122,7 @@ class MockRig(unittest.TestCase):
             self.assertTrue(b.file("flight").exists())
             if mode == "no_proof":
                 return c.outcome("exited", 1)
-            summary = c.read_json(source/("verified-raw.json" if b.route["split"] == "H"
+            summary = c.read_json(source/("verified-raw.json" if (source/"verified-raw.json").exists()
                                           else "compact-verification.json"))
             put(folder/"scene-verification.json", summary)
             proof = dict(run_id=b.job["run_id"], route_sha=c.digest(b.route),
@@ -367,7 +369,106 @@ class Dispatch(MockRig):
         self.assertRaises(ValueError, c.attempt, issue)
 
 
+class DevelopmentPanel(MockRig):
+    def test_frozen_8f3b02d_synthetic_holdout_bytes_and_strict_exclusion(self):
+        self.freeze("H")
+        self.assertEqual(self.frozen["jobs_sha"],
+                         "8f83cba234556e4fa1d72fc02727f982c92c14a4e764ccbe907a84730783f5ee")
+        self.assertEqual(c.sha(self.root/"freeze.json"),
+                         "d7c90e31e148aca63af02521668bdf589765b2d3c555a39a18c826e1b48d910f")
+        self.assertRaises(ValueError, c.freeze, self.source, self.tmp/"other", self.release,
+                          development_panel=True)
+        self.assertRaises(ValueError, c.panel_jobs, self.roster[:3], ["E2"])
+        put(self.root/"freeze.json", dict(self.frozen, development_panel=True))
+        self.assertRaises(ValueError, c.inspect, self.root)
+
+    def test_default_dev_and_panel_do_not_overlap(self):
+        self.freeze()
+        self.assertEqual(c.sha(self.root/"freeze.json"),
+                         "301eea909e1a783837d57f2d88dc4ca518a0dbcc1db3222fcc918fbb539e45f6")
+        self.assertRaises(ValueError, c.panel_jobs, self.roster, ["E2"])
+        panel = self.roster[2::-1]
+        jobs = c.panel_jobs(panel, ["E2"])
+        self.assertEqual([j["route_id"] for j in jobs], [r["id"] for r in panel])
+        self.assertRaises(ValueError, c.schedule, panel, True)
+        self.assertRaises(ValueError, c.panel_jobs, panel+panel[:1], ["E2"])
+        for choice in [[], ["E1"], ["E0","E2"]]:
+            self.assertRaises(ValueError, c.panel_jobs, panel, choice)
+
+    @unittest.skipUnless(c.os.environ.get("UAV_COURSE_D2"), "optional published route-D2")
+    def test_actual_public_d2_idempotent_replay(self):
+        self.source = Path(c.os.environ["UAV_COURSE_D2"]).absolute()
+        self.assertEqual(self.source.name, "route-D2")
+        self.assertEqual(c.sha(self.source/"manifest.json"),
+                         "a6f32a69efab6b5120b1227bf155b94b9d1ea74390f40d2fcff97a28ae8eb129")
+        names = ("manifest.json", "design.json", "witnesses.json", "verified-raw.json")
+        def snapshot():
+            return {name:(c.sha(self.source/name), (self.source/name).stat().st_mtime_ns) for name in names}
+        originals = snapshot()
+        self.roster = c.exact(self.source/"manifest.json")
+        self.assertRaises(ValueError, c.freeze, self.source, self.root, self.release)
+        self.assertRaises(ValueError, c.freeze, self.source, self.root, self.release,
+                          development_panel=True, modes=["E1"])
+        args = ["freeze", str(self.source), str(self.root), "--release", str(self.release), "--development-panel"]
+        with patch.object(c,"emit") as emitted:
+            self.assertEqual(c.main(args),0)
+            self.frozen = emitted.call_args.args[0]
+        self.pins = {key:self.frozen[key] for key in c.PINS}
+        self.assertEqual(self.pins["jobs_sha"],
+                         "03cf68aeedca202358d69f3f26308c18f82d7f9928fdbaf0da6971c4732e0655")
+        jobs = c.inspect(self.root,self.pins).jobs
+        self.assertEqual([j["route_id"] for j in jobs], [r["id"] for r in self.roster])
+        self.assertEqual([j["mode"] for j in jobs], ["E2"]*7)
+        self.assertEqual(c.freeze(self.source,self.tmp/"mirror",self.release,development_panel=True,
+                                  modes=["E2"]), self.frozen)
+        first = self.go(max_jobs=3)
+        second = self.go(max_jobs=4,checkpoint=first["head"])
+        self.assertEqual((first["sealed"],second["sealed"]),(3,7))
+        repeat = self.go(max_jobs=7,checkpoint=second["head"])
+        self.assertEqual((repeat["launched_claims"],repeat["head"]),(0,second["head"]))
+        self.assertEqual(len([k for k in self.owned if k[1] == "flight"]),7)
+        self.assertEqual(snapshot(), originals)
+
+
 class Child(unittest.TestCase):
+    def test_pack_paths_worker_environment_and_actual_flight_dry_parser(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source, batch, release = base/"source",base/"batch",base/"release.json"
+            design(source, "D")
+            paths = ["tools/outdoor/"+name+".py" for name in
+                     ("course","flight","evidence","flight_score","flight_bundle","verify_boot")]
+            paths += ["outside/UAV_ON/airsim_plugin/AirVLNSimulatorServerTool.py",
+                      "outside/UAV-ON-data/valset/CabinLake.json",
+                      "external/ego-planner/outdoor-detour.patch", "ws/src/demo/CMakeLists.txt"]
+            put(release,{k:"e"*64 for k in paths})
+            c.freeze(source,batch,release,modes=["E2"])
+            b = c.inspect(batch)
+            env = {k:k for k in ("SITL_BUILD","PATH","HOME","ROS_IP","PYTHONPATH","ROS_PACKAGE_PATH",
+                                 "CMAKE_PREFIX_PATH","LD_LIBRARY_PATH","VIRTUAL_ENV")}
+            child = Mock()
+            child.wait.return_value = 0
+            with patch.dict(c.os.environ,dict(env,UAV_EGO_POOL="unused",UNRELATED="unused"),clear=True), \
+                    patch.object(c.subprocess,"Popen",return_value=child) as spawned:
+                c.invoke(b,source,"flight",(3,4))
+            args = spawned.call_args.args[0]
+            options = spawned.call_args.kwargs
+            self.assertEqual(options["cwd"], c.ROOT)
+            self.assertEqual({k:options["env"][k] for k in env}, env)
+            self.assertEqual(options["env"]["UAV_EGO_SLOT"],"0")
+            self.assertFalse({"UAV_EGO_POOL","UNRELATED"} & set(options["env"]))
+            self.assertEqual(args[3], "tools.outdoor.flight")
+            self.assertEqual(args[-1], "--execute")
+            # Run the real parser with execution removed and only a synthetic
+            # public manifest. The dry path prints its task before any launch.
+            dry = ["flight.py",*args[4:-1]]
+            self.assertNotIn("--execute", dry)
+            output = io.StringIO()
+            with patch.dict(c.sys.modules,cv2=Mock()), patch.object(c.sys,"argv",dry), redirect_stdout(output):
+                runpy.run_module("tools.outdoor.flight",run_name="__main__")
+            self.assertEqual(c.bundle.parse(output.getvalue()),b.route)
+            self.assertFalse(b.folder.exists())
+
     def test_pinned_sources_and_installed_binaries(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)
