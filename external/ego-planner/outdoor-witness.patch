@@ -1,0 +1,671 @@
+diff --git a/src/planner/plan_env/CMakeLists.txt b/src/planner/plan_env/CMakeLists.txt
+index ca72aff..6b49e99 100644
+--- a/src/planner/plan_env/CMakeLists.txt
++++ b/src/planner/plan_env/CMakeLists.txt
+@@ -5,10 +5,12 @@ set(CMAKE_BUILD_TYPE "Release")
+ ADD_COMPILE_OPTIONS(-std=c++11 )
+ ADD_COMPILE_OPTIONS(-std=c++14 )
+ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall -g")
+ 
+ find_package(OpenCV REQUIRED)
++find_package(ZLIB REQUIRED)
++find_package(Threads REQUIRED)
+ 
+ 
+ find_package(catkin REQUIRED COMPONENTS
+   roscpp
+   rospy
+@@ -33,19 +35,22 @@ include_directories(
+     include 
+     ${catkin_INCLUDE_DIRS}
+     ${Eigen3_INCLUDE_DIRS} 
+     ${PCL_INCLUDE_DIRS}
+     ${OpenCV_INCLUDE_DIRS}
++    ${ZLIB_INCLUDE_DIRS}
+ )
+ 
+ link_directories(${PCL_LIBRARY_DIRS})
+ 
+ add_library( plan_env 
+     src/grid_map.cpp 
+     src/raycast.cpp
+     )
+ target_link_libraries( plan_env
++    ${ZLIB_LIBRARIES}
++    ${CMAKE_THREAD_LIBS_INIT}
+     ${catkin_LIBRARIES} 
+     ${PCL_LIBRARIES}
+     )  
+ 
+ install(TARGETS plan_env LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION})
+diff --git a/src/planner/plan_env/include/plan_env/grid_map.h b/src/planner/plan_env/include/plan_env/grid_map.h
+index d8f22cd..fb449d5 100644
+--- a/src/planner/plan_env/include/plan_env/grid_map.h
++++ b/src/planner/plan_env/include/plan_env/grid_map.h
+@@ -24,10 +24,12 @@
+ #include <message_filters/time_synchronizer.h>
+ 
+ #include <plan_env/raycast.h>
+ #include <plan_env/outdoor_lidar.h>
+ 
++namespace outdoor_witness { class Writer; }
++
+ #define logit(x) (log((x) / (1 - (x))))
+ 
+ using namespace std;
+ 
+ // voxel hashing
+@@ -187,10 +189,20 @@ public:
+              age >= 0.0 && age < timeout;
+     return depth_pose_valid_ && hasDepthObservation() && !map_wall_.isZero() &&
+       age >= 0.0 && age < timeout;
+   }
+   bool odomValid();
++  struct WitnessCheckpoint {
++    std::uint64_t validation_ros_ns = 0, scan_ns = 0;
++    bool fresh = false;
++  };
++  void startOutdoorWitness(const std::string& session) noexcept;
++  void stopOutdoorWitness() noexcept { witness_.reset(); }
++  WitnessCheckpoint witnessCheckpoint() noexcept;
++  void witnessSpline(const WitnessCheckpoint& cp, std::uint64_t goal, std::int64_t trajectory,
++                     const Eigen::Vector3d& anchor, const Eigen::Quaterniond& attitude,
++                     const Eigen::Vector3d& half, double sample_step_s) noexcept;
+   void getRegion(Eigen::Vector3d& ori, Eigen::Vector3d& size);
+   inline double getResolution();
+   Eigen::Vector3d getOrigin();
+   int getVoxelNum();
+ 
+@@ -204,11 +216,13 @@ private:
+ 
+   // Additional measured rays, never the upstream independent-cloud map reset.
+   bool use_lidar_ = false;
+   bool outdoor_lidar_ = false;
+   outdoor_lidar::Window outdoor_map_, outdoor_next_;
+-  void updateOutdoorLidar(const Eigen::Quaterniond& rotation);
++  std::shared_ptr<outdoor_witness::Writer> witness_;
++  void updateOutdoorLidar(const Eigen::Quaterniond& rotation,
++                          const sensor_msgs::PointCloud2ConstPtr& cloud);
+   static inline outdoor_lidar::Cell outdoorCell(const Eigen::Vector3i& id) {
+     return {{id(0), id(1), id(2)}};
+   }
+   using LidarSync = message_filters::TimeSynchronizer<sensor_msgs::PointCloud2,
+                                                       geometry_msgs::PoseStamped>;
+diff --git a/src/planner/plan_env/include/plan_env/outdoor_lidar.h b/src/planner/plan_env/include/plan_env/outdoor_lidar.h
+index 4b785fe..664f7a6 100644
+--- a/src/planner/plan_env/include/plan_env/outdoor_lidar.h
++++ b/src/planner/plan_env/include/plan_env/outdoor_lidar.h
+@@ -39,10 +39,30 @@ class Window {
+   int evidence(const Cell& p) const { return contains(p) ? cells_[offset(p)] : 0; }
+   bool inflated(const Cell& p) const {
+     return contains(p) && (p[2] == ceiling_ || inflated_[offset(p)]);
+   }
+ 
++  // Snapshot whole XY rows. Validate the slice once, then walk the contiguous
++  // z spans without looking up the same voxel twice or altering map evidence.
++  bool copyWitness(const Cell& lo, const Cell& shape, std::vector<std::uint8_t>& out) const {
++    if (lo[0] != lo_[0] || lo[1] != lo_[1] ||
++        shape[0] != hi_[0] - lo_[0] + 1 || shape[1] != hi_[1] - lo_[1] + 1 ||
++        shape[2] < 0 || out.size() != std::size_t(shape[0]) * shape[1] * shape[2]) return false;
++    if (!shape[2]) return true;
++    if (lo[2] < lo_[2] || lo[2] > hi_[2] || shape[2] > hi_[2] - lo[2] + 1) return false;
++    const int ceiling = ceiling_ - lo[2];
++    const int count = shape[2];
++    auto* dest = out.data();
++    for (std::size_t base = lo[2] - lo_[2]; base < cells_.size(); base += nz_) {
++      for (int z = 0; z < count; ++z)
++        dest[z] = cells_[base + z] | (inflated_[base + z] << 3);
++      if (ceiling >= 0 && ceiling < count) dest[ceiling] |= 8;
++      dest += count;
++    }
++    return true;
++  }
++
+   // DDA from sensor to the actual return. Coordinates are in voxel units.
+   // Simultaneous face crossings advance together, so a zero-length corner
+   // touch cannot clear an adjacent voxel. A clipped endpoint is never a hit.
+   void trace(const XYZ& sensor, const XYZ& ray, double limit, bool hit) {
+     Cell cell, step;
+diff --git a/src/planner/plan_env/include/plan_env/outdoor_witness.h b/src/planner/plan_env/include/plan_env/outdoor_witness.h
+new file mode 100644
+index 0000000..7820511
+--- /dev/null
++++ b/src/planner/plan_env/include/plan_env/outdoor_witness.h
+@@ -0,0 +1,306 @@
++#pragma once
++
++// Single producer (planner's ros::spin), single consumer (the file thread).
++// No ROS, map ownership, or controller callbacks cross this boundary.
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <fcntl.h>
++#include <iomanip>
++#include <locale>
++#include <memory>
++#include <sstream>
++#include <stdexcept>
++#include <string>
++#include <thread>
++#include <vector>
++#include <zlib.h>
++#ifdef _WIN32
++#include <io.h>
++#include <sys/stat.h>
++#else
++#include <unistd.h>
++#endif
++
++namespace outdoor_witness {
++
++using Index = std::array<int, 3>;
++using XYZ = std::array<double, 3>;
++using Orientation = std::array<double, 4>;  // xyzw
++using Bytes = std::vector<std::uint8_t>;
++
++struct Grid {
++  std::uint64_t scan_ns = 0, fusion_ros_ns = 0, fusion_wall_ns = 0;
++  bool fresh = false, previous_fresh = false;
++  Index window_lo{}, window_hi{}, lo{}, shape{};
++  XYZ origin{}, laser_xyz{};
++  Orientation laser_xyzw{};
++  double resolution = 0., inflation_m = 0., max_ray_m = 0.;
++  int inflation_cells = 0, ceiling_index = -1;
++  std::uint32_t point_count = 0, cloud_crc32 = 0;
++};
++
++struct Binding {
++  std::uint64_t goal = 0, validation_ros_ns = 0, scan_ns = 0;
++  std::int64_t trajectory = 0;
++  bool fresh = false;
++  XYZ body_xyz{}, body_half{};
++  Orientation body_xyzw{};
++  double anchor_tolerance = 0., voxel_half = 0., sample_step_s = 0.;
++  double inflation_m = 0.;
++  int inflation_cells = 0;
++};
++
++class Writer {
++  enum class Kind { Grid, Spline, End };
++  struct Record {
++    Kind kind{};
++    std::uint64_t seq = 0, dropped_grids = 0, dropped_splines = 0;
++    Grid grid;
++    Binding spline;
++    Bytes cells, cloud;
++  };
++
++  // Reserve two slots for the infrequent association messages. Never wait for
++  // a free slot or overwrite data while the file thread still owns the slot.
++  static constexpr std::size_t capacity = 10;
++  std::array<Record, capacity> queue_;
++  std::atomic<std::uint64_t> head_{0}, tail_{0};
++  std::atomic<bool> stop_{false}, failed_{false};
++  std::uint64_t seq_ = 0, dropped_grids_ = 0, dropped_splines_ = 0;
++  bool embed_;
++  const std::string session_;
++  std::unique_ptr<std::FILE, decltype(&std::fclose)> file_{nullptr, &std::fclose};
++  std::thread worker_;
++
++  // The previous *written* snapshot is the only delta dependency. It is never
++  // a pointer into the live map. Keyframes follow drops or a geometry change.
++  Grid previous_;
++  Bytes previous_cells_, raw_, compressed_;
++  std::uint64_t grid_count_ = 0, previous_drops_ = 0;
++
++  Record* reserve(Kind kind) noexcept {
++    ++seq_;
++    const auto h = head_.load(std::memory_order_relaxed);
++    if (failed_.load() || h - tail_.load(std::memory_order_acquire) >=
++                             capacity - (kind == Kind::Grid ? 2u : 0u)) {
++      if (kind == Kind::Grid) ++dropped_grids_;
++      else ++dropped_splines_;
++      return nullptr;
++    }
++    Record& rec = queue_[h % capacity];
++    rec.kind = kind;
++    rec.seq = seq_;
++    rec.dropped_grids = dropped_grids_;
++    rec.dropped_splines = dropped_splines_;
++    return &rec;
++  }
++
++  template<typename T, std::size_t N>
++  static void array(std::ostringstream& stream, const char* name, const std::array<T, N>& v) {
++    stream << ",\"" << name << "\":[" << v[0];
++    for (std::size_t i = 1; i < N; ++i) stream << ',' << v[i];
++    stream << ']';
++  }
++
++  static void gridHeader(std::ostringstream& s, const Grid& g, bool embedded, std::uint64_t base) {
++    s << ",\"kind\":\"grid\",\"scan_ns\":" << g.scan_ns
++      << ",\"fusion_ros_ns\":" << g.fusion_ros_ns << ",\"fusion_wall_ns\":" << g.fusion_wall_ns
++      << ",\"fresh\":" << g.fresh << ",\"previous_fresh\":" << g.previous_fresh
++      << ",\"resolution\":" << g.resolution << ",\"max_ray_m\":" << g.max_ray_m
++      << ",\"inflation_m\":" << g.inflation_m << ",\"inflation_cells\":" << g.inflation_cells
++      << ",\"ceiling_index\":" << g.ceiling_index << ",\"point_count\":" << g.point_count
++      << ",\"cloud_crc32\":" << g.cloud_crc32 << ",\"embedded\":" << embedded
++      << ",\"base_scan_ns\":" << base;
++    array(s, "origin", g.origin);
++    array(s, "window_lo", g.window_lo);
++    array(s, "window_hi", g.window_hi);
++    array(s, "lo", g.lo);
++    array(s, "shape", g.shape);
++    array(s, "laser_xyz", g.laser_xyz);
++    array(s, "laser_xyzw", g.laser_xyzw);
++  }
++
++  static void splineHeader(std::ostringstream& s, const Binding& b) {
++    s << ",\"kind\":\"spline\",\"goal\":" << b.goal << ",\"trajectory\":" << b.trajectory
++      << ",\"validation_ros_ns\":" << b.validation_ros_ns << ",\"scan_ns\":" << b.scan_ns
++      << ",\"fresh\":" << b.fresh << ",\"anchor_tolerance\":" << b.anchor_tolerance
++      << ",\"voxel_half\":" << b.voxel_half << ",\"sample_step_s\":" << b.sample_step_s
++      << ",\"inflation_m\":" << b.inflation_m << ",\"inflation_cells\":" << b.inflation_cells;
++    array(s, "body_xyz", b.body_xyz);
++    array(s, "body_half", b.body_half);
++    array(s, "body_xyzw", b.body_xyzw);
++  }
++
++  // Delta by absolute voxel index, not by array position. Outside the overlap
++  // the predictor is zero. The original evidence (including unknown beneath
++  // inflation) and bit 3 are both losslessly restored by the reader.
++  void pack(const Record& r, std::size_t offset, bool delta) {
++    const auto& g = r.grid;
++    const auto& p = previous_;
++    const int nz = g.shape[2];
++    std::size_t index = 0;
++    const int dz = g.lo[2] - p.lo[2];
++    const int z0 = std::max(0, -dz), z1 = std::min(nz, p.shape[2] - dz);
++    for (int x = 0; x < g.shape[0]; ++x) {
++      int px = x + g.lo[0] - p.lo[0];
++      for (int y = 0; y < g.shape[1]; ++y) {
++        int py = y + g.lo[1] - p.lo[1];
++        const bool overlap = delta && px >= 0 && px < p.shape[0] && py >= 0 && py < p.shape[1];
++        const std::size_t row = overlap ? (std::size_t(px) * p.shape[1] + py) * p.shape[2] : 0;
++        for (int z = 0; z < nz; ++z, ++index) {
++          auto value = r.cells[index];
++          if (overlap && z >= z0 && z < z1) value ^= previous_cells_[row + (z + dz)];
++          raw_[offset + index / 2] |= std::uint8_t(value << (4 * (index & 1)));
++        }
++      }
++    }
++  }
++
++  static std::uint32_t checksum(const Bytes& bytes) {
++    return static_cast<std::uint32_t>(crc32(0, bytes.data(), static_cast<uInt>(bytes.size())));
++  }
++
++  void put(const void* p, std::size_t length) {
++    if (std::fwrite(p, 1, length, file_.get()) != length) throw std::runtime_error("write");
++  }
++
++  void little(std::uint32_t value) {
++    std::uint8_t b[4];
++    for (int i = 0; i < 4; ++i) b[i] = static_cast<std::uint8_t>(value >> (8 * i));
++    put(b, sizeof b);
++  }
++
++  void write(Record& r) {
++    std::ostringstream s;
++    s.imbue(std::locale::classic());
++    s << std::setprecision(17) << std::boolalpha
++      << "{\"session\":\"" << session_ << "\",\"seq\":" << r.seq
++      << ",\"dropped_grids\":" << r.dropped_grids << ",\"dropped_splines\":" << r.dropped_splines;
++    const bool delta = r.kind == Kind::Grid && grid_count_ % 300 != 0 &&
++                       previous_drops_ == r.dropped_grids &&
++                       previous_.resolution == r.grid.resolution && previous_.origin == r.grid.origin;
++    if (r.kind == Kind::Grid)
++      gridHeader(s, r.grid, !r.cloud.empty(), delta ? previous_.scan_ns : 0);
++    else if (r.kind == Kind::Spline) splineHeader(s, r.spline);
++    else s << ",\"kind\":\"end\",\"grids\":" << grid_count_;
++    s << "}\n";
++    const auto header = s.str();
++    raw_.assign(header.begin(), header.end());
++    if (r.kind == Kind::Grid) {
++      raw_.resize(header.size() + (r.cells.size() + 1) / 2, 0);
++      pack(r, header.size(), delta);
++      raw_.insert(raw_.end(), r.cloud.begin(), r.cloud.end());
++    }
++    uLongf n = compressBound(static_cast<uLong>(raw_.size()));
++    compressed_.resize(n);
++    if (compress2(compressed_.data(), &n, raw_.data(), static_cast<uLong>(raw_.size()), 6) != Z_OK)
++      throw std::runtime_error("compression");
++    little(static_cast<std::uint32_t>(n));
++    little(static_cast<std::uint32_t>(raw_.size()));
++    little(checksum(raw_));
++    put(compressed_.data(), n);
++    if (std::fflush(file_.get()) != 0) throw std::runtime_error("flush");
++    if (r.kind == Kind::Grid) {
++      previous_ = r.grid;
++      previous_drops_ = r.dropped_grids;
++      previous_cells_.swap(r.cells);
++      ++grid_count_;
++    }
++  }
++
++  void drain() noexcept {
++    try {
++      put("OGW1\r\n\032\n", 8);
++      for (;;) {
++        const auto t = tail_.load(std::memory_order_relaxed);
++        const bool stopping = stop_.load(std::memory_order_acquire);
++        if (t == head_.load(std::memory_order_acquire)) {
++          if (stopping) break;
++          std::this_thread::sleep_for(std::chrono::milliseconds(2));
++          continue;
++        }
++        write(queue_[t % capacity]);
++        tail_.store(t + 1, std::memory_order_release);
++      }
++      Record end;
++      end.kind = Kind::End;
++      end.seq = seq_ + 1;
++      end.dropped_grids = dropped_grids_;
++      end.dropped_splines = dropped_splines_;
++      write(end);
++    } catch (...) {
++      failed_.store(true);
++      std::fprintf(stderr, "Outdoor witness incomplete (write/compression error)\n");
++    }
++  }
++
++ public:
++  Writer(const std::string& dir, const std::string& session, bool embed_cloud)
++      : embed_(embed_cloud), session_(session) {
++    if (session.size() != 36 || session.find_first_not_of("0123456789abcdef-") != std::string::npos)
++      throw std::invalid_argument("invalid planner session");
++    const std::string path = dir + "/" + session + ".ogw";
++#ifdef _WIN32
++    const int fd = _open(path.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY,
++                         _S_IREAD | _S_IWRITE);
++    if (fd >= 0) {
++      file_.reset(_fdopen(fd, "wb"));
++      if (!file_) _close(fd);
++    }
++#else
++    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd >= 0) {
++      file_.reset(::fdopen(fd, "wb"));
++      if (!file_) ::close(fd);
++    }
++#endif
++    if (!file_) throw std::runtime_error("cannot create exclusive witness file");
++    worker_ = std::thread(&Writer::drain, this);
++  }
++
++  ~Writer() {
++    stop_.store(true, std::memory_order_release);
++    if (worker_.joinable()) worker_.join();
++  }
++
++  // Copy the immutable slice while ros::spin still owns the committed map.
++  // No file operations, compression, or blocking synchronization here.
++  template<typename Window>
++  void grid(const Grid& g, const Window& window, const Bytes& cloud) noexcept {
++    Record* r = reserve(Kind::Grid);
++    if (!r) return;
++    try {
++      const auto& n = g.shape;
++      if (!g.fusion_ros_ns || !g.fusion_wall_ns ||
++          n[0] <= 0 || n[1] <= 0 || n[2] < 0 || n[0] > 4096 || n[1] > 4096 ||
++          n[2] > 4096 || std::uint64_t(n[0]) * n[1] * n[2] > 8388608 ||
++          cloud.size() != std::size_t(g.point_count) * 12 || g.point_count > 65536)
++        throw std::invalid_argument("witness frame outside bounds");
++      r->grid = g;
++      r->grid.cloud_crc32 = checksum(cloud);
++      r->cells.resize(std::size_t(n[0]) * n[1] * n[2]);
++      if (!window.copyWitness(g.lo, n, r->cells))
++        throw std::invalid_argument("witness slice does not match committed map");
++      r->cloud.clear();
++      if (embed_) r->cloud = cloud;
++      embed_ = false;
++      head_.fetch_add(1, std::memory_order_release);
++    } catch (...) {
++      ++dropped_grids_;
++    }
++  }
++
++  void spline(const Binding& b) noexcept {
++    Record* r = reserve(Kind::Spline);
++    if (!r) return;
++    r->spline = b;
++    head_.fetch_add(1, std::memory_order_release);
++  }
++};
++
++}  // namespace outdoor_witness
+diff --git a/src/planner/plan_env/package.xml b/src/planner/plan_env/package.xml
+index 7a55ca1..4a82b63 100644
+--- a/src/planner/plan_env/package.xml
++++ b/src/planner/plan_env/package.xml
+@@ -47,10 +47,11 @@
+   <!-- Use test_depend for packages you need only for testing: -->
+   <!--   <test_depend>gtest</test_depend> -->
+   <!-- Use doc_depend for packages you need only for building documentation: -->
+   <!--   <doc_depend>doxygen</doc_depend> -->
+   <buildtool_depend>catkin</buildtool_depend>
++  <depend>zlib</depend>
+   <build_depend>roscpp</build_depend>
+   <build_depend>rospy</build_depend>
+   <build_depend>std_msgs</build_depend>
+   <build_export_depend>roscpp</build_export_depend>
+   <build_export_depend>rospy</build_export_depend>
+diff --git a/src/planner/plan_env/src/grid_map.cpp b/src/planner/plan_env/src/grid_map.cpp
+index 0e75dae..e6444ce 100644
+--- a/src/planner/plan_env/src/grid_map.cpp
++++ b/src/planner/plan_env/src/grid_map.cpp
+@@ -1,6 +1,7 @@
+ #include "plan_env/grid_map.h"
++#include "plan_env/outdoor_witness.h"
+ #include <cstring>
+ #include <stdexcept>
+ #include <unordered_set>
+ 
+ // #define current_img_ md_.depth_image_[image_cnt_ & 1]
+@@ -623,14 +624,68 @@ void GridMap::lidarCallback(const sensor_msgs::PointCloud2ConstPtr &cloud,
+     rays.push_back(axes * ray);
+   }
+   lidar_rays_.swap(rays);
+   lidar_origin_ = origin;
+   lidar_pending_ = stamp;
+-  if (outdoor_lidar_) updateOutdoorLidar(rotation.normalized());
++  if (outdoor_lidar_) updateOutdoorLidar(rotation.normalized(), cloud);
+ }
+ 
+-void GridMap::updateOutdoorLidar(const Eigen::Quaterniond& rotation)
++void GridMap::startOutdoorWitness(const std::string& session) noexcept
++{
++  if (!outdoor_lidar_ || witness_) return;
++  try {
++    std::string dir;
++    node_.param<std::string>("grid_map/outdoor_witness_dir", dir, "");
++    if (dir.empty()) return;
++    if (dir.front() != '/') throw std::invalid_argument("expected absolute witness directory");
++    bool embed;
++    node_.param("grid_map/outdoor_witness_cloud", embed, true);
++    witness_ = std::make_shared<outdoor_witness::Writer>(dir, session, embed);
++  } catch (...) {
++    ROS_ERROR("Cannot start outdoor witness. Check directory, permissions and session filename.");
++  }
++}
++
++GridMap::WitnessCheckpoint GridMap::witnessCheckpoint() noexcept
++{
++  WitnessCheckpoint cp;
++  if (witness_) {
++    cp.scan_ns = lidar_fused_.toNSec();
++    try {
++      cp.validation_ros_ns = ros::Time::now().toNSec();
++      cp.fresh = inputFresh(0.6);
++    } catch (...) {
++      cp.fresh = false;
++    }
++  }
++  return cp;
++}
++
++void GridMap::witnessSpline(const WitnessCheckpoint& cp, std::uint64_t goal, std::int64_t trajectory,
++                            const Eigen::Vector3d& anchor, const Eigen::Quaterniond& attitude,
++                            const Eigen::Vector3d& half, double sample_step_s) noexcept
++{
++  if (!witness_) return;
++  outdoor_witness::Binding b;
++  b.goal = goal;
++  b.trajectory = trajectory;
++  b.validation_ros_ns = cp.validation_ros_ns;
++  b.scan_ns = cp.scan_ns;
++  b.fresh = cp.fresh;
++  b.body_xyz = {{anchor.x(), anchor.y(), anchor.z()}};
++  b.body_xyzw = {{attitude.x(), attitude.y(), attitude.z(), attitude.w()}};
++  b.body_half = {{half.x(), half.y(), half.z()}};
++  b.voxel_half = 0.5 * mp_.resolution_;
++  b.anchor_tolerance = std::min(0.05, b.voxel_half);
++  b.sample_step_s = sample_step_s;
++  b.inflation_m = mp_.obstacles_inflation_;
++  b.inflation_cells = std::ceil(mp_.obstacles_inflation_ * mp_.resolution_inv_);
++  witness_->spline(b);
++}
++
++void GridMap::updateOutdoorLidar(const Eigen::Quaterniond& rotation,
++                                 const sensor_msgs::PointCloud2ConstPtr& cloud)
+ {
+   // The exact-time pair drives fusion directly in the planner's ros::spin().
+   // The committed map remains untouched if this scan expires during processing.
+   if (lidar_pending_ <= lidar_fused_ || lidar_rays_.empty() || !isInMap(lidar_origin_)) return;
+   Eigen::Vector3i lo, hi;
+@@ -670,14 +725,46 @@ void GridMap::updateOutdoorLidar(const Eigen::Quaterniond& rotation)
+   md_.has_odom_ = true;
+   md_.has_cloud_ = true;
+   ++md_.update_num_;
+   lidar_fused_ = lidar_pending_;
+   map_wall_ = ros::WallTime::now();
++  std::uint64_t fusion_ns = 0;
++  if (witness_) {
++    try { fusion_ns = ros::Time::now().toNSec(); } catch (...) {}
++  }
+   std_msgs::Header ack;
+   ack.stamp = lidar_fused_;
+   ack.frame_id = mp_.frame_id_;
+   lidar_ack_.publish(ack);
++  if (witness_) {
++    outdoor_witness::Grid g;
++    g.scan_ns = lidar_fused_.toNSec();
++    g.fusion_ros_ns = fusion_ns;
++    g.fusion_wall_ns = map_wall_.toNSec();
++    try { g.fresh = inputFresh(0.6); } catch (...) { g.fresh = false; }
++    g.previous_fresh = fresh;
++    g.window_lo = outdoorCell(lo);
++    g.window_hi = outdoorCell(hi);
++    g.lo = g.window_lo;
++    // Inclusive endpoints of the planner-local [0.90, 2.00] metre band.
++    const auto index = [&](double z) {
++      return static_cast<int>(std::floor((z - mp_.map_origin_.z()) * mp_.resolution_inv_));
++    };
++    g.lo[2] = std::max(lo.z(), index(0.90));
++    g.shape = {{hi.x() - lo.x() + 1, hi.y() - lo.y() + 1,
++                std::max(0, std::min(hi.z(), index(2.00)) - g.lo[2] + 1)}};
++    g.origin = {{mp_.map_origin_.x(), mp_.map_origin_.y(), mp_.map_origin_.z()}};
++    g.resolution = mp_.resolution_;
++    g.laser_xyz = {{lidar_origin_.x(), lidar_origin_.y(), lidar_origin_.z()}};
++    g.laser_xyzw = {{rotation.x(), rotation.y(), rotation.z(), rotation.w()}};
++    g.inflation_m = mp_.obstacles_inflation_;
++    g.inflation_cells = radius;
++    g.max_ray_m = mp_.max_ray_length_;
++    g.ceiling_index = ceiling;
++    g.point_count = cloud->width;
++    witness_->grid(g, outdoor_map_, cloud->data);
++  }
+ }
+ 
+ bool GridMap::integrateLidar()
+ {
+   // Depth updates must keep previously observed side/rear obstacles inflated
+diff --git a/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h b/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h
+index 0f42139..e6f6862 100644
+--- a/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h
++++ b/src/planner/plan_manage/include/plan_manage/ego_replan_fsm.h
+@@ -134,10 +134,14 @@ namespace ego_planner
+     ~EGOReplanFSM()
+     {
+     }
+ 
+     void init(ros::NodeHandle &nh);
++    void finishWitness() noexcept {
++      if (planner_manager_ && planner_manager_->grid_map_)
++        planner_manager_->grid_map_->stopOutdoorWitness();
++    }
+ 
+     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+   };
+ 
+ } // namespace ego_planner
+diff --git a/src/planner/plan_manage/src/ego_planner_node.cpp b/src/planner/plan_manage/src/ego_planner_node.cpp
+index 5f2b15c..39dd889 100644
+--- a/src/planner/plan_manage/src/ego_planner_node.cpp
++++ b/src/planner/plan_manage/src/ego_planner_node.cpp
+@@ -14,8 +14,9 @@ int main(int argc, char **argv)
+ 
+   rebo_replan.init(nh);
+ 
+   ros::Duration(1.0).sleep();
+   ros::spin();
++  rebo_replan.finishWitness();  // Drain the queue after ROS stops scheduling callbacks.
+ 
+   return 0;
+ }
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+index f7831be..717c5fe 100644
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -63,10 +63,13 @@ namespace ego_planner
+       planner_manager_->rolling_ = true;
+       planner_manager_->smooth_ = smooth_;
+       nh.setParam("fsm/rolling_session", managed_session_);
+     }
+ 
++    if (managed_ && require_known_space_)
++      planner_manager_->grid_map_->startOutdoorWitness(managed_session_);
++
+     /* callback */
+     exec_timer_ = nh.createTimer(ros::Duration(0.01), &EGOReplanFSM::execFSMCallback, this);
+     safety_timer_ = nh.createTimer(ros::Duration(0.05), &EGOReplanFSM::checkCollisionCallback, this);
+ 
+     odom_sub_ = nh.subscribe("/odom_world", 1, &EGOReplanFSM::odometryCallback, this);
+@@ -686,17 +689,19 @@ namespace ego_planner
+ 
+     cout << "final_plan_success=" << plan_success << endl;
+ 
+     if (plan_success)
+     {
++      GridMap::WitnessCheckpoint witness;
+       if (managed_ && require_known_space_)
+       {
+         if (const char *reason = managedSpaceViolation(0., true, odom_pos_))
+         {
+           managedStop("FAILED", reason, false);
+           return false;
+         }
++        witness = planner_manager_->grid_map_->witnessCheckpoint();
+         guarded_start_ = odom_pos_;
+       }
+ 
+       auto info = &planner_manager_->local_data_;
+ 
+@@ -729,10 +734,13 @@ namespace ego_planner
+         if (!have_target_) return false;
+         bspline.planner_session_id = managed_session_;
+         bspline.mission_id = managed_mission_; bspline.goal_id = managed_goal_;
+       }
+       bspline_pub_.publish(bspline);
++      if (managed_ && require_known_space_)
++        planner_manager_->grid_map_->witnessSpline(witness, bspline.goal_id, bspline.traj_id,
++            guarded_start_, odom_orient_, start_body_half_size_, rolling_ ? 0.01 : 0.04);
+ 
+       visualization_->displayOptimalList(info->position_traj_.get_control_points(), 0);
+     }
+ 
+     return plan_success;
