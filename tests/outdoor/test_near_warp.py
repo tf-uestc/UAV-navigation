@@ -105,10 +105,15 @@ class NativeWarp(unittest.TestCase):
             self.assertEqual(proof["decision"], "accepted")
             self.assertEqual(result.source, "near_depth")
             self.assertEqual(proof["basis"], "two_sides")
-            self.assertGreaterEqual(min(proof["per_side"]), 4)
+            self.assertGreaterEqual(min(proof["certified"]), 4)
             packet = scene[3]
             u, v = proof["native_pixel"]
             self.assertIn(v*256+u, proof["support"])
+            self.assertIn(v*256+u, proof["joint"])
+            self.assertGreaterEqual(proof["joint_area"], 12.)
+            for item in proof["shortlist"]:
+                ux, vy = item["pixel"]
+                self.assertIn(vy*256+ux, proof["joint"])
             s = float(packet.depth_m[v, u])
             self.assertEqual(s, proof["slant_m"])
             expected = packet.camera.origin+packet.camera.rays([u, v])*s
@@ -214,6 +219,26 @@ class NativeWarp(unittest.TestCase):
         self.assertEqual(rec["basis"], "laser_and_side")
         self.assertTrue(rec["strong_laser"])
         self.assertEqual(min(rec["per_side"]), 0)
+
+    def test_complementary_failures_are_not_bilateral_observations(self):
+        v, im, sides, packet = self.flat
+        rng = np.random.default_rng(38165)
+        for gap in (0, 8, 16, 30):
+            for noisy in (False, True):
+                broken = []
+                for sg, (cam, rgb) in zip((-1, 1), sides):
+                    x = np.arange(512)+sg*128-255.5
+                    keep = sg*x < gap
+                    copy = rgb.copy()
+                    copy[:, keep] = (rng.integers(0, 256, copy[:, keep].shape, dtype=np.uint8)
+                                     if noisy else 127)
+                    broken.append((cam, copy))
+                with self.subTest(gap=gap, noisy=noisy):
+                    value, proof = _measure((v, im, broken, packet))
+                    self.assertIs(value, EMPTY)
+                    self.assertGreaterEqual(min(proof["per_side"]), 15)
+                    self.assertEqual(proof["joint"], [])
+                    self.assertEqual(proof["qualified"], 0)
 
     def test_current_laser_penetration_occlusion_and_bypass(self):
         v, image, sides, p = self.flat

@@ -253,15 +253,26 @@ def _photo(view, bgr, others, packet, g, windows, strong, proof):
         proof["sides"].append(dict(stamp_ns=camera.stamp_ns, baseline=baseline.tolist(),
                                    counts=dict(reasons), confirmed=chosen,
                                    occluded_or_outside=np.flatnonzero(missing[side]).tolist()))
-    accepted = np.flatnonzero(confirmed.any(axis=0))
     per_side = confirmed.sum(axis=1)
-    bilateral = len(accepted) >= 10 and min(per_side) >= 4
-    proof.update(qualified=len(accepted), per_side=per_side.tolist())
+    common = confirmed.all(axis=0)
+    joint = windows[common, 12]
+    y, x = np.divmod(joint, 256)
+    area = _area(np.column_stack((x, y)))
+    # Disjoint successes around a missing central strip provide no mutual
+    # check. An isolated one-sided patch with an in-frame but failed partner
+    # is never support, even when other patches have passed on both sides.
+    one_sided = confirmed & missing[::-1]
+    eligible = common | one_sided.any(axis=0)
+    accepted = np.flatnonzero(eligible)
+    certified = confirmed[:, accepted].sum(axis=1)
+    bilateral = len(joint) >= 3 and area >= 12. and len(accepted) >= 10 and min(certified) >= 4
+    proof.update(qualified=len(accepted), per_side=per_side.tolist(), joint=joint.tolist(),
+                 certified=certified.tolist(), joint_area=area)
     if not bilateral:
         # No sparse mixture of incompatible one-sided votes. A whole wing
         # and the current laser must both be independently sufficient.
-        side = int(np.argmax(per_side))
-        accepted = np.flatnonzero(confirmed[side] & missing[1-side])
+        side = int(np.argmax(one_sided.sum(axis=1)))
+        accepted = np.flatnonzero(one_sided[side])
         _require(strong and len(accepted) >= 8, "weak_independent_support")
     support = windows[accepted, 12]
     v, u = np.divmod(support, 256)
@@ -275,10 +286,10 @@ def _photo(view, bgr, others, packet, g, windows, strong, proof):
             y, x = np.divmod(section, 256)
             _require(_area(np.column_stack((x, y))) >= 12., "collinear_support")
     proof["basis"] = "two_sides" if bilateral else "laser_and_side"
-    return support, xy
+    return support, xy, common[accepted] if bilateral else np.ones(len(support), bool)
 
 
-def _select(view, packet, g, support, xy, proof):
+def _select(view, packet, g, support, xy, electable, proof):
     slant = g.source.flat[support]
     radial = np.linalg.norm(xy, axis=1)
     order = np.argsort(slant, kind="stable")
@@ -286,7 +297,9 @@ def _select(view, packet, g, support, xy, proof):
     median = slant[order[np.searchsorted(mass, mass[-1]*.5)]]
     score = abs(slant-median)/(.035+.025*median)+.65*radial
     ranking = np.argsort(score, kind="stable")
-    candidates = [int(support[k]) for k in ranking if max(abs(xy[k])) <= .85][:7]
+    # Only a point measured on both wings can be the endpoint of the
+    # bilateral path. The laser-and-side route has its own certified support.
+    candidates = [int(support[k]) for k in ranking if electable[k] and max(abs(xy[k])) <= .85][:7]
     checks, good = [], []
     for pixel in candidates:
         uv = [pixel % 256, pixel//256]
@@ -324,8 +337,8 @@ def supplement(baseline: Estimate, view: TargetView, bgr, others, depth_view=Non
         strong = _beams(view, depth_view, g, inner, proof.setdefault("laser", {}))
         windows = _windows(g, inner)
         proof.update(windows=windows[:, 12].tolist(), strong_laser=strong)
-        support, xy = _photo(view, bgr, others, depth_view, g, windows, strong, proof)
-        result = _select(view, depth_view, g, support, xy, proof)
+        support, xy, electable = _photo(view, bgr, others, depth_view, g, windows, strong, proof)
+        result = _select(view, depth_view, g, support, xy, electable, proof)
     except _Stop as exc:
         proof.update(decision=str(exc))
         return baseline
