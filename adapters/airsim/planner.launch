@@ -1,5 +1,6 @@
 <launch>
   <arg name="use_lidar" default="false"/>
+  <arg name="outdoor_lidar" default="false"/>
   <arg name="rolling" default="E0"/>
   <!-- Independent local ENU map. Relaunch at rest only, with new map/goal session IDs. -->
   <include file="$(find uav_vln_bringup)/launch/planner_verified.launch">
@@ -25,6 +26,14 @@
     <param name="/ego_planner_node/fsm/emergency_time_" value="1.5"/>
   </group>
   <param name="/ego_planner_node/grid_map/airsim_lidar" value="$(arg use_lidar)" type="bool"/>
+  <group if="$(arg outdoor_lidar)">
+    <param name="/ego_planner_node/grid_map/outdoor_lidar" value="true" type="bool"/>
+    <param name="/ego_planner_node/grid_map/enable_independent_cloud" value="false" type="bool"/>
+    <param name="/ego_planner_node/grid_map/max_ray_length" value="7.5"/>
+    <param name="/ego_planner_node/grid_map/local_update_range_x" value="8.0"/>
+    <param name="/ego_planner_node/grid_map/local_update_range_y" value="8.0"/>
+    <param name="/ego_planner_node/grid_map/local_update_range_z" value="4.0"/>
+  </group>
   <param name="/ego_planner_node/grid_map/fx" value="128.0"/>
   <param name="/ego_planner_node/grid_map/fy" value="128.0"/>
   <param name="/ego_planner_node/grid_map/cx" value="127.5"/>

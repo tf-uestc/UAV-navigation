@@ -22,6 +22,7 @@ def profile():
 def configure(cfg, fixture=False):
     vehicle = cfg["Vehicles"]["Drone_1"]
     vehicle["Sensors"][NAME] = profile()
+    vehicle["Cameras"].pop("ego_depth", None)
     if fixture:
         if vehicle["VehicleType"] != "SimpleFlight":
             raise ValueError("reference cameras are isolated from flight processes")

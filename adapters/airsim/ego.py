@@ -99,11 +99,12 @@ class Planner:
         self.player = TrajectoryBuffer()
         self.seq, self.mission = 0, str(uuid.uuid4())
         self.pending, self.abort = [], None
-        self.bridge = Bridge(offset=EGO_OFFSET, native=True)
+        self.laser_map = getattr(stack.args, "outdoor_lidar", False)
+        self.bridge = None if self.laser_map else Bridge(offset=EGO_OFFSET, native=True)
         self.lidar = None
         if stack.lidar:
             from .lidar_bridge import LidarBridge
-            self.lidar = LidarBridge()
+            self.lidar = LidarBridge(outdoor=self.laser_map)
         self.odom = rospy.Publisher("/airsim/planning_odom", Odometry, queue_size=3)
         self.request = rospy.Publisher("/uav/planning/request", String, queue_size=3)
         self.cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=3)
@@ -219,15 +220,19 @@ class Planner:
         timeout = time.monotonic()+15
         # The first map heartbeat alone does not imply repeated ray coverage.
         # After every shift, let the fresh graph integrate several frames at rest.
-        while not self.prepared() or self.ready[1]["gateway_session_id"] == previous or self.frames < 18:
+        def observations():
+            if self.laser_map:
+                return self.lidar.summary()["current_map_fused"]
+            return self.frames
+        while not self.prepared() or self.ready[1]["gateway_session_id"] == previous or observations() < 18:
             check()
             if time.monotonic() > timeout:
                 if self.lidar is not None and not self.lidar.ready():
                     raise RuntimeError("no fresh LiDAR fusion acknowledgements; check lidar-fusion.patch")
                 raise NoPlan("map_not_ready")
             time.sleep(.03)
-        if previous is not None:
-            self.log("map_warm", frames=self.frames)
+        if previous is not None or self.laser_map:
+            self.log("map_warm", frames=observations(), source="lidar" if self.laser_map else "depth")
         if (rospy.get_param("/ego_planner_node/fsm/require_known_space", False) is not True or
                 rospy.get_param("/ego_planner_node/grid_map/obstacles_inflation", 0) < .35):
             raise RuntimeError("missing known-space guard or inflation")
@@ -241,8 +246,15 @@ class Planner:
             prefix = "/ego_planner_node/grid_map/"
             if (rospy.get_param(prefix+"airsim_lidar", False) is not True or
                     rospy.get_param(prefix+"enable_independent_cloud", True) is not False or
-                    rospy.get_param(prefix+"lidar_model", 0) != 1):
+                    rospy.get_param(prefix+"outdoor_lidar", False) is not self.laser_map or
+                    rospy.get_param(prefix+"lidar_model", 0) != (2 if self.laser_map else 1)):
                 raise RuntimeError("unexpected LiDAR fusion configuration")
+            if self.laser_map and (rospy.get_param("/ego_planner_node/fsm/managed_control", False) is not True
+                    or any(rospy.get_param(prefix+k, None)!=v for k,v in {
+                        "resolution":.1, "max_ray_length":7.5, "local_update_range_x":8.,
+                        "local_update_range_y":8., "local_update_range_z":4.,
+                        "virtual_ceil_height":3.8}.items())):
+                raise RuntimeError("outdoor grid settings mismatch")
         return self.ready[1]
 
     def track(self, goal, yaw, check, velocity, turn):

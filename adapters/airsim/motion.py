@@ -81,7 +81,8 @@ class Motion:
         self.check()
         if self.rpc.isApiControlEnabled(vehicle_name=DRONE):
             raise RuntimeError("expected an unused vehicle")
-        if self.planner:
+        outdoor = getattr(self.stack.args, "outdoor_lidar", False)
+        if self.planner and not outdoor:
             front = self.rpc.simGetCameraInfo("0", vehicle_name=DRONE)
             near = self.rpc.simGetCameraInfo("ego_depth", vehicle_name=DRONE)
             if (abs(near.fov-90.) > .1 or abs(math.dist(xyz(front.pose.position),
@@ -106,6 +107,18 @@ class Motion:
         p0, _ = self.local()
         stamps = []
         for _ in range(8):
+            if outdoor:
+                frames = self.rpc.simGetImages(
+                    [self.api.ImageRequest(str(i), self.api.ImageType.Scene, False, False)
+                     for i in range(4)], vehicle_name=DRONE)
+                if (len(frames) != 4 or any(f.width != 512 or f.height != 512 or
+                        len(f.image_data_uint8) != 512*512*3 for f in frames)):
+                    raise RuntimeError("outdoor camera stream mismatch")
+                stamps.append(int(frames[0].time_stamp))
+                if len(stamps)==3:
+                    break
+                time.sleep(.12)
+                continue
             try:
                 batch = read_views(self.rpc, self.telemetry, self.log)
             except Reject as exc:
@@ -123,7 +136,7 @@ class Motion:
             raise RuntimeError("unexpected simulated arm state")
         if self.stack.lidar:
             from .lidar import preflight
-            preflight(self.rpc, self.telemetry, self.check, self.log)
+            preflight(self.rpc, self.telemetry, self.check, self.log, outdoor=outdoor)
             if self.telemetry.link[1].armed:
                 raise RuntimeError("unexpected arm during LiDAR preflight")
         self.log("stationary", snapshots=3, mavros=bool(self.telemetry), armed=False)
@@ -209,8 +222,9 @@ class Motion:
 
     def mapping(self):
         if self.planner:
-            self.depth = DepthWorker(self.planner)
-            self.depth.thread.start()
+            if not getattr(self.stack.args, "outdoor_lidar", False):
+                self.depth = DepthWorker(self.planner)
+                self.depth.thread.start()
             if self.stack.lidar:
                 from .lidar import LidarWorker
                 self.lidar_worker = LidarWorker(self.planner)
