@@ -33,13 +33,17 @@ def synthetic(root, split="D", panel=False, cases=None, mutate=None):
         case = cases.get(n)
         route, mode = state.route, job["mode"]
         special = route["kind"] in b.SCENES
-        state.record(dict(builds=builds, resumed=None))
+        resumed = None
+        if case == "resumed":
+            (batch/"pauses").mkdir(exist_ok=True)
+            resumed = c.archive_stop(state,c.mark_stop(batch)["stop_sha"])
+        state.record(dict(builds=builds, resumed=resumed))
         archive, measured, score = None, {}, None
         complete = case not in ("startup","interrupted","collision","no_scene","failure")
         startup = case not in ("startup","interrupted")
         missing = {"startup":["startup","score_binding"], "interrupted":["startup","flight_exit"],
                    "no_scene":["evidence.json","score_binding"], "replay_only":["score.json"],
-                   "gap":["score_binding"]}.get(case, [])
+                   "gap":["score_binding"], "score_exit":["score_exit"]}.get(case, [])
         capture = 11 if case == "interrupted" else 10 if case in ("startup","gap","no_scene") else 0
         flight = 3 if case == "interrupted" else int(not complete)
         release = builds["release"] if case not in ("interrupted","release") else None
@@ -104,8 +108,12 @@ def synthetic(root, split="D", panel=False, cases=None, mutate=None):
         passed = score and score["passed"]
         verdict = dict(status="missing" if missing else "passed" if passed else "failed",
                        start_ok=startup, program=program, missing=missing, score_passed=passed)
-        result = c.outcome("exited", 0)
         for stage in ("flight","scene","seal"):
+            result = c.outcome("exited", int(stage == "flight" and not complete))
+            if stage == "scene" and not special:
+                result = c.outcome("not_required")
+            if stage == "seal" and case in ("score_exit","silent_exit"):
+                result = c.outcome("interrupted")
             selected = {k:v for k,v in measured.items() if stage==("scene" if k in c.SCENE else
                                                                    "seal" if k=="score.json" else "flight")}
             payload = dict(exit=result, present=archive is not None, members=selected, log=None)
@@ -278,6 +286,48 @@ class Analysis(unittest.TestCase):
         self.assertEqual(group["E0"]["cruise_stops"],1)
         self.assertEqual(data["by_mode"]["E0"]["passed"],23)
         self.assertEqual(data["by_mode_kind"]["E2"]["forest"]["planned"],4)
+        self.assertTrue(data["acceptance"]["final_eligible"])
+        self.assertTrue(data["by_mode"]["E2"]["actual_pass"])
+        self.assertTrue(data["by_mode"]["E1"]["actual_pass"])
+        self.assertFalse(data["by_mode"]["E0"]["actual_pass"])
+
+    def test_formal_gate_never_promotes_a_replay_or_an_incomplete_publication(self):
+        for case,problem in (("replay_only","score.json"), ("release","release_missing"),
+                             ("score_exit","score_exit"), ("silent_exit","score_exit")):
+            with self.subTest(case=case):
+                args = self.setup_batch(split="H",cases={3:case})
+                data = fa.analyze(**args)
+                gate = data["acceptance"]
+                raw = data["preregistered"]["splits"]["H"]["E2"]
+                self.assertTrue(raw["passed"])
+                self.assertEqual(raw["completed"],24)
+                self.assertTrue(gate["by_mode"]["E2"]["original_summary"]["passed"])
+                self.assertEqual(data["by_mode"]["E2"]["passed"],24 if case=="release" else 23)
+                self.assertFalse(gate["final_eligible"])
+                self.assertEqual(gate["blocking_jobs"][problem],[3])
+                self.assertFalse(data["full_archive_and_seals"])
+                self.assertFalse(data["all_pairs_comparable"])
+                for mode in b.MODES:
+                    self.assertFalse(gate["by_mode"][mode]["actual_pass"])
+                    self.assertFalse(data["by_mode"][mode]["actual_pass"])
+                    self.assertIn(problem,data["by_mode"][mode]["acceptance_reasons"])
+
+    def test_acknowledged_pause_pending_stop_and_orphan_marker(self):
+        args = self.setup_batch(split="H",cases={3:"resumed"})
+        gate = fa.analyze(**args)["acceptance"]
+        self.assertTrue(gate["final_eligible"])
+        self.assertEqual(gate["resumed_pauses"],1)
+        c.mark_stop(args["batch"])
+        gate = fa.analyze(**args)["acceptance"]
+        self.assertFalse(gate["final_eligible"])
+        self.assertIn("stop_pending",gate["reasons"])
+        (args["batch"]/"STOP").rename(args["batch"]/"pauses"/"unclaimed.stop")
+        gate = fa.analyze(**args)["acceptance"]
+        self.assertIn("unbound_pause",gate["reasons"])
+        self.assertFalse(gate["by_mode"]["E2"]["actual_pass"])
+        next((args["batch"]/"pauses").glob("003-*.stop")).write_bytes(b"changed")
+        with patch.object(b,"verify",side_effect=AssertionError("opened before pause verification")):
+            self.assertRaises(ValueError,fa.analyze,**args)
 
     def test_unbalanced_development_panel(self):
         data = fa.analyze(**self.setup_batch(panel=True))
@@ -287,6 +337,8 @@ class Analysis(unittest.TestCase):
         self.assertFalse(data["preregistered"]["splits"]["D"]["E2"]["meets_targets"])
         self.assertEqual(data["matched"]["E2-E1"]["scheduled"],0)
         self.assertTrue(all(p["excluded"] == ["not_scheduled"] for p in data["pairs"]))
+        self.assertIn("development_only",data["acceptance"]["reasons"])
+        self.assertFalse(data["by_mode"]["E2"]["actual_pass"])
 
     def test_build_map_pairing_and_missing_publication(self):
         data = fa.analyze(**self.setup_batch(cases={1:"map",2:"sensor",3:"release"}))

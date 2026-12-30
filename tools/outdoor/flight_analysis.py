@@ -243,6 +243,33 @@ def observations(score, route):
                 intervention=score.get("intervention"), metrics=metrics)
 
 
+def seal_issues(ledger, route, row, score, attempt):
+    """A successful later replay cannot supply a missing original score or worker exit."""
+    verdict = ledger["seal"]["verdict"]
+    issues = set(verdict["missing"])
+    if any(ledger[k]["present"] is not True for k in ("flight","scene","seal")):
+        issues.add("missing_run")
+    flight = ledger["flight"]["exit"]
+    complete = attempt.get("complete")
+    if (flight.get("state") != "exited" or type(flight.get("code")) is not int or flight["code"] < 0 or
+            type(complete) is not bool or (flight["code"] == 0) != complete or
+            verdict["program"] != ("completed" if complete else "failed") or
+            row["flight_code"] != int(not complete)):
+        issues.add("flight_exit")
+    permitted = ([course.outcome("exited", i) for i in (0,1)] if route["kind"] in bundle.SCENES
+                 else [course.outcome("not_required")])
+    if canonical(ledger["scene"]["exit"]) not in map(canonical,permitted):
+        issues.add("scene_exit")
+    if canonical(ledger["seal"]["exit"]) != canonical(course.outcome("exited",0)):
+        issues.add("score_exit")
+    original = ledger["seal"]["members"].get("score.json")
+    if not original:
+        issues.add("score.json")
+    if score is None or original != measure(canonical(score)) or verdict["score_passed"] is not score["passed"]:
+        issues.add("score_binding")
+    return sorted(issues)
+
+
 def record(job, route, ledger, row, score, meta, frozen):
     bind(job, route, ledger, row, score, meta, frozen)
     verdict = ledger["seal"]["verdict"]
@@ -255,7 +282,8 @@ def record(job, route, ledger, row, score, meta, frozen):
     first, last = attempt.get("started_ns"), attempt.get("ended_ns")
     runtime = ((last-first)/1.e9 if type(first) is type(last) is int and 0 < first < last else None)
     start = attempt.get("start_ok")
-    missing = verdict["status"] == "missing" or row["capture_code"] != 0 or score is None
+    defects = seal_issues(ledger, route, row, score, attempt)
+    missing = bool(defects) or row["capture_code"] != 0 or score is None
     result = "missing" if missing else verdict["status"]
     raw = row["raw"] or {}
     sealed = ledger["seal"]["members"].get("score.json", {}).get("sha256")
@@ -267,14 +295,14 @@ def record(job, route, ledger, row, score, meta, frozen):
                 flight_code=row["flight_code"], capture_code=row["capture_code"], issues=row["issues"],
                 stage_exits={k:ledger[k]["exit"] for k in ("flight","scene","seal")},
                 program=verdict["program"], seal_status=verdict["status"], missing=verdict["missing"],
-                data_missing=missing, status=result, start_ok=start if type(start) is bool else None,
+                seal_issues=defects, data_missing=missing, status=result, start_ok=start if type(start) is bool else None,
                 startup_failure=not start if type(start) is bool else None, attempt_wall_s=runtime,
                 program_complete=attempt.get("complete"), reason=s.get("reason") or attempt.get("reason"),
                 errors=s["errors"], score_completed=s.get("completed"), score_passed=s.get("passed"),
                 completed=not missing and s["completed"] is True, passed=result == "passed",
                 scene_verified=(None if route["kind"] not in bundle.SCENES or not row["raw"] or
                                 not ledger["scene"]["members"].get("evidence.json") or
-                                {"scene_binding","scene_exit"}.intersection(verdict["missing"])
+                                {"scene_binding","scene_exit"}.intersection(defects)
                                 else ledger["scene"]["exit"]["code"] == 0),
                 e0_segments=events.get("local_goals") if job["mode"] == "E0" else None,
                 e0_clipped_segments=events.get("clipped_goals") if job["mode"] == "E0" else None,
@@ -362,6 +390,62 @@ def matched_summary(rows):
                        for k in (*PAIR_VALUES, "cruise_stops", "position_cruise_stops")})
 
 
+def acceptance(state, ledger, rows, modes, summary, complete, pairs):
+    """Archive and comparability are shared prerequisites, policy targets are mode-specific."""
+    split = state.frozen["split"]
+    recorded = summary["splits"][split]
+    reasons, by_job = set(), {}
+    if split != "H":
+        reasons.add("development_only")
+    if not complete:
+        reasons.add("incomplete_archive_or_seals")
+    if not all(p["comparable"] for p in pairs):
+        reasons.add("incomparable_pairs")
+    if bundle.exists(state.root/"STOP"):
+        reasons.add("stop_pending")
+    resumed = [item["claim"]["resumed"]["name"] for item in ledger if item["claim"]["resumed"]]
+    archived = set()
+    if bundle.exists(state.root/"pauses"):
+        safe(state.root/"pauses", True)
+        archived = {p.name for p in (state.root/"pauses").iterdir()}
+    if len(resumed) != len(archived) or set(resumed) != archived:
+        reasons.add("unbound_pause")
+    for row in rows:
+        issues = set(row["seal_issues"])
+        if row["data_missing"]:
+            issues.add("incomplete_capture")
+        if row["release_sha"] is None:
+            issues.add("release_missing")
+        if not row["raw_score_matches"]:
+            issues.add("unbound_original_score")
+        for reason in sorted(issues):
+            by_job.setdefault(reason,[]).append(row["number"])
+    reasons.update(by_job)
+    for mode, stats in modes.items():
+        original = recorded[mode]
+        if not original["formal_eligible"]:
+            reasons.add("formal_design_ineligible")
+        if not original["complete_safety_coverage"]:
+            reasons.add("incomplete_safety_coverage")
+        if any(original[k] != stats[k] for k in ("planned","completed")):
+            reasons.add("completion_count_mismatch")
+    eligible, by_mode = not reasons, {}
+    for mode, stats in modes.items():
+        original = recorded[mode]
+        passed = eligible and original["passed"] is True
+        blockers = sorted(reasons)
+        if original["meets_targets"] is not True:
+            blockers.append("registered_targets_not_met")
+        selection = {k:original[k] for k in ("planned","completed","completion_rate","collisions",
+                     "cruise_stops","formal_eligible","complete_safety_coverage","meets_targets","passed")}
+        by_mode[mode] = dict(original_summary=selection, final_eligible=eligible, actual_pass=passed,
+                             reasons=blockers)
+        stats.update(original_passed=original["passed"], final_eligible=eligible, actual_pass=passed,
+                     acceptance_reasons=blockers)
+    return dict(final_eligible=eligible, reasons=sorted(reasons), blocking_jobs=by_job,
+                resumed_pauses=len(resumed), by_mode=by_mode)
+
+
 def analyze(review, batch, *, receipt_sha, manifest_sha, jobs_sha, release_sha, checkpoint):
     pins = dict(manifest_sha=manifest_sha, jobs_sha=jobs_sha, release_sha=release_sha)
     require(all(map(fs.sha256_string, (*pins.values(), receipt_sha, checkpoint))), "five external SHA required")
@@ -401,6 +485,7 @@ def analyze(review, batch, *, receipt_sha, manifest_sha, jobs_sha, release_sha, 
                for k in sorted({p["contrast"] for p in pairs})}
     complete = receipt["archive_complete"] and not any(r["data_missing"] for r in rows)
     all_matched = all(p["comparable"] for p in pairs)
+    gate = acceptance(state, ledger, rows, modes, matrix["summary"], complete, pairs)
     return dict(schema=SCHEMA, split=split, modes=frozen["modes"], planned=len(jobs),
                 sources=dict(**pins, receipt_sha=receipt_sha, checkpoint=checkpoint,
                              freeze_sha=digest(frozen), builds=state.builds, review_sha=receipt["review"]["sha256"],
@@ -409,7 +494,7 @@ def analyze(review, batch, *, receipt_sha, manifest_sha, jobs_sha, release_sha, 
                 thresholds=dict(speed_below_mps=fs.SPEED, dwell_at_least_s=fs.DWELL,
                                 final_error_at_most_m=fs.ARRIVAL, completion_at_least=.95,
                                 max_cruise_stops=0, max_collisions=0),
-                full_archive_and_seals=complete, all_pairs_comparable=all_matched,
+                full_archive_and_seals=complete, all_pairs_comparable=all_matched, acceptance=gate,
                 preregistered=matrix["summary"], flights=rows, by_mode=modes, by_kind=kinds,
                 by_mode_kind=cells, pairs=pairs, matched=matched)
 
