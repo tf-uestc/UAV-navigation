@@ -14,6 +14,34 @@ def bearing(a, b):
     return math.atan2(b[1]-a[1], b[0]-a[0])
 
 
+def observe_settling(samples, stamp, pose):
+    """Require a window of distinct, measured SITL estimates on both clocks."""
+    if (type(stamp) is not int or stamp <= 0 or len(pose) != 4
+            or not all(math.isfinite(x) for x in pose)):
+        raise RuntimeError("invalid stationary estimate")
+    if samples and stamp < samples[-1][0]:
+        raise RuntimeError("reversed stationary odometry")
+    if samples and stamp == samples[-1][0]:
+        if tuple(pose) != samples[-1][1]:
+            raise RuntimeError("conflicting stationary estimate")
+        return None
+    samples.append((stamp, tuple(pose)))
+    if stamp-samples[0][0] < 9_000_000_000 or len(samples) < 25:
+        return None
+    first = len(samples)-25
+    while first > 0 and stamp-samples[first][0] < 1_500_000_000:
+        first -= 1
+    window = samples[first:]
+    gap = max(b[0]-a[0] for a, b in zip(window, window[1:]))
+    delta = max(math.dist(p[:3], pose[:3]) for _, p in window)
+    heading = max(abs(math.remainder(p[3]-pose[3], 2*math.pi)) for _, p in window)
+    if gap > 250_000_000 or delta >= .12 or heading >= .04:
+        return None
+    return dict(begin_ns=samples[0][0], window_ns=window[0][0], last_ns=stamp,
+                distinct=len(window), gap_ns=gap, max_delta_m=delta, max_yaw_rad=heading,
+                window=window)
+
+
 class Motion:
     """Run only in a freshly created, owned simulator session. No general flight URL."""
     def __init__(self, stack, journal):
@@ -108,6 +136,19 @@ class Motion:
             recent = []
             while True:
                 self.check()
+                if outdoor:
+                    if self.telemetry.link[1].armed or self.rpc.isApiControlEnabled(vehicle_name=DRONE):
+                        raise RuntimeError("unexpected control during stationary checks")
+                    stamp, pos, rotation = self.telemetry.stamped()
+                    info = observe_settling(recent, stamp, pose4(pos, rotation))
+                    elapsed = time.monotonic()-t0
+                    if elapsed > 48.:
+                        raise RuntimeError("SITL origin did not settle")
+                    if elapsed >= 11. and info is not None:
+                        self.log("outdoor_origin", wall_s=elapsed, armed=False, **info)
+                        break
+                    time.sleep(.10)
+                    continue
                 recent.append(pose4(*self.local()))
                 recent = recent[-25:]
                 if (time.monotonic()-t0 >= 11. and len(recent) == 25 and
@@ -119,15 +160,20 @@ class Motion:
                 time.sleep(.10)
         p0, _ = self.local()
         stamps = []
+        views = []
         for _ in range(8):
             if outdoor:
+                self.check()
+                if self.telemetry and self.telemetry.link[1].armed:
+                    raise RuntimeError("unexpected arm during outdoor camera preflight")
                 frames = self.rpc.simGetImages(
                     [self.api.ImageRequest(str(i), self.api.ImageType.Scene, False, False)
                      for i in range(4)], vehicle_name=DRONE)
                 if (len(frames) != 4 or any(f.width != 512 or f.height != 512 or
                         len(f.image_data_uint8) != 512*512*3 for f in frames)):
                     raise RuntimeError("outdoor camera stream mismatch")
-                stamps.append(int(frames[0].time_stamp))
+                views.append([int(f.time_stamp) for f in frames])
+                stamps.append(views[-1][0])
                 if len(stamps)==3:
                     break
                 time.sleep(.12)
@@ -143,7 +189,13 @@ class Motion:
             if len(stamps) == 3:
                 break
             time.sleep(.12)
-        if len(stamps) < 3 or not (stamps[0] < stamps[1] < stamps[2]) or math.dist(p0, self.local()[0]) > .15:
+        drift = math.dist(p0, self.local()[0])
+        if outdoor:
+            self.log("outdoor_cameras", stamps_ns=views, drift_m=drift,
+                     armed=self.telemetry.link[1].armed if self.telemetry else None)
+            if len(views)!=3 or not all(0 < a < b < c for a,b,c in zip(*views)):
+                raise RuntimeError("outdoor camera timebase")
+        if len(stamps) < 3 or not (stamps[0] < stamps[1] < stamps[2]) or drift > .15:
             raise RuntimeError("unstable stationary timebase or pose")
         if self.telemetry and self.telemetry.link[1].armed:
             raise RuntimeError("unexpected simulated arm state")
