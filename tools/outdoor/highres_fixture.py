@@ -20,7 +20,7 @@ from .probe import EXE, locate
 from .sensors import K512
 
 
-VERSION = "native-scene-1024-1"
+VERSION = "native-scene-1024-2"
 K1024 = np.array([[512., 0., 511.5], [0., 512., 511.5], [0., 0., 1.]])
 
 
@@ -173,6 +173,31 @@ def load_sensor(folder, row):
     return meta, bgr
 
 
+def _scale_fit(p, q):
+    """Robust similarity in 512-pixel coordinates, including optical-center offset."""
+    a, b = p.astype(float)-K512[:2, 2], q.astype(float)-K512[:2, 2]
+    keep = np.ones(len(p), bool)
+    for iteration in range(5):
+        if keep.sum() < max(18, .65*len(p)) or min(np.ptp(a[keep], axis=0)) < 128:
+            return {}
+        x, y = a[keep], b[keep]
+        x0, y0 = x.mean(axis=0), y.mean(axis=0)
+        u, v = x-x0, y-y0
+        denom = np.sum(u*u)
+        c = np.sum(u*v)/denom
+        s = np.sum(u[:, 0]*v[:, 1] - u[:, 1]*v[:, 0])/denom
+        rotation = np.array([[c, s], [-s, c]])
+        offset = y0 - x0 @ rotation
+        residual = np.linalg.norm(a @ rotation + offset - b, axis=1)
+        use = residual <= np.clip(2.5*np.median(residual), .35, 1.2)
+        if iteration == 4 or np.array_equal(keep, use):
+            break
+        keep = use
+    return dict(relative_scale=math.hypot(c, s), center_offset_px=offset.tolist(),
+                rotation_rad=math.atan2(s, c), scale_inliers=int(keep.sum()),
+                scale_residual_px=float(np.median(residual[keep])))
+
+
 def pixel_check(original, native):
     """Geometry and local appearance diagnostics only. Never warp the detector input."""
     if original.shape != (512, 512, 3) or native.shape != (1024, 1024, 3):
@@ -224,8 +249,13 @@ def pixel_check(original, native):
                  median_error_px=float(np.median(distance)),
                  p90_error_px=float(np.percentile(distance, 90)),
                  median_cycle_px=float(np.median(back[use])))
+    fit = _scale_fit(p[use], q[use])
+    stats.update(fit)
     if stats["median_error_px"] > .75 or stats["p90_error_px"] > 1.8:
         return dict(stats, reason="pixel_alignment_failed")
+    if (not fit or abs(fit["relative_scale"]-1.) > .0015 or
+            np.linalg.norm(fit["center_offset_px"]) > .75 or abs(fit["rotation_rad"]) > .003):
+        return dict(stats, reason="pixel_scale_or_center_mismatch")
     stats.update(verified=True, reason="aligned")
     return stats
 
@@ -244,12 +274,54 @@ def _scene(rpc, channel):
     return f
 
 
-def _render_check(row, cam, frame, fov):
+def _projection(info):
+    """AirSim SceneCapture projection in NED coordinates, independent of the CineCamera."""
+    cine = float(info.fov)
+    if not math.isfinite(cine) or not 0 < cine < 180.:
+        raise ValueError("invalid CineCamera metadata")
+    mat = np.asarray(info.proj_mat.matrix, dtype=float)
+    if mat.shape != (4, 4) or not np.isfinite(mat).all():
+        raise ValueError("missing or nonfinite Scene projection")
+    # AirSim transposes the UE projection after NED-to-render-axis conversion.
+    # North supplies the homogeneous divisor. East and Down set X and Y.
+    ideal = np.array([[0., 1., 0., 0.], [0., 0., -1., 0.], [-1., 0., 0., 0.]])
+    verified = (np.allclose(mat[[0, 1, 3]], ideal, rtol=0., atol=2.e-5)
+                and np.max(np.abs(mat[2, 1:3])) <= 2.e-5 and abs(mat[2, 3]) > 1.e-8)
+    w = -mat[3, 0]
+    if abs(w) < 1.e-8:
+        raise ValueError("non-perspective Scene projection")
+    sx, sy = mat[0, 1]/w, -mat[1, 2]/w
+    angles = [math.degrees(2*math.atan2(1., value)) for value in (sx, sy)]
+    scene = np.array([[512.*sx, 0., 511.5 + 512.*mat[0, 0]/w],
+                      [0., 512.*sy, 511.5 - 512.*mat[1, 0]/w], [0., 0., 1.]])
+    verified = verified and np.allclose(scene, K1024, rtol=0., atol=.011)
+    return dict(cine_fov_deg=cine, proj_mat=mat.tolist(), scene_fov_deg=angles,
+                scene_K=scene.tolist(), verified=bool(verified))
+
+
+def _optics(rpc, channel):
+    """Optional diagnostics for the separate cinematic camera, never a fallback K."""
+    fields = {}
+    for key, method in (("focal_mm", "simGetFocalLength"), ("filmback", "simGetFilmbackSettings")):
+        try:
+            value = getattr(rpc, method)(str(channel), vehicle_name=DRONE)
+            if key == "focal_mm":
+                fields[key] = float(value) if math.isfinite(float(value)) else None
+            elif value is not None:
+                fields[key] = str(value)[:400]
+        except Exception as exc:
+            fields[key + "_unavailable"] = type(exc).__name__
+    return fields
+
+
+def _render_check(row, cam, frame, calibration):
     actual = NED_ENU @ np.asarray(xyz(frame.camera_position))
     rotation = NED_ENU @ matrix(quaternion(frame.camera_orientation)) @ OPTICAL_FRD
-    if not np.isfinite(actual).all() or not math.isfinite(fov):
+    if not np.isfinite(actual).all():
         raise ValueError("invalid render diagnostics")
-    return dict(time_ns=cam.stamp_ns, center_ns=row["center_ns"], fov_deg=fov,
+    after = calibration["after"]
+    return dict(time_ns=cam.stamp_ns, center_ns=row["center_ns"], calibration=calibration,
+                fov_deg=after["scene_fov_deg"][0], cine_fov_deg=after["cine_fov_deg"],
                 original_K=K512.tolist(), native_K=K1024.tolist(),
                 pixel_transform=(K1024 @ np.linalg.inv(K512)).tolist(),
                 original_enu=row["center"], original_axes=row["axes"],
@@ -278,14 +350,23 @@ def capture(rpc, row, original, previous_ns=0, trace=None):
             break
     if settled < 4:
         raise ValueError("station did not settle")
+
+    def projection():
+        return _projection(rpc.simGetCameraInfo(str(ch), vehicle_name=DRONE))
+
+    calibration = dict(requested_deg=90., initial=projection(), optics=_optics(rpc, ch))
+    trace["check"] = dict(calibration=calibration)
+    # Apply to the original physical channel before draining its old readbacks.
+    rpc.simSetCameraFov(str(ch), 90., vehicle_name=DRONE)
     warm = [int(_scene(rpc, ch).time_stamp) for _ in range(3)]
     time.sleep(.025)
     first = rpc.getMultirotorState(vehicle_name=DRONE)
     rpc.simPause(True)
     try:
+        calibration["before"] = projection()
         frame = _scene(rpc, ch)
+        calibration["after"] = projection()
         last = rpc.getMultirotorState(vehicle_name=DRONE)
-        fov = float(rpc.simGetCameraInfo(str(ch), vehicle_name=DRONE).fov)
     finally:
         rpc.simPause(False)
     native = np.frombuffer(frame.image_data_uint8, np.uint8).reshape(1024, 1024, -1)[:, :, :3].copy()
@@ -300,10 +381,12 @@ def capture(rpc, row, original, previous_ns=0, trace=None):
     if meta["time_ns"] <= max(previous_ns, *warm):
         raise ValueError("repeated or stale Scene readback")
     cam = verify_pose(row, meta)
-    check = _render_check(row, cam, frame, fov)
+    check = _render_check(row, cam, frame, calibration)
     check["warm_ns"] = warm
     trace["check"] = check
-    if (abs(fov-90.) > .02 or check["render_error_m"] > .012 or check["render_error_axes"] > .003
+    if not all(calibration[k]["verified"] for k in ("before", "after")):
+        raise ValueError("Scene projection does not match 90 degree centered camera")
+    if (check["render_error_m"] > .012 or check["render_error_axes"] > .003
             or check["original_error_m"] > .015 or check["original_error_axes"] > .003 or
             check["pixel_transform"] != [[2., 0., .5], [0., 2., .5], [0., 0., 1.]]):
         raise ValueError("rendered station or intrinsics disagree")

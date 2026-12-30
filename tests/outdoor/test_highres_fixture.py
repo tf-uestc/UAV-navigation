@@ -48,7 +48,10 @@ class CameraRPC:
         self.t = 1000
         self.image = NATIVE
         self.position = NS(x_val=1., y_val=0., z_val=0.)
-        self.fov = 90.
+        self.fov = 89.90362548828125
+        self.matrix = [[0., 1., 0., 0.], [0., 0., -1., 0.],
+                       [0., 0., 0., 10.], [-1., 0., 0., 0.]]
+        self.settings = []
         self.pauses = []
         self.requests = []
         self.repeated = False
@@ -65,7 +68,16 @@ class CameraRPC:
         self.pauses.append(value)
 
     def simGetCameraInfo(self, channel, vehicle_name):
-        return NS(fov=self.fov)
+        return NS(fov=self.fov, proj_mat=NS(matrix=copy.deepcopy(self.matrix)))
+
+    def simSetCameraFov(self, channel, fov_degrees, vehicle_name):
+        self.settings.append((channel, fov_degrees, vehicle_name, len(self.requests)))
+
+    def simGetFocalLength(self, channel, vehicle_name):
+        return 11.9
+
+    def simGetFilmbackSettings(self, channel, vehicle_name):
+        return "Sensor Width: 23.76"
 
     def simGetImages(self, requests, vehicle_name):
         self.requests += requests
@@ -179,8 +191,17 @@ class FixtureTests(_RigCase):
         meta, image, check = hr.capture(self.rpc, self.row, ORIGINAL)
         self.assertEqual(self.rpc.requests, [("0", 0, False, False)]*4)
         self.assertEqual(self.rpc.pauses, [True, False])
+        self.assertEqual(self.rpc.settings, [("0", 90., hr.DRONE, 0)])
         self.assertGreater(meta["time_ns"], self.row["center_ns"])
         self.assertTrue(check["alignment"]["verified"])
+        self.assertAlmostEqual(check["alignment"]["relative_scale"], 1., places=5)
+        self.assertAlmostEqual(check["cine_fov_deg"], 89.90362548828125)
+        self.assertEqual(check["fov_deg"], 90.)
+        for phase in ("initial", "before", "after"):
+            projection = check["calibration"][phase]
+            self.assertTrue(projection["verified"])
+            self.assertEqual(projection["scene_K"], hr.K1024.tolist())
+        self.assertEqual(check["calibration"]["optics"]["focal_mm"], 11.9)
         self.assertEqual(check["pixel_transform"], [[2., 0., .5], [0., 2., .5], [0., 0., 1.]])
         self.assertEqual(check["render_error_axes"], 0.)
         self.assertEqual(check["render_error_m"], 0.)
@@ -188,7 +209,7 @@ class FixtureTests(_RigCase):
         np.testing.assert_array_equal(image, NATIVE)
 
     def test_rejects_changed_camera_invalid_time_and_uncalibrated_origin(self):
-        for attr, value in (("repeated", True), ("width", 512), ("fov", 88.),
+        for attr, value in (("repeated", True), ("width", 512), ("fov", float("nan")),
                             ("position", NS(x_val=1., y_val=.017, z_val=0.))):
             fake = CameraRPC()
             setattr(fake, attr, value)
@@ -204,6 +225,40 @@ class FixtureTests(_RigCase):
                      dict(exposure_sha="0"*64)):
             with self.assertRaises(ValueError):
                 hr.verify_pose(self.row, dict(meta, **edit))
+
+    def test_scene_projection_must_be_valid_even_if_cinematic_fov_says_90(self):
+        for row, col, value in ((0, 1, 1.0016835), (1, 2, -.998), (0, 0, .0001),
+                                (3, 3, .001), (0, 3, .01), (1, 1, .001), (2, 3, 0.)):
+            rpc = CameraRPC()
+            rpc.fov = 90.
+            rpc.matrix[row][col] = value
+            with self.assertRaisesRegex(ValueError, "Scene projection"):
+                hr.capture(rpc, self.row, ORIGINAL)
+        for bad in ([], [1.]*16, np.full((4, 4), np.nan), np.eye(4)):
+            with self.assertRaises(ValueError):
+                hr._projection(NS(fov=90., proj_mat=NS(matrix=bad)))
+
+    def test_projection_must_hold_on_both_sides_of_exposure(self):
+        good = self.rpc.simGetCameraInfo("0", hr.DRONE)
+        bad = copy.deepcopy(good)
+        bad.proj_mat.matrix[0][1] = 1.0016835
+        for responses in ((good, bad, good), (good, good, bad)):
+            with patch.object(self.rpc, "simGetCameraInfo", side_effect=responses):
+                with self.assertRaisesRegex(ValueError, "Scene projection"):
+                    hr.capture(self.rpc, self.row, ORIGINAL)
+        with patch.object(self.rpc, "simGetCameraInfo", side_effect=(bad, good, good)):
+            _, _, proof = hr.capture(self.rpc, self.row, ORIGINAL)
+            self.assertFalse(proof["calibration"]["initial"]["verified"])
+            self.assertTrue(proof["calibration"]["after"]["verified"])
+
+    def test_source_to_native_scale_cannot_drift_with_good_median_motion(self):
+        center = np.array([511.5, 511.5])
+        matrix = cv2.getRotationMatrix2D(tuple(center), 0., 1.0018)
+        drift = cv2.warpAffine(NATIVE, matrix, (1024, 1024), borderMode=cv2.BORDER_REFLECT)
+        stats = hr.pixel_check(ORIGINAL, drift)
+        self.assertLess(stats["median_error_px"], .75)
+        self.assertAlmostEqual(stats["relative_scale"], 1.0018, delta=.0002)
+        self.assertEqual(stats["reason"], "pixel_scale_or_center_mismatch")
 
 
 class ArchiveTests(_RigCase):
