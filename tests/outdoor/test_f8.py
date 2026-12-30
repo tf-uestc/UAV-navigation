@@ -155,6 +155,30 @@ class Replay(unittest.TestCase):
         self.assertAlmostEqual(report["actual_increment_cny"], preview["new_units"]/1e7)
         self.assertEqual(self.score(run), report)
 
+    def test_json_arrays_match_immutable_enu_tuples_exactly(self):
+        ledger = f8.Ledger(f8.grounding.LOG, self.pins["purchase_sha"])
+        path = self.inputs.later/(self.key+".json")
+        data = f6._load(path)
+        current = next(r for r in data["estimates"] if r["mode"] == "F4N")
+        saved = current["base_estimate"]["surface_enu"]
+        self.assertIsInstance(saved, list)
+        read = f8._estimate
+
+        def immutable(record):
+            raw = read(record)
+            return f8.replace(raw, **{k: tuple(record[k]) for k in ("surface_enu", "center_enu")
+                                      if record[k] is not None})
+
+        def replay():
+            return f8._station(self.later, self.inputs.later, self.inputs.stereo2, ledger, True, True)
+
+        with patch.object(f8, "_estimate", immutable):
+            self.assertEqual(replay()[1].value.surface_enu, tuple(saved))
+            saved[0] = float(np.nextafter(saved[0], np.inf))
+            write_json(path, data)
+            with self.assertRaisesRegex(ValueError, "F4N base"):
+                replay()
+
     def test_real_infer_controls_keep_rejection_diagnostics_without_creating_a_range(self):
         # Re-use the synthetic empty station as a candidate. infer wrote both
         # F4 and F4N for it, including None and all four corrupt depth fields.

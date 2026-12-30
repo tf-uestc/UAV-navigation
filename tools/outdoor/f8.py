@@ -184,7 +184,8 @@ def _station(folder, pred, stereo, wallet, later, verify):
         _check_real(supplementary, cam, scans, sides)
         evidence.update(f4n=supplementary, depth_sha=f6._hash(folder/"depth.npz"))
         if box:
-            _need(supplementary["base"] == "F4" and supplementary["base_estimate"] == asdict(station.value),
+            _need(supplementary["base"] == "F4"
+                  and ops._digest(supplementary["base_estimate"]) == ops._digest(asdict(station.value)),
                   "F4N base is not its own F4")
             _controls(station.value, view, supplementary.get("controls"))
             actual, error = _native(folder, meta, station.value, view)
