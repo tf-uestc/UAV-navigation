@@ -1,0 +1,57 @@
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -210,10 +210,51 @@
+     if (managed_ && (msg->header.frame_id != "map" || msg->child_frame_id != "base_link"))
+       valid = false;
++    // Delay diagnostic I/O until after the update or emergency revocation.
++    struct WaitReport
++    {
++      bool waited = false, valid_clock = false;
++      double initial = 0., final_age = 0., elapsed = 0.;
++      ros::Time stamp{};
++      ~WaitReport() {
++        if (waited) ROS_INFO_STREAM("Outdoor clock wait stamp=" << stamp.toNSec()
++            << " initial_age=" << initial << " final_age=" << final_age
++            << " wall_s=" << elapsed << " valid_clock=" << valid_clock);
++      }
++    } report;
+     if (rolling_)
+     {
+-      const double age = (ros::Time::now() - msg->header.stamp).toSec();
+-      if (!valid || !(age >= 0.0 && age <= 0.25) || msg->header.stamp <= odom_stamp_ ||
++      // In SteppableClock SITL the separate roscpp /clock thread can be
++      // overtaken by this connection. Never extrapolate time or refresh
++      // previous odometry while waiting for a genuinely observed clock tick.
++      const ros::Time arrival_clock = ros::Time::now();
++      double age = (arrival_clock - msg->header.stamp).toSec();
++      bool clock_valid = true;
++      if (valid && managed_ && ros::Time::isSimTime() && !arrival_clock.isZero() &&
++          age < 0.0 && age >= -0.020 && msg->header.stamp > odom_stamp_ &&
++          planner_manager_->grid_map_->isInMap(position))
++      {
++        const auto entered = ros::SteadyTime::now();
++        const double initial = age;
++        ros::Time previous = arrival_clock;
++        double elapsed = 0.0;
++        do
++        {
++          ros::WallDuration(0.00025).sleep();
++          const ros::Time observed = ros::Time::now();
++          elapsed = (ros::SteadyTime::now() - entered).toSec();
++          clock_valid = observed >= previous && elapsed >= 0.0 && elapsed <= 0.008;
++          previous = observed;
++          age = (observed - msg->header.stamp).toSec();
++        } while (clock_valid && age < 0.0 && elapsed < 0.0075);
++        report.waited = true;
++        report.valid_clock = clock_valid;
++        report.stamp = msg->header.stamp;
++        report.initial = initial;
++        report.final_age = age;
++        report.elapsed = elapsed;
++      }
++      if (!valid || !clock_valid || !(age >= 0.0 && age <= 0.25) || msg->header.stamp <= odom_stamp_ ||
+           !planner_manager_->grid_map_->isInMap(position))
+       {
+         // Revoke before the next timer tick. Retain the last accepted pose,
+         // attitude, velocity and stamp for the emergency stop.
