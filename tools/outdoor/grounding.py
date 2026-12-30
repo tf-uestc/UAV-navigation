@@ -87,7 +87,8 @@ def parse(s):
 
 
 def payload_for(bgr, query):
-    if (bgr.shape!=(512,512,3) or not isinstance(query,str) or not 0<len(query)<=900):
+    if (bgr.shape not in ((512,512,3),(1024,1024,3)) or
+            not isinstance(query,str) or not 0<len(query)<=900):
         raise ValueError("unexpected query")
     return request(MODEL,[dict(role="user",content=[
         dict(type="text",text=PROMPT+query), image(bgr)])],180)
@@ -135,10 +136,23 @@ def detect(bgr,query,job,existing=None):
         return rec,False
 
 
-def one(folder,job):
+def one(folder,job,scale=1):
+    if scale not in (1,2):
+        raise ValueError("unsupported detector experiment")
     d=json.loads((folder/"sensor.json").read_bytes())
-    bgr=cv2.imread(str(folder/"rgb.jpg"))
-    path=folder/"detector.json"
+    if scale==1:
+        bgr=cv2.imread(str(folder/"rgb.jpg"))
+        path=folder/"detector.json"
+        journal="inference.jsonl"
+    else:
+        # Same exposure, lossless sensor capture. Enlargement is a detector
+        # preprocessor, not a claim of added optical resolution.
+        bgr=cv2.imread(str(folder/"image.png"))
+        if bgr.shape!=(512,512,3):
+            raise ValueError("unexpected input resolution")
+        bgr=cv2.resize(bgr,(1024,1024),interpolation=cv2.INTER_CUBIC)
+        path=folder/"scale2.json"
+        journal="inference-scale2.jsonl"
     start=time.monotonic()
     state={"id":job,"unix_ns":time.time_ns()}
     try:
@@ -150,7 +164,7 @@ def one(folder,job):
         raise
     finally:
         state["elapsed_s"]=time.monotonic()-start
-        with (folder.parent.parent/"inference.jsonl").open("a") as f:
+        with (folder.parent.parent/journal).open("a") as f:
             print(json.dumps(state),file=f)
     if not path.exists():
         write_json(path,rec)
@@ -162,6 +176,7 @@ if __name__=="__main__":
     p.add_argument("sensor",type=Path)
     p.add_argument("--execute",action="store_true")
     p.add_argument("--limit",type=int,default=0)
+    p.add_argument("--scale",type=int,choices=(1,2),default=1)
     a=p.parse_args()
     files=sorted(a.sensor.glob("*/sensor.json"))
     if a.limit:
@@ -170,6 +185,6 @@ if __name__=="__main__":
         print("dry run",len(files))
     else:
         for k,item in enumerate(files):
-            rec,hit=one(item.parent,item.parent.name)
+            rec,hit=one(item.parent,item.parent.name,a.scale)
             if k%10==0 or k==len(files)-1:
                 print(k+1,len(files),rec["status"],"cache" if hit else "fresh",StudyWallet(LOG).status(),flush=True)

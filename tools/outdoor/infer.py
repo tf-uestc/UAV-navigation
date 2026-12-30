@@ -42,6 +42,11 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
                 eye=cam.origin.tolist())
     if box is not None:
         view=view_for(cam,scans,box)
+    if "F1C" in modes:
+        import cv2
+        color=cv2.imread(str(folder/"image.png"),cv2.IMREAD_COLOR)
+        if color is None or color.shape!=(cam.height,cam.width,3):
+            raise ValueError("invalid registered colour")
     dep=None
     depth_error=None
     def optional_depth():
@@ -75,6 +80,9 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
             value=estimate(view,mode)
             if mode==base:
                 baseline=value
+        elif mode in ("F1","F1C"):
+            from navigation_core.outdoor.foreground import estimate as foreground
+            value=foreground(view,color if mode=="F1C" else None)
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
@@ -110,7 +118,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
 
 
 def run(root,out,modes,base=None,negative=False,receipt="detector.json"):
-    if any(v not in PRIMARY+("R7",) for v in modes) or ("R7" in modes and base not in LASER):
+    if any(v not in PRIMARY+("R7","F1","F1C") for v in modes) or ("R7" in modes and base not in LASER):
         raise ValueError("choose a valid mode and base")
     out.mkdir(exist_ok=True,parents=True)
     settings=dict(modes=list(modes),base=base,negative=negative,receipt=receipt)
