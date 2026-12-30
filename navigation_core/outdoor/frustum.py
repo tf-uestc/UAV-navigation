@@ -264,7 +264,73 @@ def _witnesses(p, mesh, groups):
     return group[a] == owner[b]
 
 
-def _outline(p, mesh, witness, ids, cells, shape, cut_sides, color, detail):
+def _silhouette(view, p, a, b, color):
+    """Confirm a localized closed region, not a difference between two pixels."""
+    keep = np.zeros(len(a), bool)
+    size = np.array([view.camera.width, view.camera.height])
+    pairs = np.stack((p.uv[a], p.uv[b]), axis=1)
+    good = np.flatnonzero(((pairs >= 2.) & (pairs < size-2.)).all(axis=(1, 2)) &
+                          (np.linalg.norm(pairs[:, 0]-pairs[:, 1], axis=1) >= 4.))
+    if len(good) < 3:
+        return keep
+    # A bright pixel or random texture cannot represent a bank. Require a
+    # coherent 5x5 raw-pixel neighbourhood on both sides of the jump.
+    x, y = np.floor(pairs[good]).astype(int).transpose(2, 0, 1)
+    dv, du = np.indices((5, 5)).reshape(2, -1)-2
+    patch = color[y[:, :, None]+dv, x[:, :, None]+du]
+    front, back = np.median(patch, axis=(0, 2))
+    axis = front-back
+    length = np.linalg.norm(axis)
+    if length < 28.:
+        return keep
+    axis /= length**2
+    values = np.einsum("...c,c->...", patch-back, axis)
+    agreement = ((np.mean(values[:, 0] >= .72, axis=1) >= .76) &
+                 (np.mean(values[:, 1] <= .28, axis=1) >= .76))
+    if _count(agreement) < 3:
+        return keep
+    center, half = box_pixels(view)
+    radius = 1.4*half+6
+    lo = np.maximum(0, np.floor(center-radius).astype(int))
+    hi = np.minimum(size, np.ceil(center+radius).astype(int))
+    region = color[lo[1]:hi[1], lo[0]:hi[0]]
+    field = np.einsum("...c,c->...", region-back, axis).clip(0., 1.)
+    # A genuine transition occupies a short interval along the projected
+    # edge. A smooth intensity ramp and oscillating bands fail this test.
+    start, end = pairs[good].transpose(1, 0, 2)
+    direction = end-start
+    length = np.linalg.norm(direction, axis=1)
+    direction /= length[:, None]
+    span = np.minimum(length[:, None], np.arange(0., length.max()+.5, .5))
+    xy = start[:, None, :]-lo+direction[:, None, :]*span[:, :, None]
+    line = cv2.remap(field, xy.astype(np.float32), None, cv2.INTER_LINEAR,
+                     borderMode=cv2.BORDER_REPLICATE)
+    agreement &= ((line[:, :-4]-line[:, 4:]).max(axis=1) >= .66)
+    agreement &= (np.maximum(0., np.diff(line, axis=1)).sum(axis=1) <= .28)
+    # The transition must close around this detection. Stripes continuing
+    # through the collar, and multiple equivalent regions, are not evidence.
+    mask = (field >= .5).astype(np.uint8)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    ix, iy = x-lo[0], y-lo[1]
+    inside = ((ix >= 0) & (iy >= 0) & (ix < mask.shape[1]) & (iy < mask.shape[0])).all(axis=1)
+    agreement &= inside
+    if _count(agreement) < 3:
+        return keep
+    near = np.zeros(len(x), int)
+    near[inside] = labels[iy[inside, 0], ix[inside, 0]]
+    label = int(np.argmax(np.bincount(near[agreement])))
+    left, top, width, height, area = stats[label]
+    if (not label or area < 25 or min(width, height) < 5 or min(left, top) <= 0
+            or left+width >= mask.shape[1] or top+height >= mask.shape[0]
+            or _count(mask) > 1.45*area):
+        return keep
+    valid = agreement & (near == label)
+    if _count(valid) >= 3 and np.min(direction[valid]@direction[valid].T) < -.30:
+        keep[good[valid]] = True
+    return keep
+
+
+def _outline(view, p, mesh, witness, ids, cells, shape, cut_sides, color, detail):
     here = np.zeros(len(p.z), bool)
     here[ids] = True
     i, j = mesh.edges.T
@@ -293,23 +359,11 @@ def _outline(p, mesh, witness, ids, cells, shape, cut_sides, color, detail):
             background.add(b)
     a, b = np.asarray(pairs, int).reshape(-1, 2).T
     contrast = np.zeros(len(a), bool)
-    if color is not None and len(a):
-        visible = np.all((p.uv[b] >= 0.) & (p.uv[b] < shape), axis=1)
-        x, y = p.uv[a[visible]].astype(int).T
-        u, v = p.uv[b[visible]].astype(int).T
-        # A large but incoherent color difference on random texture
-        # cannot substitute for a common foreground outline.
-        if len(x) >= 2:
-            a_lab, b_lab = color[y, x], color[v, u]
-            delta = a_lab-b_lab
-            axis = np.median(delta, axis=0)
-            length = np.linalg.norm(axis)
-            scatter = np.median(np.linalg.norm(delta-axis, axis=1))
-            if length >= max(24., 1.4*scatter):
-                contrast[visible] = delta@axis >= .55*length**2
+    if color is not None and len(a) >= 3:
+        contrast = _silhouette(view, p, a, b, color)
     span = float(np.linalg.norm(np.ptp(p.xy[a], axis=0))) if len(a) else 0.
     detail.update(boundary_hits=len(a), nearer_contacts=_unique(cells[inner[closer]]), leak=leak,
-                  color_hits=_count(contrast), edge_span=span,
+                  color_hits=_count(contrast), color_rows=p.row[a[contrast]].tolist(), edge_span=span,
                   boundary_rows=np.column_stack((p.row[a], p.row[b])).tolist())
     # Detect a competing measured layer *within* a sheet, not the farther
     # returns at its external contour. An empty pixel is never evidence.
@@ -377,7 +431,7 @@ def _candidate(view, scene, mesh, witness, ids, owner, old, cells, clipped, appe
                   prior_count=len(corroborated), prior=[] if not len(corroborated) else
                   np.column_stack((cam.stamp_ns-old.age[corroborated], old.row[corroborated],
                                    p.row[reps[backing >= 0]])).tolist())
-    boundary = _outline(p, mesh, witness, ids, cells, np.array([cam.width, cam.height]),
+    boundary = _outline(view, p, mesh, witness, ids, cells, np.array([cam.width, cam.height]),
                         clipped, appearance[0], detail)
     # Apply the veto to every measured ray before balancing by angular area.
     core = p.inside(.55)
@@ -392,7 +446,7 @@ def _candidate(view, scene, mesh, witness, ids, owner, old, cells, clipped, appe
     # Backing plus genuine angular extent can suffice on a textureless
     # object. Small sheets need an independently observable contour.
     dense = n >= 7 and area >= .032 and min(span) >= .22
-    distinct_color = detail["color_hits"] >= max(2, .45*detail["boundary_hits"])
+    distinct_color = detail["color_hits"] >= max(3, .45*detail["boundary_hits"])
     requires_rgb = not dense or not boundary
     stereo = requires_rgb and _bilateral(cam, scene, reps, *appearance[1:], detail)
     detail.update(bilateral=stereo, dense=bool(dense))
@@ -448,7 +502,7 @@ def _select(view, bgr, others, proof):
     clipped = np.column_stack((center-half <= 3., center+half >= np.array([cam.width, cam.height])-3.)).ravel()
     color = None
     if isinstance(bgr, np.ndarray) and bgr.dtype == np.uint8 and bgr.shape == (cam.height, cam.width, 3):
-        color = cv2.cvtColor(cv2.GaussianBlur(bgr, (3, 3), .6), cv2.COLOR_BGR2LAB).astype(np.float32)
+        color = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
     candidates = []
     groups = list(_components(mesh.triangles))
     witness = _witnesses(p, mesh, groups)

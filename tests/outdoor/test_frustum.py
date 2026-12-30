@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import cv2
 import numpy as np
 
 from navigation_core.outdoor import frustum
@@ -99,6 +100,41 @@ class Sheets(unittest.TestCase):
         distinct = blank.copy()
         distinct[248:263, 248:263] = [10, 20, 240]
         self.assertEqual(_probe(view, distinct)[0].support, 3)
+
+    def test_sparse_false_color_edges_and_consistent_grayscale_texture(self):
+        view = _sparse()
+        rng = np.random.default_rng(235)
+        for _ in range(96):
+            noise = rng.integers(0, 256, (512, 512, 3), dtype=np.uint8)
+            self.assertIs(_probe(view, noise)[0], EMPTY)
+        for size in (5, 13, 45, 120, 256):
+            for _ in range(4):
+                small = rng.integers(0, 256, (size, size, 3), dtype=np.uint8)
+                smooth = cv2.resize(small, (512, 512), interpolation=cv2.INTER_CUBIC)
+                self.assertIs(_probe(view, smooth)[0], EMPTY)
+        y, x = np.indices((512, 512))
+        for direction in (x-255, y-255, x+y-510, x-y):
+            for step in (3, 8, 16, 32):
+                for profile in (128+step*direction, 255*((direction+7)//step % 2)):
+                    gray = np.clip(profile, 0, 255).astype(np.uint8)
+                    self.assertIs(_probe(view, cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))[0], EMPTY)
+        image = np.full_like(TEX, 92)
+        image[248:275, 248:263] = [10, 20, 240]  # Only the upper transitions are observed.
+        self.assertIs(_probe(view, image)[0], EMPTY)
+        for size in (1, 2):
+            image.fill(92)
+            for u, v in ((250, 250), (259, 251), (254, 260)):
+                image[v:v+size, u:u+size] = 255
+            self.assertIs(_probe(view, image)[0], EMPTY)
+        # With no distinct color regions, bilateral measured parallax can
+        # independently corroborate each of the three current endpoints.
+        image, sides = capture(((255, 255, 18, 64., 0.),))[1:]
+        def neutral(frame):
+            return cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+        value, evidence = _probe(view, neutral(image), [(cam, neutral(img)) for cam, img in sides])
+        self.assertEqual(value.support, 3)
+        self.assertTrue(evidence["components"][0]["bilateral"])
+        self.assertEqual(evidence["components"][0]["color_hits"], 0)
 
     def test_rigid_pose_mirrors_and_clipped_box_use_off_image_returns(self):
         points = [(u+.2, v+.3, 3.6 if u < 68 and 184 < v < 276 else 14.)
