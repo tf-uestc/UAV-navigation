@@ -148,7 +148,7 @@ def camera_intrinsics(rgb, info, model):
     return shape, k
 
 
-def slant_depth(message, camera, uint16_unit_m):
+def slant_depth(message, camera, uint16_unit_m, *, reject_constant=False):
     if message.encoding == "32FC1":
         code, unit = "f4", 1.
     elif message.encoding == "16UC1" and uint16_unit_m is not None:
@@ -161,6 +161,10 @@ def slant_depth(message, camera, uint16_unit_m):
         raise ValueError("depth is not registered to the RGB image")
     z = np.ndarray(shape, dtype=order + code, buffer=data, strides=(row, stride)).astype(float)
     z[~np.isfinite(z) | (z <= 0)] = np.nan
+    if reject_constant:
+        valid = z[np.isfinite(z)]
+        if not valid.size or valid.min() == valid.max():
+            raise ValueError("empty or constant axial depth")
     k = camera.K
     x = (np.arange(camera.width) - k[0, 2]) / k[0, 0]
     y = (np.arange(camera.height) - k[1, 2]) / k[1, 1]

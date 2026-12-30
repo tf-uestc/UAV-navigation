@@ -206,16 +206,15 @@ class SensorReader:
         return (self.rig.enu_from_parent @ transform(position[0], quat_matrix(rotation[0])) @
                 self._child_from_body)
 
-    @_checked
-    def target_view(self, rgb, info, box, *, intrinsics: str, scans=(), depth=None) -> TargetView:
-        """Pair one detector box with its exposure, completed scans and optional depth."""
+    def _geometry(self, rgb, info, intrinsics, scans):
         frame = self.rig.optical_frame
         exposure = msg.stamp(rgb, frame)
         self._recent(exposure)
         if msg.stamp(info, frame) != exposure:
             raise ValueError("unsynchronized CameraInfo")
         (height, width), k = msg.camera_intrinsics(rgb, info, intrinsics)
-        optical = self._body_at(exposure) @ self.rig.body_from_optical
+        body = self._body_at(exposure)
+        optical = body @ self.rig.body_from_optical
         camera = CameraModel(exposure, width, height, k, optical[:3, 3], optical[:3, :3], frame)
         clouds = []
         for batch in scans:
@@ -226,12 +225,71 @@ class SensorReader:
             if clouds and batch.stamps_ns[0] <= clouds[-1].stamp_ns:
                 raise ValueError("overlapping or reordered scan packets")
             clouds.append(batch.cloud)
+        return body, camera, tuple(clouds)
+
+    @_checked
+    def target_view(self, rgb, info, box, *, intrinsics: str, scans=(), depth=None) -> TargetView:
+        """Pair one detector box with its exposure, completed scans and optional depth."""
+        _, camera, clouds = self._geometry(rgb, info, intrinsics, scans)
         slant = None
         if depth is not None:
-            if msg.stamp(depth, frame) != exposure:
+            if msg.stamp(depth, camera.name) != camera.stamp_ns:
                 raise ValueError("unsynchronized depth")
             slant = msg.slant_depth(depth, camera, self.rig.uint16_unit_m)
-        return TargetView(camera, box, tuple(clouds), slant)
+        return TargetView(camera, box, clouds, slant)
+
+    @_checked
+    def exposure(self, rgb, info, *, clock, intrinsics: str, scans=(),
+                 depth=None, depth_registered=False, depth_info=None):
+        """Freeze a color exposure before detection, without subscribing or publishing."""
+        from navigation_core.outdoor.exposure import CaptureClock, Exposure, Sweep
+
+        if (not isinstance(clock, CaptureClock) or clock.clock_id != self.clock_id
+                or clock.now_ns != self.now_ns or clock.max_age_ns > self.rig.max_age_ns):
+            raise ValueError("different clock session, snapshot or age limit")
+        batches = tuple(scans)
+        if any(not isinstance(batch, RayBatch) for batch in batches):
+            raise ValueError("expected registered RayBatch")
+        self._check_rectification(info, intrinsics)
+        body, camera, clouds = self._geometry(rgb, info, intrinsics, batches)
+        sweeps = tuple(Sweep(cloud, batch.stamps_ns, batch.origins_enu)
+                       for cloud, batch in zip(clouds, batches))
+        native, issue = None, None
+        if depth is not None:
+            try:
+                native = self._aligned(depth, depth_info, depth_registered, rgb, camera, intrinsics)
+            except (ValueError, BufferError, AttributeError, TypeError, OverflowError) as error:
+                # A failed optional depth check must leave the original laser input intact.
+                issue = str(error) if isinstance(error, ValueError) else "malformed depth packet"
+        return Exposure(camera, body, clock, sweeps, rgb.encoding, msg.integer(rgb.step),
+                        rgb.data, "ros", native, issue)
+
+    @staticmethod
+    def _check_rectification(info, intrinsics):
+        # The fixed optical mount is calibrated for this axis. Never apply a hidden
+        # second rotation from a stereo rectifier or accept an uninitialized matrix.
+        if intrinsics == "P":
+            rotation = info.R if hasattr(info, "R") else info.r
+            if not np.allclose(np.asarray(rotation, float).reshape(3, 3), np.eye(3), rtol=0., atol=1e-7):
+                raise ValueError("different rectified optical axes")
+
+    def _aligned(self, depth, info, registered, rgb, camera, intrinsics):
+        from navigation_core.outdoor.exposure import RangeImage
+
+        if registered is not True:
+            raise ValueError("unconfirmed depth registration")
+        if msg.stamp(depth, camera.name) != camera.stamp_ns:
+            raise ValueError("unsynchronized depth")
+        if depth.encoding == "16UC1" and isinstance(self.rig.uint16_unit_m, (bool, np.bool_)):
+            raise ValueError("invalid depth unit")
+        if info is not None:
+            self._check_rectification(info, intrinsics)
+            if (msg.stamp(info, camera.name) != camera.stamp_ns or
+                    not np.allclose(msg.camera_intrinsics(rgb, info, intrinsics)[1], camera.K,
+                                    rtol=0., atol=1e-7)):
+                raise ValueError("different aligned depth intrinsics")
+        slant = msg.slant_depth(depth, camera, self.rig.uint16_unit_m, reject_constant=True)
+        return RangeImage(camera, slant)
 
     def suggest(self, rgb, info, box, *, intrinsics: str, scans=()) -> approach.Advice:
         """Read-only F1 suggestion using the body and camera at the same exposure."""
