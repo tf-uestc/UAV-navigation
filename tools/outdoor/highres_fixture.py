@@ -509,17 +509,62 @@ def _resume(out, rows, *, audit=False):
     return done, previous
 
 
-def verify_archive(root, out, limit=0):
+REGISTRATION_FAILURES = frozenset(("scene_changed", "insufficient_image_structure",
+    "insufficient_distributed_tracks", "pixel_alignment_failed", "pixel_scale_or_center_mismatch"))
+
+
+def bounded_counts(out, rows):
+    """Count every attempted exposure across restarts. Never sample until it matches."""
+    path = out/"capture.jsonl"
+    counts = {r["sensor_id"]: 0 for r in rows}
+    for line in path.read_bytes().splitlines() if path.is_file() else ():
+        rec = json.loads(line)
+        key = rec["sensor_id"]
+        counts[key] += 1
+        if counts[key] > 3 or rec["attempt"] != counts[key]:
+            raise ValueError("invalid cumulative exposure count")
+        if not rec["ok"] and (rec.get("error") != "ValueError" or
+                rec.get("message") not in REGISTRATION_FAILURES or
+                not rec.get("failed_png_sha") or not rec.get("failed_check_sha")):
+            raise ValueError("non-registration failure needs investigation")
+    return counts
+
+
+def verify_archive(root, out, limit=0, *, bounded=False):
     """Read-only checksum audit. No engine or detector calls."""
     rows = rig_plan(root)
     done, _ = _resume(out, rows, audit=True)
     expected = {r["sensor_id"] for r in rows[:limit or None]}
+    if bounded:
+        counts = bounded_counts(out, rows)
+        rejected = {k for k in expected-done if counts[k] == 3}
+        if not expected.issubset(done | rejected):
+            raise ValueError("incomplete native capture")
+        for line in (out/"capture.jsonl").read_bytes().splitlines():
+            rec = json.loads(line)
+            if not rec["ok"]:
+                _, proof = _paths(out, rec)
+                alignment = json.loads(proof.read_bytes())["alignment"]
+                if alignment["verified"] is not False or alignment["reason"] != rec["message"]:
+                    raise ValueError("different alignment verdict")
+        print("registered", len(done & expected), "rejected", len(rejected))
+        if not limit:
+            payload = _json(dict(schema="native-registration-v1", plan_sha=digest(out/"plan.json"),
+                                 capture_sha=digest(out/"capture.jsonl"),
+                                 aligned=sorted(done), rejected=sorted(rejected)))
+            target = out/"eligibility.json"
+            if not target.exists():
+                _new(target, payload)
+            if target.read_bytes() != payload:
+                raise ValueError("modified native registration table")
+            print("eligibility SHA256", digest(target))
+        return len(done)
     if not expected.issubset(done):
         raise ValueError("incomplete native capture")
     return len(done)
 
 
-def collect(root, out, limit=0):
+def collect(root, out, limit=0, *, bounded=False):
     rows = rig_plan(root)
     if (limit < 0 or root.resolve() == out.resolve() or root.resolve() in out.resolve().parents
             or out.resolve() in root.resolve().parents):
@@ -528,7 +573,9 @@ def collect(root, out, limit=0):
     if not (out/"plan.json").exists():
         _new(out/"plan.json", _plan(rows))
     done, previous = _resume(out, rows)
-    todo = [row for row in rows[:limit or None] if row["sensor_id"] not in done]
+    counts = bounded_counts(out, rows) if bounded else {r["sensor_id"]: 0 for r in rows}
+    todo = [row for row in rows[:limit or None] if row["sensor_id"] not in done
+            and counts[row["sensor_id"]] < 3]
     if not todo:
         return len(done)
     run = out / ("ue-" + str(time.time_ns()))
@@ -548,7 +595,7 @@ def collect(root, out, limit=0):
             if sha256(raw).hexdigest() != row["exposure_sha"] or digest(root/key/"sensor.json") != row["central_sha"]:
                 raise ValueError("changed primary exposure")
             central = _image(raw, 512)
-            for attempt in range(1, 4):
+            for attempt in range(1+counts[key], 4):
                 stack.check()
                 start = time.monotonic()
                 trace = {}
@@ -569,9 +616,11 @@ def collect(root, out, limit=0):
                     done.add(key)
                     break
                 print("rejected", key, attempt, rec["message"], flush=True)
+                if bounded and rec["message"] not in REGISTRATION_FAILURES:
+                    raise RuntimeError("non-registration failure needs investigation")
             if i % 16 == 0 or i + 1 == len(todo):
                 print("native RGB", i+1, len(todo), "total committed", len(done), flush=True)
-    if any(row["sensor_id"] not in done for row in todo):
+    if not bounded and any(row["sensor_id"] not in done for row in todo):
         raise RuntimeError("native captures missing after retries; inspect capture.jsonl")
     return len(done)
 
@@ -581,6 +630,8 @@ if __name__ == "__main__":
     parser.add_argument("central_sensor", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--pilot", type=int, default=0)
+    parser.add_argument("--bounded", action="store_true",
+                        help="at most three cumulative attempts, register persistent misalignment as missing")
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument("--execute", action="store_true")
     operation.add_argument("--verify", action="store_true")
@@ -588,9 +639,9 @@ if __name__ == "__main__":
     if args.pilot < 0:
         parser.error("negative pilot count")
     if args.execute:
-        print("committed", collect(args.central_sensor, args.out, args.pilot))
+        print("committed", collect(args.central_sensor, args.out, args.pilot, bounded=args.bounded))
     elif args.verify:
-        print("verified", verify_archive(args.central_sensor, args.out, args.pilot))
+        print("verified", verify_archive(args.central_sensor, args.out, args.pilot, bounded=args.bounded))
     else:
         plan = rig_plan(args.central_sensor)
         print("planned", len(plan[:args.pilot or None]), sha256(_plan(plan)).hexdigest())

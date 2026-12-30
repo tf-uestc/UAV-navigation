@@ -47,16 +47,55 @@ def one(root,aux,row):
     return rec,hit
 
 
-def run(root,aux,workers=1,execute=False):
+def registration(rows,aux,keys,expected):
+    from .highres_fixture import _plan
+    data=(aux.parent/"eligibility.json").read_bytes()
+    info=json.loads(data)
+    order={r["sensor_id"] for r in rows}
+    if (not expected or sha256(data).hexdigest()!=expected or
+            info["schema"]!="native-registration-v1" or
+            sha256(_plan(rows)).hexdigest()!=info["plan_sha"] or
+            info["aligned"]!=sorted(keys) or info["rejected"]!=sorted(order-keys) or
+            not keys.issubset(order)):
+        raise ValueError("missing or modified registration ledger")
+    return set(info["rejected"])
+
+
+def q4_record(root,row,known_missing,eligibility_sha):
+    key=row["sensor_id"]
+    folder=root/key
+    if key in known_missing:
+        if (folder/"native1024.json").exists():
+            raise ValueError("unexpected detector on unregistered exposure")
+        src=(folder/"sensor.json").read_bytes()
+        if sha256(src).hexdigest()!=row["central_sha"]:
+            raise ValueError("modified stationary request")
+        rec=dict(status="no_registered_view",query=json.loads(src)["query"],
+                 box=None,digest=eligibility_sha,elapsed_s=0.,cost_cny=0.,ledger_id=None)
+    else:
+        rec=json.loads((folder/"native1024.json").read_bytes())
+    dst=folder/"q4.json"
+    if not dst.is_file():
+        write_json(dst,rec)
+    if json.loads(dst.read_bytes())!=rec:
+        raise ValueError("modified Q4 input")
+    return rec
+
+
+def run(root,aux,workers=1,execute=False,eligibility_sha=None):
     from .highres_fixture import rig_plan
     rows=rig_plan(root)
     keys={p.parent.name for p in aux.glob("*/highres.json")}
-    if not rows or keys!={r["sensor_id"] for r in rows} or workers not in (1,2):
+    missing=registration(rows,aux,keys,eligibility_sha) if eligibility_sha else set()
+    if not rows or keys|missing!={r["sensor_id"] for r in rows} or workers not in (1,2):
         raise ValueError("complete registered group required before API calls")
     cv2.setNumThreads(1)
     for row in rows:
-        read(root,aux,row)
-    print("native views",len(rows),flush=True)
+        if row["sensor_id"] not in missing:
+            read(root,aux,row)
+        elif (root/row["sensor_id"]/"native1024.json").exists():
+            raise ValueError("unexpected receipt for unregistered station")
+    print("native views",len(keys),"rejected",len(missing),flush=True)
     if not execute:
         return
     def case(i):
@@ -65,7 +104,11 @@ def run(root,aux,workers=1,execute=False):
                 obs=dict(id=row["sensor_id"],worker=i,unix_ns=time.time_ns())
                 start=time.monotonic()
                 try:
-                    rec,hit=one(root,aux,row)
+                    if row["sensor_id"] in missing:
+                        hit=None
+                    else:
+                        _,hit=one(root,aux,row)
+                    rec=q4_record(root,row,missing,eligibility_sha)
                     obs.update(status=rec["status"],cache=hit,ledger_id=rec["ledger_id"],
                                cost_cny=0. if hit else rec["cost_cny"])
                 except Exception as exc:
@@ -89,4 +132,5 @@ if __name__=="__main__":
     p.add_argument("aux",type=Path)
     p.add_argument("--workers",type=int,choices=(1,2),default=1)
     p.add_argument("--execute",action="store_true")
+    p.add_argument("--eligibility-sha",help="verified registration ledger including all rejected stations")
     run(**vars(p.parse_args()))

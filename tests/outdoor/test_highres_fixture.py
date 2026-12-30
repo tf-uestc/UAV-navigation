@@ -286,6 +286,30 @@ class ArchiveTests(_RigCase):
             with self.assertRaisesRegex(ValueError, "modified"):
                 hr.collect(self.root, self.out)
 
+    def test_bounded_pairing_rejects_cherry_picked_resumption(self):
+        self.rpc.image = np.roll(NATIVE, 8, axis=1)
+        with patch.object(hr, "fixture", side_effect=SyntheticFixture) as launch:
+            self.assertEqual(hr.collect(self.root, self.out, bounded=True), 0)
+            self.assertEqual(hr.verify_archive(self.root, self.out, bounded=True), 0)
+            freeze = json.loads((self.out/"eligibility.json").read_bytes())
+            self.assertEqual(freeze["rejected"], ["station"])
+            self.rpc.image = NATIVE
+            self.assertEqual(hr.collect(self.root, self.out, bounded=True), 0)
+            self.assertEqual(launch.call_count, 1)
+            self.assertEqual(len((self.out/"capture.jsonl").read_bytes().splitlines()), 3)
+            with self.assertRaisesRegex(ValueError, "incomplete native"):
+                hr.verify_archive(self.root, self.out)
+            (self.out/"eligibility.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "modified native registration"):
+                hr.verify_archive(self.root, self.out, bounded=True)
+
+    def test_bounded_capture_must_cover_every_opportunity(self):
+        rig(self.root, "two", stamp=130)
+        with patch.object(hr, "fixture", side_effect=SyntheticFixture):
+            hr.collect(self.root, self.out, 1, bounded=True)
+            with self.assertRaisesRegex(ValueError, "incomplete native"):
+                hr.verify_archive(self.root, self.out, bounded=True)
+
     def test_failure_artifacts_are_separate_and_survive_retry(self):
         self.rpc.image = np.roll(NATIVE, 8, axis=1)
         with patch.object(hr, "fixture", side_effect=SyntheticFixture):

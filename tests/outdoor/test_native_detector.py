@@ -11,6 +11,32 @@ from tools.outdoor import highres_detect as h
 
 
 class NativeDetector(unittest.TestCase):
+    def test_missing_is_not_a_paid_detection(self):
+        with patch.object(h,"detect") as call:
+            r=h.q4_record(self.root,self.row,{self.key},"registry")
+            self.assertEqual(r["status"],"no_registered_view")
+            self.assertEqual(r["cost_cny"],0.)
+            self.assertIsNone(r["ledger_id"])
+            self.assertIsNone(r["box"])
+            self.assertFalse((self.root/self.key/"native1024.json").exists())
+            with self.assertRaises(ValueError):
+                h.q4_record(self.root,self.row,{self.key},"other")
+            (self.root/self.key/"native1024.json").write_bytes(b"{}")
+            with self.assertRaises(ValueError):
+                h.q4_record(self.root,self.row,{self.key},"registry")
+            call.assert_not_called()
+
+    def test_all_keys_and_expected_registry_required(self):
+        data=json.dumps(dict(schema="native-registration-v1",aligned=[],rejected=[self.key],
+                             plan_sha=hashlib.sha256(b"plan").hexdigest())).encode()
+        (self.aux.parent/"eligibility.json").write_bytes(data)
+        good=hashlib.sha256(data).hexdigest()
+        with patch("tools.outdoor.highres_fixture._plan",return_value=b"plan"):
+            self.assertEqual(h.registration([self.row],self.aux,set(),good),{self.key})
+            for keys,sha in [(set(),"old"),({self.key},good),({"extra"},good)]:
+                with self.assertRaises(ValueError):
+                    h.registration([self.row],self.aux,keys,sha)
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
