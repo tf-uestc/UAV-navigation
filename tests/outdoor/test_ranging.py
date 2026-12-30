@@ -197,6 +197,29 @@ class FusionTests(unittest.TestCase):
         scans = tuple(scan([(256, 256, 10.)], i * 100_000_000) for i in reversed(range(10)))
         self.assertIsNone(estimate(TargetView(camera(), BOX, scans), "R5").surface_enu)
 
+    def test_same_depth_distractor_and_historical_bridge_cannot_replace_anchor(self):
+        current = scan([(u, 256, 12.) for u in (234, 235, 236, 282)])
+        anchor = estimate(TargetView(camera(), BOX, (current,)), "R4")
+        self.assertEqual(anchor.support, 3)
+        right = [(275, 245, 12.), (275, 267, 12.)]
+        bridge = [(u, 256, 12.) for u in (248, 252, 256, 260, 264, 268)]
+        for old in (right, right + bridge):
+            target = TargetView(camera(), BOX, (scan(old, 150_000_000), current))
+            fused = estimate(target, "R5")
+            self.assertEqual(fused, anchor)
+
+    def test_anchor_recruits_adjacent_returns_but_not_a_chain(self):
+        current = scan([(u, 256, 12.) for u in (234, 235, 236)])
+        near = [(234, 248, 12.), (235, 264, 12.)]
+        far = [(u, 256, 12.) for u in range(268, 305, 2)]
+        nearby = TargetView(camera(), BOX, (scan(near, 150_000_000), current))
+        fused = estimate(nearby, "R5")
+        self.assertEqual(fused.support, 5)
+        self.assertIsNotNone(fused.center_enu)
+        chain = near + [(252, 256, 12.), (260, 256, 12.)] + far
+        scene = TargetView(camera(), BOX, (scan(chain, 150_000_000), current))
+        self.assertEqual(estimate(scene, "R5").support, 7)
+
 
 if __name__ == "__main__":
     unittest.main()

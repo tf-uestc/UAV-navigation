@@ -25,10 +25,11 @@ class Returns:
     xy: np.ndarray    # image offset divided by box half-size
     z: np.ndarray     # optical Z for segmentation only
     age: np.ndarray   # camera time minus scan time, ns
+    row: np.ndarray   # row in the measured scan, unique together with age
 
     def take(self, index):
         return Returns(self.xyz[index], self.uv[index], self.xy[index],
-                       self.z[index], self.age[index])
+                       self.z[index], self.age[index], self.row[index])
 
     def inside(self, radius=1.):
         return np.all((self.xy >= -radius) & (self.xy < radius), axis=1)
@@ -65,7 +66,8 @@ def project(view: TargetView, *, history=False) -> Tuple[Optional[Returns], str]
         if np.any(visible):
             pixels = uv[visible]
             blocks.append((scan.points_enu[visible], pixels, (pixels - center) / half,
-                           z[visible], np.full(len(pixels), age, dtype=np.int64)))
+                           z[visible], np.full(len(pixels), age, dtype=np.int64),
+                           np.flatnonzero(visible)))
     if not blocks:
         return None, "no_visible_return"
     points = Returns(*(np.concatenate(column) for column in zip(*blocks)))

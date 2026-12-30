@@ -38,13 +38,16 @@ def _one_per_pixel(points, width):
     return points.take(order[first])
 
 
-def _components(points, half):
+def _cells(points, half):
     # At most 7x7 cells per band. Accommodate sparse scan lines on small boxes
     # and prevent disconnected patches at a similar depth from voting together.
     scale = np.minimum(half / [7., _SPARSE_HALF_PX], 3.)
     scale[half <= _SPARSE_HALF_PX] = .49
-    cells = np.rint(points.xy * scale).astype(int)
-    occupied, labels = np.unique(cells, axis=0, return_inverse=True)
+    return np.rint(points.xy * scale).astype(int)
+
+
+def _components(points, half):
+    occupied, labels = np.unique(_cells(points, half), axis=0, return_inverse=True)
     adjacent = np.max(abs(occupied[:, None] - occupied[None, :]), axis=2) <= 1
     remaining = np.ones(len(occupied), dtype=bool)
     while remaining.any():
@@ -56,6 +59,27 @@ def _components(points, half):
             component = expanded
         remaining[component] = False
         yield points.take(component[labels]), np.count_nonzero(component)
+
+
+def _neighbors(cells):
+    return {(x + dx, y + dy) for x, y in cells
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+
+def _anchored_band(points, inside, band, half, anchor):
+    """Preserve the actual current component, including its original scan rows."""
+    age = anchor.points.age[0]
+    current = points.age == age
+    measured = current & np.isin(points.row, anchor.points.row)
+    cells, labels = np.unique(_cells(points, half), axis=0, return_inverse=True)
+    owned = set(map(tuple, cells[np.unique(labels[measured])]))
+    other = set(map(tuple, cells[np.unique(labels[inside & band & current])])) - owned
+    # An old return must directly neighbor a current anchor cell. Do not let
+    # a historical chain bridge to a different current component at the same Z.
+    allowed = _neighbors(owned) - _neighbors(other)
+    nearby = np.array([tuple(cell) in allowed for cell in cells])[labels]
+    history = (points.age > age) & nearby
+    return measured | (band & (~inside | history))
 
 
 def _background(ring, count, area_ratio):
@@ -127,6 +151,8 @@ def _choose(view, points, anchor=None):
     background_only = False
     for peak in peaks:
         band = abs(depth - peak) <= 1.5
+        if anchor is not None:
+            band = _anchored_band(points, inside, band, half, anchor)
         if not np.any(band & inside & (points.age == latest)):
             continue
         layer = _one_per_pixel(points.take(band), camera.width)
