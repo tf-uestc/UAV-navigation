@@ -50,28 +50,40 @@ def packet(meta, data=b""):
     return w.FRAME.pack(len(z),len(raw),zlib.crc32(raw))+z
 
 
-def forest(root, forged=False):
+def forest(root, forged=False, split="D", second=None):
     design, flight = root/"design",root/"flight"
     design.mkdir()
     flight.mkdir()
     route,trace,events,attempt,save = fixture(flight,kind="forest")
-    route.update(mount_z=-.08,horizon=2.8,retarget_route=None,unknown=None)
+    route.update(mount_z=-.08,horizon=2.8,retarget_route=None,unknown=None,split=split)
+    attempt["split"] = split
     pairs = [dict(point=[x,0.,10.],normal=[1.,0.],left=dict(center=[x,1.5]),
                   right=dict(center=[x,-1.5])) for x in (.7,3.3)]
     detail = dict(**route,patch="a"*64,geometry=dict(pairs=pairs))
     route["obstacle"] = dict(id=route["id"],sha256=m.digest(detail))
     proofs = {route["id"]:detail}
-    attempt["manifest_sha"] = m.digest([route])
-    stats = dict(split="D",schema="cabinlake-routes-v1",manifest_sha=attempt["manifest_sha"],
-                 witnesses_sha=m.digest(proofs),sources=[dict(patch=detail["patch"])])
-    receipt = dict(geometry_replayed=True,raw_replayed=False,routes=1,split="D",design_sha=m.digest(stats),
-                   manifest_sha=attempt["manifest_sha"],witnesses_sha=m.digest(proofs))
-    for name,data in [("design",stats),("manifest",[route]),("witnesses",proofs),("compact-verification",receipt)]:
+    roster = [route]
+    if split == "H":
+        for kind in sorted(m.KINDS):
+            for _ in range(3 if kind == "forest" else 4):
+                name = "test-"+str(len(roster))
+                roster.append(dict(route,id=name,kind=kind,vertices=[[4.,len(roster),10.]]))
+                proofs[name] = dict(id=name,kind=kind)
+    attempt["manifest_sha"] = m.digest(roster)
+    stats = dict(split=split,schema="cabinlake-routes-v1",manifest_sha=attempt["manifest_sha"],
+                 witnesses_sha=m.digest(proofs),sources=[dict(patch=detail["patch"])],
+                 prior_bounds=[[40,40,60,60]],exclusions=["b"*64],missing={})
+    receipt = dict(geometry_replayed=True,raw_replayed=split=="H",routes=len(roster),split=split,
+                   design_sha=m.digest(stats),manifest_sha=attempt["manifest_sha"],witnesses_sha=m.digest(proofs),
+                   by_kind=dict(m.Counter(r["kind"] for r in roster)))
+    replay = "verified-raw" if split == "H" else "compact-verification"
+    for name,data in [("design",stats),("manifest",roster),("witnesses",proofs),(replay,receipt)]:
         (design/(name+".json")).write_bytes(canonical(data))
     (flight/"route.json").write_bytes(canonical(route))
-    (flight/"manifest.json").write_bytes(canonical([route]))
+    (flight/"manifest.json").write_bytes(canonical(roster))
     config = m.one(events,"map_config")
     config.update(use_sim_time=True,mount_z=-.08)
+    config["settings"]["manager/planning_horizon"] = 2.8
     config["session"]["planner_session_id"] = SID
     m.one(events,"registered")["origin"] = [0.,0.,1.]
     events.append(dict(event="outdoor_map_session",session=config["session"],origin=[0.,0.,-.45],
@@ -117,6 +129,25 @@ def forest(root, forged=False):
     (flight/"witness").mkdir()
     (flight/"witness"/(SID+".ogw")).write_bytes(b"".join(packets))
     m.one(events,"lidar_summary").update(fused=95,published=95,points_fused=95*8)
+    if second is not None:
+        sid = "12345678-1234-4123-8123-123456789abd"
+        new = dict(ready=True,gateway_session_id="gx",planner_session_id=sid)
+        events.extend([dict(event="map_reset",local_origin=[0.,0.,-.45],s=19.),
+                       dict(event="outdoor_map_session",session=new,origin=[0.,0.,-.45],
+                            mode="E2",mount_z=-.08,s=19.1),
+                       dict(config,session=new,s=19.2)])
+        data = [w.MAGIC]
+        for tick in range(75,93):
+            stamp = BASE+tick*STEP
+            events.append(dict(event="lidar_sent",s=10.+tick*.125,stamp_ns=stamp,sim_ns=stamp,
+                               rotation=EYE,body=[4.,0.,1.],n=8))
+            embedded = tick == 75 and second
+            meta = dict(grid(stamp).metadata,session=sid,seq=len(data),embedded=embedded,
+                        cloud_crc32=zlib.crc32(cloud),laser_xyz=[4.,0.,1.37])
+            data.append(packet(meta,packed+(cloud if embedded else b"")))
+        data.append(packet(dict(session=sid,kind="end",seq=len(data),dropped_grids=0,dropped_splines=0,grids=18)))
+        (flight/"witness"/(sid+".ogw")).write_bytes(b"".join(data))
+        m.one(events,"lidar_summary").update(maps=2,fused=113,published=113,points_fused=113*8)
     save()
     return design,flight,route
 
@@ -129,6 +160,8 @@ class EndToEnd(unittest.TestCase):
             self.assertTrue(report["obstacle_verified"],report["errors"])
             self.assertEqual(report["replayed_splines"],2)
             self.assertEqual(len(report["crossings"]),2)
+            self.assertFalse(c.bound_receipt(flight,route,"E2",report))
+            c.archive(flight,report,design/"compact-verification.json")
             self.assertTrue(c.bound_receipt(flight,route,"E2",report))
             self.assertFalse(c.bound_receipt(flight,route,"E0",report))
             self.assertFalse(c.bound_receipt(flight,route,"E2",{"obstacle_verified":True}))
@@ -141,12 +174,64 @@ class EndToEnd(unittest.TestCase):
                 f.write(b" ")
             self.assertFalse(c.bound_receipt(flight,route,"E2",report))
 
+    def test_full_receipt_recomputed_after_mutation_even_when_rehashed(self):
+        def mutate(obj, path, value):
+            for field in path[:-1]:
+                obj = obj[field]
+            obj[path[-1]] = value
+        for split in ("D","H"):
+            with TemporaryDirectory() as tmp:
+                design,flight,route = forest(Path(tmp),split=split)
+                report = c.evaluate(design,flight)
+                self.assertTrue(report["scene_verified"],report["errors"])
+                c.archive(flight,report,c.verification_file(design,None))
+                stored = c.load(flight/"evidence.json")
+                self.assertTrue(c.bound_receipt(flight,route,"E2",stored))
+                self.assertEqual(c.file_sha(flight/c.STATIC_FILE),stored["static"]["verification_sha"])
+                for path,value in [
+                    (("crossings",0,"occupied"),[True]),
+                    (("crossings",0,"passage_binding","distance_m"),1000.),
+                    (("crossings",0,"position"),[1.,2.,3.]),
+                    (("sessions",0,"grids"),1),
+                    (("references","n"),0),
+                    (("static","verification_sha"),"f"*64),
+                    (("static","verification","design_sha"),"f"*64),
+                    (("emergency",),[[SID,1,7]]),
+                    (("extra",),True)]:
+                    with self.subTest(split=split,path=path):
+                        copy = deepcopy(stored)
+                        mutate(copy,path,value)
+                        copy["static"]["verification_sha"] = (
+                            value if path[-1] == "verification_sha" else m.digest(copy["static"]["verification"]))
+                        copy.pop("receipt_sha")
+                        copy["receipt_sha"] = m.digest(copy)
+                        self.assertFalse(c.bound_receipt(flight,route,"E2",copy))
+                (flight/c.STATIC_FILE).write_bytes(b"{}")
+                self.assertFalse(c.bound_receipt(flight,route,"E2",stored))
+
+    def test_every_session_requires_first_cloud(self):
+        for second in (True,False):
+            with TemporaryDirectory() as tmp:
+                design,flight,_ = forest(Path(tmp),second=second)
+                result = c.evaluate(design,flight)
+                if second:
+                    self.assertTrue(result["scene_verified"],result["errors"])
+                    self.assertEqual([s["embedded"] for s in result["sessions"]],[1,1])
+                else:
+                    self.assertFalse(result["scene_verified"])
+                    self.assertIn("first-grid cloud",str(result["errors"]))
+
     def test_inflation_without_true_occupancy_is_insufficient(self):
         with TemporaryDirectory() as tmp:
             design,flight,_ = forest(Path(tmp),forged=True)
             result = c.evaluate(design,flight)
             self.assertFalse(result["obstacle_verified"])
             self.assertIn("no bound physical observation",str(result["errors"]))
+            c.archive(flight,result,design/"compact-verification.json")
+            before = (flight/"evidence.json").read_bytes()
+            with self.assertRaises(FileExistsError):
+                c.archive(flight,dict(result,scene_verified=True),design/"compact-verification.json")
+            self.assertEqual((flight/"evidence.json").read_bytes(),before)
 
     def test_corrupt_reference_and_truncated_footer_fail(self):
         with TemporaryDirectory() as tmp:

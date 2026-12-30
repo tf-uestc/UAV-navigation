@@ -1,6 +1,6 @@
 """Post-flight scene evidence from a frozen route, real trajectory and OGW1 bindings.
 
-No ROS or simulator access. The optional output file is exclusive-create only.
+No ROS or simulator access. Optional output files are exclusive-create only.
 """
 import argparse
 from collections import Counter
@@ -15,7 +15,8 @@ from tools.outdoor import flight_score as motion
 from tools.outdoor.witness import Grid, Witness
 
 
-VERSION = "cabinlake-scene-v1"
+VERSION = "cabinlake-scene-v2"
+STATIC_FILE = "scene-verification.json"
 FILES = ("attempt.json", "route.json", "manifest.json", "settings.json", "processes.jsonl",
          "events.jsonl", "trajectory.jsonl")
 KINDS = ("detour", "forest", "unknown")
@@ -56,6 +57,13 @@ def reference(route):
     return route["unknown"] if route["kind"] == "unknown" else route["obstacle"]
 
 
+def verification_file(root, supplied):
+    if supplied is not None:
+        return Path(supplied)
+    full = root/"verified-raw.json"
+    return full if full.exists() else root/"compact-verification.json"
+
+
 def scene_source(root, verification, route, manifest_sha):
     """Bind a static replay receipt to immutable route and private witness bytes."""
     record = load(root/"design.json")
@@ -67,73 +75,57 @@ def scene_source(root, verification, route, manifest_sha):
                 "static receipt changed: "+key)
     require(record["schema"] == "cabinlake-routes-v1" and record["manifest_sha"] == manifest_sha and
             record["witnesses_sha"] == summary["witnesses_sha"] and
-            record["split"] == summary["split"] == route["split"] and
-            len(roster) == len(proofs) == summary["routes"] and summary["geometry_replayed"] is True and
-            type(summary["raw_replayed"]) is bool and (route["split"] == "D" or summary["raw_replayed"]) and
-            [r for r in roster if r["id"] == route["id"]] == [route], "wrong static replay")
+            record["split"] == route["split"] and len(roster) == len(proofs), "wrong static replay")
     if route["split"] != "D":
-        counts = Counter(r["kind"] for r in roster)
-        require(route["split"] == "H" and set(counts) == motion.KINDS and min(counts.values()) >= 4 and
-                len({motion.geometry_key(r) for r in roster}) == len(roster) and record["prior_bounds"] and
-                record["exclusions"] and not record["missing"], "invalid holdout panel")
+        require(record["prior_bounds"] and record["exclusions"] and not record["missing"],
+                "missing holdout exclusion proof")
     detail = proofs[route["id"]]
+    require(detail["patch"] in {s["patch"] for s in record["sources"]}, "wrong survey patch")
+    return detail, static_binding(roster,route,detail,summary)
+
+
+def static_binding(roster, route, detail, summary):
+    """Only the frozen route reference may authorize the single witness in a flight."""
+    require(motion.digest(roster) == summary["manifest_sha"] and summary["split"] == route["split"] and
+            summary["geometry_replayed"] is True and type(summary["raw_replayed"]) is bool and
+            (route["split"] == "D" or summary["raw_replayed"]) and
+            [r for r in roster if r["id"] == route["id"]] == [route] and len(roster) == summary["routes"],
+            "wrong static replay")
+    counts = Counter(r["kind"] for r in roster)
+    require(summary["by_kind"] == dict(counts) and
+            all(motion.sha256_string(summary[k]) for k in ("design_sha","witnesses_sha")),
+            "invalid verification summary")
+    if route["split"] != "D":
+        require(route["split"] == "H" and set(counts) == motion.KINDS and min(counts.values()) >= 4 and
+                len({motion.geometry_key(r) for r in roster}) == len(roster), "invalid holdout panel")
     ref = reference(route)
     require(ref == (dict(id=route["id"], sha256=motion.digest(detail)) if route["kind"] in KINDS else None) and
-            detail["patch"] in {s["patch"] for s in record["sources"]} and
             all(motion.digest(route[k]) == motion.digest(detail[k]) for k in
                 ("id","kind","mount_z","horizon","start_enu","yaw_enu","vertices","retarget_route","trigger_m")),
             "route witness mismatch")
-    return detail, dict(verification=summary, verification_sha=file_sha(verification), route_ref=ref,
-                        source_patch=detail["patch"], witness=detail)
+    return dict(verification=summary, verification_sha=motion.digest(summary), route_ref=ref,
+                source_patch=detail["patch"], witness=detail)
 
 
 def bound_receipt(folder, route, mode, proof):
-    """Fail closed for copied booleans, edited references or a different flight.
-
-    Integrity checks against frozen bytes are not a signature. Retain original
-    logs for independent replay.
-    """
+    """Replay every field, including the static receipt sealed outside the flight verdict."""
     try:
         folder = Path(folder)
         if (route["kind"] not in KINDS or proof["schema"] != VERSION or proof["scene_verified"] is not True or
-                proof["grid_replayed"] is not True or proof["grid_only"] is not False or proof["errors"] != [] or
-                proof["route_id"] != route["id"] or proof["route_sha"] != motion.digest(route) or
-                proof["kind"] != route["kind"] or proof["mode"] != mode or
+                proof["route_sha"] != motion.digest(route) or proof["mode"] != mode or
                 proof["receipt_sha"] != motion.digest({k:v for k,v in proof.items() if k != "receipt_sha"})):
             return False
+        # Read the independent static replay summary, never hints from the verdict.
+        # The only input from the verdict is authenticated by the frozen manifest.
+        detail = proof["static"]["witness"]
+        require(motion.digest(detail) == reference(route)["sha256"], "unbound scene witness")
+        path = folder/STATIC_FILE
+        summary = load(path)
+        require(motion.digest(summary) == file_sha(path), "noncanonical verification archive")
+        rebuilt = evaluate(None,folder,sealed=(summary,detail))
         field = "unknown_verified" if route["kind"] == "unknown" else "obstacle_verified"
-        source = proof["static"]
-        summary = source["verification"]
-        files = hashes(folder)
-        attempt = load(folder/"attempt.json")
-        if (proof[field] is not True or proof["files"] != files or source["route_ref"] != reference(route) or
-                source["route_ref"]["id"] != route["id"] or
-                source["route_ref"]["sha256"] != motion.digest(source["witness"]) or
-                not summary["manifest_sha"] == files["manifest.json"] == attempt["manifest_sha"] or
-                summary["geometry_replayed"] is not True or summary["split"] != route["split"] or
-                route["split"] != "D" and summary["raw_replayed"] is not True or
-                proof["run_id"] != attempt["run_id"] or attempt["mode"] != mode or
-                attempt["route_id"] != route["id"] or not proof["sessions"] or
-                proof["commanded_splines"] < 1 or proof["commanded_splines"] != proof["replayed_splines"]):
-            return False
-        checks = proof["crossings"]
-        if len(checks) != (2 if route["kind"] == "forest" else 1):
-            return False
-        if not all(p["passage_binding"] and p["occupied"] and all(p["occupied"]) and
-                   p["verified"] is True for p in checks):
-            return False
-        if route["kind"] == "unknown" and proof["unknown"]["observed_before_execution"] is not True:
-            return False
-        # Do not trust a self-consistent JSON receipt alone. Replay the same
-        # trajectory and grids against the exact frozen static witness.
-        rebuilt = dict(errors=[])
-        measured, profile, events, commands, trace = flight(folder,rebuilt)
-        if rebuilt["errors"] or motion.digest(measured) != motion.digest(route) or profile != mode:
-            return False
-        Replay(measured,mode,events,commands,trace,source["witness"],rebuilt).run(folder)
-        return (not rebuilt["errors"] and proof["samples"] == rebuilt["samples"] and
-                proof["bindings"] == rebuilt["bindings"] and
-                [p["sim_ns"] for p in checks] == [p["sim_ns"] for p in rebuilt["crossings"]])
+        return (rebuilt[field] is True and rebuilt["scene_verified"] is True and
+                motion.digest(proof) == motion.digest(rebuilt))
     except FAILURES:
         return False
 
@@ -490,6 +482,8 @@ class Replay:
                 m = item.metadata
                 require(m["session"] == name, "wrong OGW session")
                 if isinstance(item,Grid):
+                    require((item.cloud_xyz is not None) == (log.grids == 1),
+                            "each OGW session needs exactly one first-grid cloud")
                     require(m["scan_ns"] not in self.scans and last <= m["fusion_ros_ns"],
                             "duplicate or delayed fusion")
                     self.scans.add(m["scan_ns"])
@@ -508,14 +502,13 @@ class Replay:
                        dropped_grids=log.dropped_grids, dropped_splines=log.dropped_splines,
                        complete=log.complete, tail_error=log.tail_error, unbound=log.unbound)
             self.out["sessions"].append(row)
-            require(log.complete and log.grids >= 18 and not log.dropped_grids and
+            require(log.complete and log.grids >= 18 and clouds == 1 and not log.dropped_grids and
                     not log.dropped_splines and not log.unbound, "incomplete OGW session")
         self.out["samples"] = dict(self.counts)
         require(len(self.scans) == self.summary["fused"] and
                 sum(self.laser[s]["n"] for s in self.scans) == self.summary["points_fused"],
                 "fusion acknowledgements disagree with OGW archive")
-        require(set(self.used) <= self.names and any(r["embedded"] for r in self.out["sessions"]),
-                "missing binding or first laser cloud")
+        require(set(self.used) <= self.names, "missing executed spline binding")
         if self.reveal:
             self.reveal.finish()
         for hit in self.hits:
@@ -560,26 +553,28 @@ def flight(folder, report):
     return route,mode,events,commands,trace
 
 
-def evaluate(root, folder, verification=None):
-    """Emit a fail-closed scene verdict. Use root=None only for OGW diagnostics."""
+def evaluate(root, folder, verification=None, *, sealed=None):
+    """Evaluate a survey, a sealed post-flight record, or an OGW-only diagnostic."""
     folder = Path(folder)
+    diagnostic = root is None and sealed is None
     report = dict(schema=VERSION, errors=[], scene_verified=False, obstacle_verified=False,
-                  unknown_verified=False, grid_only=root is None)
+                  unknown_verified=False, grid_only=diagnostic)
     try:
         with np.errstate(all="raise"):
             route,mode,events,commands,trace = flight(folder,report)
             detail = None
-            if root is not None:
+            if sealed is not None:
+                summary, detail = sealed
+                report["static"] = static_binding(load(folder/"manifest.json"),route,detail,summary)
+            elif root is not None:
                 root = Path(root)
-                check = Path(verification) if verification else root/"verified-raw.json"
-                if not check.exists() and not verification and route["split"] == "D":
-                    check = root/"compact-verification.json"
+                check = verification_file(root,verification)
                 detail, report["static"] = scene_source(root,check,route,report["manifest_sha"])
             replay = Replay(route,mode,events,commands,trace,detail,report)
             replay.run(folder)
             require(hashes(folder) == report["files"], "archive changed during replay")
             report["grid_replayed"] = True
-            if not report["errors"] and root is not None:
+            if not report["errors"] and not diagnostic:
                 report["scene_verified"] = True
                 if route["kind"] in KINDS:
                     field = "unknown_verified" if route["kind"] == "unknown" else "obstacle_verified"
@@ -591,24 +586,44 @@ def evaluate(root, folder, verification=None):
     return report
 
 
+def canonical(data):
+    return json.dumps(data,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode()
+
+
+def archive(folder, report, verification):
+    """Seal the verified static summary separately, including on partial failures."""
+    require(report["grid_only"] is False, "cannot archive diagnostics as a verdict")
+    verdict = folder/"evidence.json"
+    source = folder/STATIC_FILE
+    if verdict.exists() or source.exists():
+        raise FileExistsError("flight evidence already archived")
+    if "static" in report:
+        summary = load(verification)
+        require(motion.digest(summary) == report["static"]["verification_sha"] ==
+                motion.digest(report["static"]["verification"]), "static verification changed during replay")
+        with source.open("xb") as output:
+            output.write(canonical(summary))
+    with verdict.open("xb") as output:
+        output.write(canonical(report))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("design",type=Path,help="frozen route-D/ or route-H/ directory")
     parser.add_argument("runs",nargs="+",type=Path)
     parser.add_argument("--verification",type=Path,help="JSON output from corridors verify --raw")
-    parser.add_argument("--write",action="store_true",help="create each flight's evidence.json once")
+    parser.add_argument("--write",action="store_true",help="seal static summary and verdict once per flight")
     parser.add_argument("--grid-only",action="store_true",help="OGW diagnostic only, no scene verdict")
     args = parser.parse_args(argv)
     if args.write and args.grid_only:
         parser.error("diagnostic results cannot be used as a scene receipt")
+    verification = verification_file(args.design,args.verification)
     success = True
     for folder in args.runs:
-        report = evaluate(None if args.grid_only else args.design,folder,args.verification)
-        encoded = json.dumps(report,sort_keys=True,separators=(",",":"),allow_nan=False)
+        report = evaluate(None if args.grid_only else args.design,folder,verification)
         if args.write:
-            with (folder/"evidence.json").open("xb") as output:
-                output.write(encoded.encode())
-        print(encoded,flush=True)
+            archive(folder,report,verification)
+        print(canonical(report).decode(),flush=True)
         success &= not report["errors"] and (args.grid_only or report["scene_verified"])
     return 0 if success else 1
 
