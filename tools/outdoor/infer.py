@@ -18,6 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
+PARALLAX = ("F2","F2L")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -25,7 +26,7 @@ def laser_with_depth(view,base,depth,depth_stamp):
                     depth_view=near_view(view.camera,view.box,depth,depth_stamp))
 
 
-def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
+def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=None):
     """Write one measurement or abstention for every requested mode. I/O is separately timed."""
     started=time.perf_counter()
     det=json.loads((folder/receipt).read_bytes())
@@ -42,11 +43,15 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
                 eye=cam.origin.tolist())
     if box is not None:
         view=view_for(cam,scans,box)
-    if "F1C" in modes:
+    if "F1C" in modes or set(PARALLAX).intersection(modes):
         import cv2
+        cv2.setNumThreads(1)
         color=cv2.imread(str(folder/"image.png"),cv2.IMREAD_COLOR)
         if color is None or color.shape!=(cam.height,cam.width,3):
             raise ValueError("invalid registered colour")
+    if set(PARALLAX).intersection(modes):
+        from .sensors import stereo_observations
+        others,side_inputs=stereo_observations(folder,cam,lateral)
     dep=None
     depth_error=None
     def optional_depth():
@@ -83,6 +88,11 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
         elif mode in ("F1","F1C"):
             from navigation_core.outdoor.foreground import estimate as foreground
             value=foreground(view,color if mode=="F1C" else None)
+        elif mode in PARALLAX:
+            from navigation_core.outdoor.foreground import estimate as foreground
+            from navigation_core.outdoor.parallax import estimate as triangulate
+            laser=foreground(view) if mode=="F2L" else None
+            value=triangulate(view,color,others,laser=laser)
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
@@ -95,6 +105,8 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
                  depth_error=depth_error if mode in ("R0","R7") else None)
+        if mode in PARALLAX:
+            out.update(side_inputs=side_inputs)
         if mode=="R7" and box is not None:
             if baseline is None:
                 baseline=estimate(view,base)
@@ -117,11 +129,19 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
     return rows
 
 
-def run(root,out,modes,base=None,negative=False,receipt="detector.json"):
-    if any(v not in PRIMARY+("R7","F1","F1C") for v in modes) or ("R7" in modes and base not in LASER):
+def run(root,out,modes,base=None,negative=False,receipt="detector.json",lateral=None):
+    if any(v not in PRIMARY+("R7","F1","F1C")+PARALLAX for v in modes) or ("R7" in modes and base not in LASER):
         raise ValueError("choose a valid mode and base")
+    if bool(set(PARALLAX).intersection(modes))!=(lateral is not None):
+        raise ValueError("supply auxiliary observations only for parallax methods")
     out.mkdir(exist_ok=True,parents=True)
     settings=dict(modes=list(modes),base=base,negative=negative,receipt=receipt)
+    if lateral is not None:
+        if lateral.name!="sensor" or not lateral.is_dir():
+            raise ValueError("secondary sensor root required")
+        packets=sorted(lateral.glob("*/side.json"))
+        settings.update(secondary_sha=sha256(b"".join(p.read_bytes() for p in packets)).hexdigest(),
+                        secondary_count=len(packets))
     snapshot=out/"settings.json"
     if snapshot.exists() and json.loads(snapshot.read_bytes())!=settings:
         raise ValueError("do not mix methods or detector versions")
@@ -140,7 +160,7 @@ def run(root,out,modes,base=None,negative=False,receipt="detector.json"):
             if json.loads(target.read_bytes())["identity"]!=identity:
                 raise ValueError("sensor or receipt changed")
             continue
-        rows=infer(directory,modes,base,negative,receipt)
+        rows=infer(directory,modes,base,negative,receipt,lateral)
         write_json(target,dict(identity=identity,estimates=rows))
         if i%50==0:
             print("estimated",i+1,len(files),flush=True)
@@ -155,5 +175,6 @@ if __name__=="__main__":
     p.add_argument("--base",choices=LASER)
     p.add_argument("--negative",action="store_true")
     p.add_argument("--receipt",default="detector.json")
+    p.add_argument("--lateral",type=Path)
     args=p.parse_args()
     run(**vars(args))

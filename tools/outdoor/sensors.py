@@ -50,6 +50,45 @@ def native_depth(folder):
     return dep
 
 
+def stereo_observations(folder,cam,lateral):
+    """Calibrated side RGB only. No rig plan, render pose, segmentation or depth."""
+    from hashlib import sha256
+    import cv2
+    primary=sha256((folder/"sensor.json").read_bytes()).hexdigest()
+    original=sha256((folder/"image.png").read_bytes()).hexdigest()
+    others=[]
+    inputs=[]
+    for sign,suffix in ((-1,"-l"),(1,"-r")):
+        side=lateral/(folder.name+suffix)
+        if not (side/"side.json").is_file():
+            return [],[]
+        info=(side/"side.json").read_bytes()
+        m=json.loads(info)
+        body=np.asarray(m["first_body_enu"])
+        att=np.asarray(m["first_flu_to_enu"])
+        data=(side/"image.png").read_bytes()
+        if (m["side"]!=sign or m["sensor_id"]!=folder.name or m["central_sha"]!=primary or
+                m["exposure_sha"]!=original or sha256(data).hexdigest()!=m["png_sha"] or
+                not cam.stamp_ns<m["first_ns"]<=m["time_ns"]<=m["last_ns"] or
+                not np.linalg.norm(m["last_body_enu"]-body)<=.012 or
+                not np.linalg.norm(m["last_flu_to_enu"]-att)<=.002 or
+                CAMERAS[m["camera"]][0]!=cam.name):
+            raise ValueError("mismatched secondary observations")
+        eye,orientation=optical(body,att,m["camera"])
+        right=cam.optical_to_enu.T@(eye-cam.origin)
+        if (not np.linalg.norm(right-[.64*sign,0.,0.])<.015 or
+                not np.linalg.norm(orientation-cam.optical_to_enu)<.002):
+            raise ValueError("unexpected parallel rig calibration")
+        color=cv2.imdecode(np.frombuffer(data,dtype=np.uint8),cv2.IMREAD_COLOR)
+        if color is None or color.shape!=(512,512,3):
+            raise ValueError("invalid secondary RGB")
+        other=CameraModel(m["time_ns"],512,512,K512,eye,orientation,cam.name)
+        others.append((other,color))
+        inputs.append(dict(stamp_ns=m["time_ns"],side=sign,pose_sha=sha256(info).hexdigest(),
+                           png_sha=m["png_sha"],baseline=right.tolist()))
+    return others,inputs
+
+
 def quantize(dep):
     v=(np.clip(np.nan_to_num(dep,nan=0.),0,100)/100*255).astype(np.uint8)
     out=v.astype(np.float32)*(100./255)
