@@ -1,0 +1,438 @@
+{
+  "cells_per_frame": 2073680,
+  "grouped": {
+    "cpp_window_ms": {
+      "maximum": 60.279,
+      "median": 35.989
+    },
+    "python_ms": {
+      "maximum": 1349.069,
+      "median": 691.675
+    },
+    "total_ms": {
+      "maximum": 1457.034,
+      "median": 748.596
+    },
+    "transfer_and_copy_ms": {
+      "maximum": 47.686,
+      "median": 25.333
+    }
+  },
+  "history_sha": "f338df62ad444e974f11d9da788a6e6ea96218d145af32580c7d5f3d786c35af",
+  "platform": {
+    "arch": "AMD64",
+    "compiler": "13.2.0",
+    "numpy": "1.24.4",
+    "os": "Windows",
+    "python": "3.8.10"
+  },
+  "points_per_scan": 16384,
+  "receipts": [
+    {
+      "first_ns": 1806500000223456789,
+      "grid_sha": "479d95ac827dac047391257a519154062f3e2607a53d57fe7ead86568da9692a",
+      "grouped_ns": [
+        1457034100,
+        1349069300,
+        60278900,
+        47685900
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000303451906,
+      "lo": [
+        480,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10100000000,
+        "arrival_ns": 1806500000303456789,
+        "count": 16384,
+        "finish_mono_ns": 10110000000,
+        "finish_ns": 1806500000313456789,
+        "sequence": 1,
+        "start_ns": 1806500000223456789
+      },
+      "rays_sha": "6a76673bff2e08e2bf8c93a5ae6c4fe7cb5c4bf6e03a928f09d8d8825554b90d",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        195206600,
+        124019300,
+        37675400,
+        33511900
+      ]
+    },
+    {
+      "first_ns": 1806500000323456789,
+      "grid_sha": "6366dee0f2905eca516ff1df3f30a8bdc562d3edab0de2019b32f3d668a0016d",
+      "grouped_ns": [
+        1310789200,
+        1238295700,
+        41810300,
+        30683200
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000403451906,
+      "lo": [
+        480,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10200000000,
+        "arrival_ns": 1806500000403456789,
+        "count": 16384,
+        "finish_mono_ns": 10210000000,
+        "finish_ns": 1806500000413456789,
+        "sequence": 2,
+        "start_ns": 1806500000323456789
+      },
+      "rays_sha": "4fa0b0b72abb6ae2310a16177656ac6111e274cb1ff503c161c42efd1a7c4ea6",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        167150700,
+        106025200,
+        33294600,
+        27830900
+      ]
+    },
+    {
+      "first_ns": 1806500000423456789,
+      "grid_sha": "f7053ebc5fc89542a3b4af2fe61a51ad3432e9aca05f52b26b6145660d55c9f9",
+      "grouped_ns": [
+        877078300,
+        803331200,
+        45994600,
+        27752500
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000503451906,
+      "lo": [
+        481,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10300000000,
+        "arrival_ns": 1806500000503456789,
+        "count": 16384,
+        "finish_mono_ns": 10310000000,
+        "finish_ns": 1806500000513456789,
+        "sequence": 3,
+        "start_ns": 1806500000423456789
+      },
+      "rays_sha": "35613361512b618d5478a0c6c2054b7b0eedc3dcf13313d002a72bcf99a0c752",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        213824100,
+        133630000,
+        52925600,
+        27268500
+      ]
+    },
+    {
+      "first_ns": 1806500000523456789,
+      "grid_sha": "9bee2cb5d1bd82318e3b11ec79413e21afe751cfbf261272c253a5b6e2375fca",
+      "grouped_ns": [
+        741834700,
+        689007900,
+        29142200,
+        23684600
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000603451906,
+      "lo": [
+        481,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10400000000,
+        "arrival_ns": 1806500000603456789,
+        "count": 16384,
+        "finish_mono_ns": 10410000000,
+        "finish_ns": 1806500000613456789,
+        "sequence": 4,
+        "start_ns": 1806500000523456789
+      },
+      "rays_sha": "ac7560c8b2982dff61aee413af1405e8597dd523c4f13dafeeb0a8c1eb389731",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        137873200,
+        90764600,
+        27074200,
+        20034400
+      ]
+    },
+    {
+      "first_ns": 1806500000623456789,
+      "grid_sha": "ba5d546b23acb72d90143cb54e5c07a3c9a63e97e55c1f610fb110888f558992",
+      "grouped_ns": [
+        816868700,
+        749572500,
+        38148400,
+        29147800
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000703451906,
+      "lo": [
+        481,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10500000000,
+        "arrival_ns": 1806500000703456789,
+        "count": 16384,
+        "finish_mono_ns": 10510000000,
+        "finish_ns": 1806500000713456789,
+        "sequence": 5,
+        "start_ns": 1806500000623456789
+      },
+      "rays_sha": "762c4e1d3d9388c5d10da72c34b6beff22e4dc65dcbc3c15801b22677f99f977",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        166667400,
+        102155600,
+        36031400,
+        28480400
+      ]
+    },
+    {
+      "first_ns": 1806500000723456789,
+      "grid_sha": "248c5f548dd3d9a10c75a5c011b2a56c4579f8dc767c8c7bfe3563789ce2176d",
+      "grouped_ns": [
+        617806600,
+        563992400,
+        32996700,
+        20817500
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000803451906,
+      "lo": [
+        482,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10600000000,
+        "arrival_ns": 1806500000803456789,
+        "count": 16384,
+        "finish_mono_ns": 10610000000,
+        "finish_ns": 1806500000813456789,
+        "sequence": 6,
+        "start_ns": 1806500000723456789
+      },
+      "rays_sha": "4ed40aed35efde96f21ac55afb9d337cfbffd5babb7da99e342e42d8bb0db307",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        143605500,
+        82742500,
+        35940400,
+        24922600
+      ]
+    },
+    {
+      "first_ns": 1806500000823456789,
+      "grid_sha": "449dfcd90cee64a2a9ac0a6a9865a548bc1ea3a3d0598251885fc7c2971fa6be",
+      "grouped_ns": [
+        743627400,
+        680632500,
+        36012700,
+        26982200
+      ],
+      "groups": 16384,
+      "last_ns": 1806500000903451906,
+      "lo": [
+        482,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10700000000,
+        "arrival_ns": 1806500000903456789,
+        "count": 16384,
+        "finish_mono_ns": 10710000000,
+        "finish_ns": 1806500000913456789,
+        "sequence": 7,
+        "start_ns": 1806500000823456789
+      },
+      "rays_sha": "51df9e19873ff55c56572145142e7603a781e180c2ee3f89026757b48db07b5f",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        143960200,
+        104526700,
+        22932800,
+        16500700
+      ]
+    },
+    {
+      "first_ns": 1806500000923456789,
+      "grid_sha": "d76d10ba494f0fe379bdf3a965fb3d504bfe883285fd3a16f02194e21774dfad",
+      "grouped_ns": [
+        753564000,
+        694341700,
+        35964800,
+        23257500
+      ],
+      "groups": 16384,
+      "last_ns": 1806500001003451906,
+      "lo": [
+        482,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10800000000,
+        "arrival_ns": 1806500001003456789,
+        "count": 16384,
+        "finish_mono_ns": 10810000000,
+        "finish_ns": 1806500001013456789,
+        "sequence": 8,
+        "start_ns": 1806500000923456789
+      },
+      "rays_sha": "0c2d8d5176207920c621ee55119e6e2e25a8b4a87c09aa2f707d8ea4c6f1819d",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        172158100,
+        111851800,
+        37394400,
+        22911900
+      ]
+    },
+    {
+      "first_ns": 1806500001023456789,
+      "grid_sha": "59c1c5c6b50f74bc4a0bd1d85d0c51a78c28433451650d3bf49f86918e152877",
+      "grouped_ns": [
+        656696700,
+        616905500,
+        23111400,
+        16679800
+      ],
+      "groups": 16384,
+      "last_ns": 1806500001103451906,
+      "lo": [
+        482,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 10900000000,
+        "arrival_ns": 1806500001103456789,
+        "count": 16384,
+        "finish_mono_ns": 10910000000,
+        "finish_ns": 1806500001113456789,
+        "sequence": 9,
+        "start_ns": 1806500001023456789
+      },
+      "rays_sha": "136a292c275f60ae15d93619ced4d303d6c25325f38bc3ac10ec869a1f5ac511",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        186751900,
+        126988300,
+        32215300,
+        27548300
+      ]
+    },
+    {
+      "first_ns": 1806500001123456789,
+      "grid_sha": "75442247eed43e7ba3a0320541eda9a71de60136e5a72b8f252d0e0322ca272c",
+      "grouped_ns": [
+        584434300,
+        543688100,
+        25212600,
+        15533600
+      ],
+      "groups": 16384,
+      "last_ns": 1806500001203451906,
+      "lo": [
+        483,
+        480,
+        0
+      ],
+      "packet": {
+        "arrival_mono_ns": 11000000000,
+        "arrival_ns": 1806500001203456789,
+        "count": 16384,
+        "finish_mono_ns": 11010000000,
+        "finish_ns": 1806500001213456789,
+        "sequence": 10,
+        "start_ns": 1806500001123456789
+      },
+      "rays_sha": "1fdf25bc584ebc78fb4017cba67a438c416968c3e4e0d0dd8c42f6b2ffe14801",
+      "shape": [
+        161,
+        161,
+        80
+      ],
+      "vector_ns": [
+        109583700,
+        58975300,
+        33285600,
+        17322800
+      ]
+    }
+  ],
+  "timed_frames": 10,
+  "timing_columns": [
+    "total",
+    "python",
+    "cpp_window",
+    "transfer_and_copy"
+  ],
+  "vector": {
+    "cpp_window_ms": {
+      "maximum": 52.926,
+      "median": 34.617
+    },
+    "python_ms": {
+      "maximum": 133.63,
+      "median": 105.276
+    },
+    "total_ms": {
+      "maximum": 213.824,
+      "median": 166.909
+    },
+    "transfer_and_copy_ms": {
+      "maximum": 33.512,
+      "median": 26.096
+    }
+  },
+  "warmup": 1
+}
