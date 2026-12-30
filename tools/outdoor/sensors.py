@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import numpy as np
-import cv2
 
 from navigation_core.outdoor.contracts import CameraModel, Cloud, TargetView
 from navigation_core.interfaces import Frame, PoseENU
@@ -17,6 +16,10 @@ K256 = np.array([[128.,0,127.5],[0,128.,127.5],[0,0,1.]])
 
 def read_observation(folder):
     m=json.loads((folder/"sensor.json").read_bytes())
+    if not m["first_ns"]<=m["time_ns"]<=m["last_ns"]:
+        raise ValueError("unbracketed exposure")
+    if any(a>=b for a,b in zip(m["scans_ns"],m["scans_ns"][1:])):
+        raise ValueError("repeated or unordered scans")
     p=np.array(m["first_body_enu"],float)
     r=np.array(m["first_flu_to_enu"],float)
     if np.linalg.norm(np.array(m["last_body_enu"])-p)>.012 or np.linalg.norm(
@@ -42,7 +45,7 @@ def read_observation(folder):
 def native_depth(folder):
     with np.load(folder/"depth.npz",allow_pickle=False) as f:
         dep=f["perspective"]
-    if dep.shape!=(256,256):
+    if dep.shape!=(256,256) or dep.dtype.kind!="f":
         raise ValueError("invalid range image")
     return dep
 
@@ -67,7 +70,11 @@ def legacy(camera, box, depth, directory):
     return Estimate(tuple(out[k] for k in "xyz"),None,"depth_legacy",1.,out["support"])
 
 
-def view_for(camera,scans,box,depth=None):
-    scaled=None if depth is None else cv2.resize(depth,(camera.width,camera.height),
-                                                 interpolation=cv2.INTER_NEAREST)
-    return TargetView(camera,tuple(box),scans,scaled)
+def view_for(camera,scans,box):
+    return TargetView(camera,tuple(box),scans)
+
+
+def near_view(camera,box,depth,depth_ns):
+    """Preserve the number of independent depth samples. Never upsample support."""
+    cam=CameraModel(depth_ns,256,256,K256,camera.origin,camera.optical_to_enu,camera.name)
+    return TargetView(cam,tuple(box),(),depth)

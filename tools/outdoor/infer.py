@@ -1,0 +1,151 @@
+"""Offline perception runner. The only input root is sensor/; never open evaluation/ or plan."""
+import argparse
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from zipfile import BadZipFile
+import zlib
+from pathlib import Path
+import tempfile
+import time
+
+import numpy as np
+
+from navigation_core.outdoor.contracts import Estimate
+from navigation_core.outdoor.ranging import estimate, supplement
+from navigation_core.storage import write_json
+from .sensors import legacy, native_depth, near_view, read_observation, view_for
+
+PRIMARY = ("R0","R1","R2","R3","R4","R5")
+LASER = PRIMARY[1:]
+
+
+def laser_with_depth(view,base,depth,depth_stamp):
+    return estimate(view,"R7",base=base,
+                    depth_view=near_view(view.camera,view.box,depth,depth_stamp))
+
+
+def infer(folder,modes,base=None,negative=False,receipt="detector.json"):
+    """Write one measurement or abstention for every requested mode. I/O is separately timed."""
+    started=time.perf_counter()
+    det=json.loads((folder/receipt).read_bytes())
+    meta=json.loads((folder/"sensor.json").read_bytes())
+    if det["query"]!=meta["query"]:
+        raise ValueError("unexpected target description")
+    cam,scans=read_observation(folder)
+    box=det["box"]
+    sample=dict(id=folder.name,receipt=receipt,box=box,detector=det["status"],
+                camera=meta["camera"],digest=det["digest"],ledger_id=det["ledger_id"],
+                model_s=det["elapsed_s"],model_cny=det["cost_cny"],
+                nscans=len(scans),stamp_ns=cam.stamp_ns,
+                age_ms=(cam.stamp_ns-scans[-1].stamp_ns)*1e-6 if scans else None,
+                eye=cam.origin.tolist())
+    if box is not None:
+        view=view_for(cam,scans,box)
+    dep=None
+    depth_error=None
+    def optional_depth():
+        nonlocal dep,depth_error
+        if dep is not None or depth_error:
+            return dep
+        try:
+            ts=meta["depth_ns"]
+            if (type(ts) is not int or not meta["first_ns"]<=ts<=meta["last_ns"]
+                    or abs(ts-cam.stamp_ns)>20_000_000):
+                raise ValueError("depth clock")
+            dep=native_depth(folder)
+        except (ValueError,OSError,KeyError,EOFError,TypeError,BadZipFile,zlib.error) as exc:
+            depth_error=type(exc).__name__
+        return dep
+    sample["load_ms"]=(time.perf_counter()-started)*1000
+    rows=[]
+    baseline=None
+    for mode in modes:
+        t=time.perf_counter()
+        if box is None:
+            value=Estimate(None,None,"detector",0.,0,det["status"])
+        elif mode=="R0":
+            # R0 uses the exact file-based historical projection; count its adapter overhead.
+            if optional_depth() is None:
+                value=Estimate(None,None,"depth_legacy",0.,0,"missing_or_invalid_depth")
+            else:
+                with tempfile.TemporaryDirectory() as tmp:
+                    value=legacy(cam,box,dep,Path(tmp))
+        elif mode in LASER:
+            value=estimate(view,mode)
+            if mode==base:
+                baseline=value
+        elif mode=="R7" and base in LASER:
+            # Measure full R7 inference even when other modes were computed above.
+            baseline=estimate(view,base)
+            value=baseline
+            if baseline.surface_enu is None:
+                native=(near_view(cam,box,dep,meta["depth_ns"]) if optional_depth() is not None else None)
+                value=supplement(baseline,view,native)
+        else:
+            raise ValueError("mode or R7 base not frozen")
+        elapsed=(time.perf_counter()-t)*1e3
+        out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
+                 depth_error=depth_error if mode in ("R0","R7") else None)
+        if mode=="R7" and box is not None:
+            if baseline is None:
+                baseline=estimate(view,base)
+            out.update(base=base,base_estimate=asdict(baseline))
+            if baseline.surface_enu is not None and baseline!=value:
+                raise RuntimeError("unexpected override of accepted laser")
+            if negative:
+                controls={}
+                for name,sd in (("none",None),("near_false",1.4),("far_false",47.),("nan",np.nan)):
+                    v=(estimate(view,"R7",base=base) if sd is None else
+                       laser_with_depth(view,base,np.full((256,256),sd,np.float32),cam.stamp_ns))
+                    controls[name]=dict(changed_vs_laser=v!=baseline,
+                                        valid=v.surface_enu is not None,
+                                        r=v.range_m(cam),source=v.source,reason=v.reason)
+                    if ((baseline.surface_enu is not None and v!=baseline)
+                            or (baseline.surface_enu is None and name!="near_false" and v.surface_enu is not None)):
+                        raise RuntimeError("depth reliability invariant failed")
+                out["controls"]=controls
+        rows.append(out)
+    return rows
+
+
+def run(root,out,modes,base=None,negative=False,receipt="detector.json"):
+    if any(v not in PRIMARY+("R7",) for v in modes) or ("R7" in modes and base not in LASER):
+        raise ValueError("choose a valid mode and base")
+    out.mkdir(exist_ok=True,parents=True)
+    settings=dict(modes=list(modes),base=base,negative=negative,receipt=receipt)
+    snapshot=out/"settings.json"
+    if snapshot.exists() and json.loads(snapshot.read_bytes())!=settings:
+        raise ValueError("do not mix methods or detector versions")
+    write_json(snapshot,settings)
+    files=sorted(root.glob("*/sensor.json"))
+    missing=0
+    for i,item in enumerate(files):
+        directory=item.parent
+        target=out/(directory.name+".json")
+        if not (directory/receipt).is_file():
+            missing+=1
+            continue
+        # Cheap resumability in one frozen run directory. Verify sensor digests independently.
+        identity=sha256(item.read_bytes()+(directory/receipt).read_bytes()).hexdigest()
+        if target.exists():
+            if json.loads(target.read_bytes())["identity"]!=identity:
+                raise ValueError("sensor or receipt changed")
+            continue
+        rows=infer(directory,modes,base,negative,receipt)
+        write_json(target,dict(identity=identity,estimates=rows))
+        if i%50==0:
+            print("estimated",i+1,len(files),flush=True)
+    print("files",len(files),"no_receipt",missing)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("root",type=Path)
+    p.add_argument("out",type=Path)
+    p.add_argument("--modes",nargs="+",default=PRIMARY)
+    p.add_argument("--base",choices=LASER)
+    p.add_argument("--negative",action="store_true")
+    p.add_argument("--receipt",default="detector.json")
+    args=p.parse_args()
+    run(**vars(args))

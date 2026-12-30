@@ -58,16 +58,33 @@ def _laser(view, mode):
     return _reliable(box.unique())
 
 
-def estimate(view: TargetView, mode: str, *, base="R3") -> Estimate:
+def estimate(view: TargetView, mode: str, *, base="R3", depth_view=None) -> Estimate:
     """R7 preserves the frozen laser mode and only supplements abstentions.
 
     R0 and R6 belong to their external adapters. A successful fallback retains
     the original laser rejection reason for auditing.
     """
     laser = _laser(view, base if mode == "R7" else mode)
-    if mode != "R7" or laser.surface_enu is not None:
+    if mode != "R7":
         return laser
-    depth = near_depth(view)
+    return supplement(laser,view,depth_view)
+
+
+def supplement(laser: Estimate,view: TargetView,depth_view=None) -> Estimate:
+    """Permit delayed access to an optional native-resolution depth packet."""
+    if laser.surface_enu is not None:
+        return laser
+    native = view if depth_view is None else depth_view
+    if depth_view is not None:
+        a, b = view.camera, native.camera
+        def normalized(c):
+            return (c.K[:2]+np.array([[0,0,.5],[0,0,.5]]))/[[c.width],[c.height]]
+        if (view.box != native.box or abs(a.stamp_ns-b.stamp_ns) > 20_000_000
+                or a.name != b.name or not np.allclose(a.origin,b.origin,atol=1e-6,rtol=0)
+                or not np.allclose(a.optical_to_enu,b.optical_to_enu,atol=1e-6,rtol=0)
+                or not np.allclose(normalized(a),normalized(b),atol=1e-7,rtol=0)):
+            return reject("unaligned_depth", source="lidar+near_depth")
+    depth = near_depth(native)
     if depth.surface_enu is not None:
         return replace(depth, reason="near_depth_fallback:" + laser.reason)
     return reject("lidar:" + laser.reason + "|near_depth:" + depth.reason,

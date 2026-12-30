@@ -16,7 +16,7 @@ from uuid import uuid4
 import cv2
 import requests
 
-from benchmarks.uav_on.wallet import Wallet, MODEL, RESERVE, NoFunds, envelope
+from benchmarks.uav_on.wallet import Wallet, MODEL, RESERVE, NoFunds, envelope, amount
 from navigation_core.perception.vlm import API, request, image, Reply
 from navigation_core.storage import write_json
 from tools.experiments.continuous.temporary import get
@@ -44,6 +44,8 @@ class StudyWallet(Wallet):
             total = c.execute("SELECT coalesce(sum(units),0) FROM spend").fetchone()[0]
             if total + RESERVE > OUTDOOR_CAP or time.time()+100 >= STOP:
                 raise NoFunds("outdoor cost or time limit")
+            if c.execute("SELECT 1 FROM spend WHERE digest=?",(digest,)).fetchone():
+                raise RuntimeError("request already reserved or settled, recover receipt before continuing")
             return c.execute("""INSERT INTO spend (job,attempt,n,digest,began,units,status)
                                 VALUES(?,?,?,?,?,?,'reserved')""",
                              (job,attempt,n,digest,time.time(),RESERVE)).lastrowid
@@ -52,6 +54,19 @@ class StudyWallet(Wallet):
         log=super().status()
         log["remaining_units"]=OUTDOOR_CAP-round(log["charged_or_held_cny"]*1e7)
         return log
+
+    def verify(self,d,digest):
+        """Account for a receipt exactly once, including if only the local copy survived."""
+        if (d["digest"]!=digest or d["model"]!=MODEL or
+                (d["box"],d["status"])!=parse(d["reply"]) or
+                d["prompt_sha256"]!=hashlib.sha256(PROMPT.encode()).hexdigest()):
+            raise ValueError("receipt mismatch")
+        units=amount(d["usage"])
+        with closing(self.connect()) as c:
+            row=c.execute("SELECT digest,status,units,request_id FROM spend WHERE id=?",
+                          (d["ledger_id"],)).fetchone()
+        if row!=(digest,"billed",units,d["request_id"]) or units!=round(d["cost_cny"]*1e7):
+            raise ValueError("cache and ledger mismatch")
 
 
 def parse(s):
@@ -78,7 +93,7 @@ def payload_for(bgr, query):
         dict(type="text",text=PROMPT+query), image(bgr)])],180)
 
 
-def detect(bgr,query,job):
+def detect(bgr,query,job,existing=None):
     import fcntl
     p=payload_for(bgr,query)
     digest=envelope(API,p)
@@ -87,10 +102,13 @@ def detect(bgr,query,job):
     w=StudyWallet(LOG)
     with (CACHE/(digest+".lock")).open("ab") as lk:
         fcntl.flock(lk,fcntl.LOCK_EX)
-        if cache.exists():
-            d=json.loads(cache.read_bytes())
-            if d["digest"]!=digest:
-                raise ValueError("cache digest mismatch")
+        if cache.exists() or existing is not None:
+            d=json.loads(cache.read_bytes()) if cache.exists() else existing
+            if existing is not None and existing!=d:
+                raise ValueError("conflicting receipts")
+            w.verify(d,digest)
+            if not cache.exists():
+                write_json(cache,d)
             return d,True
         lease=get(SOCKET)
         key=w.reserve(job,str(uuid4()),1,digest)
@@ -120,10 +138,20 @@ def detect(bgr,query,job):
 def one(folder,job):
     d=json.loads((folder/"sensor.json").read_bytes())
     bgr=cv2.imread(str(folder/"rgb.jpg"))
-    rec,hit=detect(bgr,d["query"],job)
     path=folder/"detector.json"
-    if path.exists() and json.loads(path.read_bytes())!=rec:
-        raise ValueError("detector changed, preserve the original")
+    start=time.monotonic()
+    state={"id":job,"unix_ns":time.time_ns()}
+    try:
+        rec,hit=detect(bgr,d["query"],job,json.loads(path.read_bytes()) if path.exists() else None)
+        state.update(cache=hit,ledger_id=rec["ledger_id"],status=rec["status"],
+                     cost_cny=0. if hit else rec["cost_cny"])
+    except Exception as exc:
+        state.update(status="failed",error=type(exc).__name__)
+        raise
+    finally:
+        state["elapsed_s"]=time.monotonic()-start
+        with (folder.parent.parent/"inference.jsonl").open("a") as f:
+            print(json.dumps(state),file=f)
     if not path.exists():
         write_json(path,rec)
     return rec,hit

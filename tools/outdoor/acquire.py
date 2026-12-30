@@ -114,18 +114,34 @@ def capture(rpc,row,folder,retry):
         raise RuntimeError("actor did not accept ID reset")
     state=stabilize(rpc,p,yaw,ch)
     a,A=estimated(state)
+    scans,drops=scan_window(rpc,state.timestamp)
+    # Wind and water in CabinLake move between render passes. Hold the scene
+    # only after acquiring the real scans on a stationary, evaluation-only rig.
+    # Never pause the flight renderer, or count repeated scans in R5.
+    rpc.simPause(True)
+    try:
+        frames=views(rpc,ch)
+        return exposure(rpc,row,folder,retry,state,a,A,scans,drops)
+    finally:
+        rpc.simPause(False)
+
+
+def exposure(rpc,row,folder,retry,state,a,A,scans,drops):
+    actor,ch=row["actor"],row["channel"]
+    p,yaw=row["ned"],row["yaw"]
     for _ in range(3):
         zero=decode(views(rpc,ch,(5,))[0])
     on_ok=label(rpc,actor,42)
-    views(rpc,ch,(5,))
-    scans,drops=scan_window(rpc,state.timestamp)
+    for _ in range(2):
+        views(rpc,ch,(5,))
     frames=views(rpc,ch)
     rgb,dz_native,dz,seg=map(decode,frames)
     t0=int(frames[0].time_stamp)
     state2=rpc.getMultirotorState(vehicle_name=DRONE)
     b,B=estimated(state2)
     off_ok=label(rpc,actor,0)
-    views(rpc,ch,(5,))
+    for _ in range(2):
+        views(rpc,ch,(5,))
     repeat=views(rpc,ch,(1,2,5))
     dz_b,dep_b,off=map(decode,repeat)
     again_ok=label(rpc,actor,42)
@@ -162,7 +178,7 @@ def capture(rpc,row,folder,retry):
     actor_pos=xyz(obj.position)
     if not all(map(math.isfinite,actor_pos)):
         actor_pos=None
-    gt.update(camera_enu=camera.tolist(),axes_enu=measured.tolist(),
+    gt.update(static_render_lock=True,camera_enu=camera.tolist(),axes_enu=measured.tolist(),
               camera_error_m=math.dist(camera,center),camera_error_deg=angle,
               actual_actor=actor_pos,anchor=row["anchor"],repeat_ratio=repeated,
               repeat_perspective=float(np.mean(np.isclose(dz_native,dep_b,rtol=.005,atol=.04))),
