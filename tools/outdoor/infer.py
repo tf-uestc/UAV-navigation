@@ -18,7 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
-PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7")
+PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7","F9")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -26,11 +26,14 @@ def laser_with_depth(view,base,depth,depth_stamp):
                     depth_view=near_view(view.camera,view.box,depth,depth_stamp))
 
 
-def _relief_controls(view,baseline,bare,actual,native,cam):
+def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7"):
     """Keep every station. Perturbations are diagnostics and cannot select a result."""
     from navigation_core.outdoor.relief import supplement as relief
     controls={}
     fields=("none","far_false","nan","near_false","jitter","keep_near","shift_local","shift_all")
+    if mode=="F9":
+        from navigation_core.outdoor.near_pair import supplement as relief
+        fields+=("mirror_x","mirror_y","move_8px")
     for name in fields:
         observations=changed=0
         proof={}
@@ -60,11 +63,21 @@ def _relief_controls(view,baseline,bare,actual,native,cam):
                     changed=int(select.sum())
                     field[select]+=np.where(field[select]<=1.65,.50,-.50)
                 packet=near_view(cam,view.box,field,native.camera.stamp_ns)
+            if native is not None and name in ("mirror_x","mirror_y","move_8px"):
+                d=native.depth_m
+                observations=int((np.isfinite(d)&(d>=.30)&(d<=3.)).sum())
+                if name=="move_8px":
+                    field=np.full_like(d,np.nan)
+                    field[:,8:]=d[:,:-8]
+                else:
+                    field=np.flip(d,axis=1 if name=="mirror_x" else 0)
+                changed=int(np.count_nonzero(~np.isclose(field,d,rtol=0,atol=0,equal_nan=True)))
+                packet=near_view(cam,view.box,field,native.camera.stamp_ns)
             check=relief(baseline,view,packet,evidence=proof)
         if ((name in fields[:5] and check!=bare) or
                 (name=="keep_near" and check!=actual) or
                 (bare.surface_enu is not None and check!=bare)):
-            raise RuntimeError("F7 depth affected a protected result")
+            raise RuntimeError(mode+" depth affected a protected result")
         controls[name]=dict(estimate=asdict(check),r=check.range_m(cam),changed_vs_base=check!=baseline,
                             changed_vs_bare=check!=bare,changed_vs_actual=check!=actual,
                             native_count=observations,shifted_count=changed,modality=proof["modality"],
@@ -161,9 +174,11 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             baseline=dense(view,color,others)
             base_ms=(time.perf_counter()-t)*1e3
             value=complete(view,color,others,baseline,refine=mode=="F5R",evidence=proof)
-        elif mode=="F7":
+        elif mode in ("F7","F9"):
             from navigation_core.outdoor.dense import estimate as dense
             from navigation_core.outdoor.relief import supplement as relief
+            if mode=="F9":
+                from navigation_core.outdoor.near_pair import supplement as relief
             baseline=dense(view,color,others)
             base_ms=(time.perf_counter()-t)*1e3
             native=None
@@ -184,7 +199,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             raise ValueError("mode or R7 base not frozen")
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
-                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7") else None)
+                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9") else None)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
         if proof is not None:
@@ -197,7 +212,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             if value.surface_enu is not None and value!=baseline and (
                     value.source!="lidar" or proof.get("selected_row") is None):
                 raise RuntimeError("missing visibility measurement provenance")
-        if mode=="F7":
+        if mode in ("F7","F9"):
             if box is None:
                 baseline=bare=value
                 base_ms=elapsed
@@ -205,21 +220,21 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
                 relief_proof={"modality":"no_box"}
             if ((baseline.surface_enu is not None and bare!=baseline) or
                     (bare.surface_enu is not None and value!=bare)):
-                raise RuntimeError("F7 overwrote an existing measurement")
+                raise RuntimeError(mode+" overwrote an existing measurement")
             if value.surface_enu is not None and value!=baseline:
                 if value.source=="lidar":
                     p=scans[-1].points_enu[relief_proof["selected_row"]]
-                elif value.source=="near_depth":
+                elif value.source=="near_depth" and mode=="F7":
                     u,v=relief_proof["native_pixel"]
                     p=cam.origin+native.camera.rays([u,v])*float(native.depth_m[v,u])
                 else:
-                    raise RuntimeError("unknown F7 source")
+                    raise RuntimeError("unknown "+mode+" source")
                 if not np.array_equal(p,value.surface_enu):
-                    raise RuntimeError("F7 point is not a raw measurement")
+                    raise RuntimeError(mode+" point is not a raw measurement")
             out.update(base="F4",base_estimate=asdict(baseline),bare_estimate=asdict(bare),
                        relief_proof=relief_proof,f4_ms=base_ms,additional_ms=elapsed-base_ms)
             if negative:
-                out["controls"]=_relief_controls(view,baseline,bare,value,native,cam)
+                out["controls"]=_relief_controls(view,baseline,bare,value,native,cam,mode)
         if mode=="F4N" and box is not None:
             out.update(base="F4",base_estimate=asdict(baseline))
             if baseline.surface_enu is not None and value!=baseline:
