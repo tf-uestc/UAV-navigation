@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from navigation_core.continuous import MOTION
-from .geometry import NED_ENU, vector
+from .geometry import NED_ENU, Reject, vector
 from .stream import connect, DRONE
 
 
@@ -21,6 +21,7 @@ class Setpoints:
         self.heading = heading
         self.anchor = telemetry.current()[0].copy()
         self.velocity = np.zeros(3)
+        self.audit = self.tag = None
         self.due = 0.
         self.error = None
         self.sent, self.max_gap = 0, 0.
@@ -36,12 +37,23 @@ class Setpoints:
             if heading is not None:
                 self.heading = heading
             self.due = 0.
+            self.tag = None
 
-    def set_velocity(self, v):
+    def brake(self):
+        """Retire a live velocity even if telemetry is no longer readable."""
+        with self.mutex:
+            self.velocity, self.anchor, self.due, self.tag = np.zeros(3), None, 0., None
+
+    def set_velocity(self, v, *, tag=None, heading=None):
         v = vector(v)
         if np.linalg.norm(v)>MOTION["speed_mps"]+.001:
             raise ValueError("setpoint velocity limit")
         with self.mutex:
+            if heading is not None:
+                if not math.isfinite(heading):
+                    raise ValueError("invalid heading")
+                self.heading = heading
+            self.tag = tag
             self.velocity, self.due, self.anchor = v, time.monotonic()+.22, None
 
     def stream(self):
@@ -51,22 +63,37 @@ class Setpoints:
             drift = np.zeros(3)
             while not self.closed.is_set():
                 when=time.monotonic()
-                p=self.telemetry.current()[0]
+                try:
+                    p=self.telemetry.current()[0]
+                except Reject:
+                    if self.audit is not None:
+                        self.brake()
+                        c.moveByVelocityAsync(0., 0., 0., duration=.068, vehicle_name=DRONE).join()
+                        self.log("rolling_blind_brake", command=[0., 0., 0.])
+                    raise
                 if before is not None and .025 < when-before[0] < .25:
                     drift=.62*drift+.38*(p-before[1])/(when-before[0])
                 before=when,p.copy()
                 with self.mutex:
                     v=self.velocity
-                    if when>self.due:
+                    sent = time.monotonic()
+                    holding = sent > self.due
+                    if holding:
                         if self.anchor is None:
                             self.anchor=p.copy()
                         feedback=.55*(self.anchor-p)-.65*drift
                         v=feedback/max(1., np.linalg.norm(feedback)/.24)
                     yaw=math.degrees(math.remainder(math.pi/2-self.heading,2*math.pi))
-                u=NED_ENU @ v
-                c.moveByVelocityAsync(*u.tolist(),duration=.068,
-                                      yaw_mode=self.api.YawMode(False,yaw),vehicle_name=DRONE).join()
+                    observer, tag, heading = self.audit, self.tag, self.heading
+                    u=NED_ENU @ v
+                    record = observer.command(sent, p, v, heading, tag, holding) if observer is not None else None
+                    # Serialize dispatch with brake/retire, never the RPC wait.
+                    future=c.moveByVelocityAsync(*u.tolist(),duration=.068,
+                                                 yaw_mode=self.api.YawMode(False,yaw),vehicle_name=DRONE)
+                future.join()
                 t=time.monotonic()
+                if record is not None:
+                    self.log("velocity_command", rpc_s=t-sent, **record)
                 self.max_gap=max(self.max_gap,t-self.last)
                 self.last=t
                 self.sent+=1
