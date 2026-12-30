@@ -165,6 +165,25 @@ class ClusterTests(unittest.TestCase):
 
 
 class FusionTests(unittest.TestCase):
+    def test_camera_yaw_and_enu_translation_preserve_measurement(self):
+        scans = (scan(grid(236, 279, 8, 8.), 400_000_000, [1., -4., 4.92]),
+                 scan(grid(240, 273, 8, 8.), 50_000_000))
+        original = TargetView(camera(), BOX, scans)
+        yaw = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
+        translation = np.array([40., -20., 8.])
+        cam = original.camera
+        aligned = CameraModel(cam.stamp_ns, cam.width, cam.height, cam.K,
+                              yaw @ cam.origin + translation, yaw @ cam.optical_to_enu, "rotated")
+        shifted = tuple(Cloud(s.stamp_ns, s.points_enu @ yaw.T + translation,
+                              yaw @ s.origin + translation) for s in scans)
+        moved = TargetView(aligned, BOX, shifted)
+        for mode in ("R3", "R4", "R5"):
+            before, after = estimate(original, mode), estimate(moved, mode)
+            self.assertAlmostEqual(before.range_m(cam), after.range_m(aligned))
+            np.testing.assert_allclose(after.surface_enu, yaw @ before.surface_enu + translation)
+            if mode != "R3":
+                np.testing.assert_allclose(after.center_enu, yaw @ before.center_enu + translation)
+
     def test_sparse_moving_sensor_reprojects_enu_at_camera_time(self):
         for origins in (((2., -3., 4.92),) * 3,
                         ((1., -4., 4.8), (1.5, -3.5, 4.85), (2., -3., 4.92))):

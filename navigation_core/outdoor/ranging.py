@@ -1,9 +1,15 @@
 """Outdoor range estimation from a detector rectangle and measured sensor data."""
+from dataclasses import replace
+
 import numpy as np
 
 from .contracts import Estimate, TargetView
 from ._ranging_clusters import clustered
+from ._ranging_depth import near_depth
 from ._ranging_geometry import hit, project, reject
+
+
+__all__ = ("estimate", "near_depth")
 
 
 def _baseline(camera, box):
@@ -38,8 +44,7 @@ def _reliable(box):
     return hit(group.xyz[index], confidence, support)
 
 
-def estimate(view: TargetView, mode: str, *, base="R3") -> Estimate:
-    """Estimate an observed surface. R0 and R6 belong to their external adapters."""
+def _laser(view, mode):
     if mode not in ("R1", "R2", "R3", "R4", "R5"):
         raise ValueError("unsupported ranging mode: " + str(mode))
     points, reason = project(view, history=mode == "R5")
@@ -51,3 +56,19 @@ def estimate(view: TargetView, mode: str, *, base="R3") -> Estimate:
     if mode == "R1":
         return _baseline(view.camera, box)
     return _reliable(box.unique())
+
+
+def estimate(view: TargetView, mode: str, *, base="R3") -> Estimate:
+    """R7 preserves the frozen laser mode and only supplements abstentions.
+
+    R0 and R6 belong to their external adapters. A successful fallback retains
+    the original laser rejection reason for auditing.
+    """
+    laser = _laser(view, base if mode == "R7" else mode)
+    if mode != "R7" or laser.surface_enu is not None:
+        return laser
+    depth = near_depth(view)
+    if depth.surface_enu is not None:
+        return replace(depth, reason="near_depth_fallback:" + laser.reason)
+    return reject("lidar:" + laser.reason + "|near_depth:" + depth.reason,
+                  source="lidar+near_depth")
