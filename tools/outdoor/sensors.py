@@ -18,7 +18,13 @@ def read_observation(folder):
     m=json.loads((folder/"sensor.json").read_bytes())
     if not m["first_ns"]<=m["time_ns"]<=m["last_ns"]:
         raise ValueError("unbracketed exposure")
-    if any(a>=b for a,b in zip(m["scans_ns"],m["scans_ns"][1:])):
+    # A recorded empty archive still requires both scan index lists.
+    stamps,counts=m.get("scans_ns"),m.get("point_counts")
+    if (not isinstance(stamps,list) or not isinstance(counts,list) or len(stamps)!=len(counts)
+            or any(type(t) is not int for t in stamps)
+            or any(type(n) is not int or n<0 for n in counts)):
+        raise ValueError("invalid scan metadata")
+    if any(a>=b for a,b in zip(stamps,stamps[1:])):
         raise ValueError("repeated or unordered scans")
     p=np.array(m["first_body_enu"],float)
     r=np.array(m["first_flu_to_enu"],float)
@@ -30,13 +36,14 @@ def read_observation(folder):
     origin=p+r@(OFFSET_FRD*[1,-1,-1])
     scans=[]
     with np.load(folder/"lidar.npz",allow_pickle=False) as packet:
-        if len(packet.files)!=len(m["scans_ns"]):
+        if len(packet.files)!=len(stamps) or set(packet.files)!={"s%d"%k for k in range(len(stamps))}:
             raise ValueError("scan index mismatch")
-        for k,t in enumerate(m["scans_ns"]):
+        for k,t in enumerate(stamps):
             if t<=m["first_ns"] or t>cam.stamp_ns:
                 raise ValueError("unbracketed scan")
             local=packet["s%d"%k]
-            if len(local)!=m["point_counts"][k]:
+            if (not isinstance(local,np.ndarray) or local.dtype.kind not in "fiu"
+                    or local.shape!=(counts[k],3)):
                 raise ValueError("incomplete cloud")
             scans.append(Cloud(t,origin+local@r.T,origin))
     return cam,tuple(scans)
