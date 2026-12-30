@@ -6,8 +6,73 @@ the plant. All safety watchdogs retain their monotonic wall-time checks.
 """
 import threading
 import time
+from collections import deque
 
 from .stream import connect, DRONE
+
+
+class SyncEvidence:
+    """Observe original MAVROS headers. Never synthesize or edit a timestamp."""
+    def __init__(self):
+        self.valid=self.total=self.matched=self.ticks=0
+        self.last=None
+        self.last_remote=self.last_odom=0
+        self.lock=threading.RLock()
+        self.offsets=deque(maxlen=10)
+        self.details=deque(maxlen=240)
+        self.recent=deque(maxlen=12)
+
+    def status(self,msg):
+        with self.lock:
+            self._status(msg)
+
+    def _status(self,msg):
+        now=msg.header.stamp.to_nsec()
+        ts=int(msg.remote_timestamp_ns)
+        offset=int(msg.estimated_offset_ns)
+        rtt=float(msg.round_trip_time_ms)
+        self.total+=1
+        if ts>self.last_remote and now>offset>0 and 0<=rtt<10. and abs(now-ts-offset)<80_000_000:
+            self.valid+=1
+            self.last_remote=ts
+            self.offsets.append((offset,ts,time.monotonic_ns()))
+            self.last=(now,time.monotonic_ns())
+        if self.total%50==1:
+            self.details.append(dict(ros_ns=now,remote_ns=ts,offset_ns=offset,rtt_ms=rtt,
+                                     count=self.total,valid=self.valid))
+
+    def observe(self,stamp):
+        # LOCAL_POSITION_NED carries a millisecond boot stamp. A recent native
+        # MAVROS offset must account for this precision in the published header.
+        with self.lock:
+            if stamp<=self.last_odom or self.valid<500:
+                return
+            self.last_odom=stamp
+            now=time.monotonic_ns()
+            hit=next(((offset,ts,when) for offset,ts,when in reversed(self.offsets)
+                      if now-when<500_000_000 and stamp>offset>0
+                      and (stamp-offset)%1_000_000==0),None)
+            offset,ts,when=hit or self.offsets[-1]
+            self.recent.append(dict(stamp_ns=stamp,offset_ns=offset,status_ns=ts,
+                                    residual_ns=(stamp-offset)%1_000_000,
+                                    received_ns=now,offset_age_ns=now-when,matched=bool(hit)))
+            if hit:
+                self.matched+=1
+            else:
+                self.ticks+=1
+
+    def ready(self):
+        with self.lock:
+            now=time.monotonic_ns()
+            return (self.valid>=505 and len(self.recent)==12 and self.last is not None
+                    and now-self.last[1]<500_000_000
+                    and now-self.recent[-1]["received_ns"]<250_000_000
+                    and all(i["matched"] for i in self.recent))
+
+    def record(self):
+        with self.lock:
+            return dict(samples=self.total,valid=self.valid,matched=self.matched,
+                        ticks=self.ticks,history=list(self.details),odom_offsets=list(self.recent))
 
 
 class SimClock:

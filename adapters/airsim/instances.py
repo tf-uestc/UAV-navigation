@@ -43,6 +43,14 @@ def telemetry(template, output, slot, *, sim_time=False):
     if sim_time:
         tree.getroot().insert(0,xml.Element("param",name="/use_sim_time",value="true",type="bool"))
     node = tree.find("node")
+    if sim_time:
+        # Enable the native MAVROS synchronizer. Without this connection rate,
+        # ros::Time::now() can alias multiple FCU samples to one renderer tick.
+        for name,value,kind in (("conn/timesync_rate","50.0","double"),
+                                ("time/timesync_mode","MAVLINK","str"),
+                                ("time/convergence_window","500","int"),
+                                ("time/max_rtt_sample","10","int")):
+            xml.SubElement(node,"param",name=name,value=value,type=kind)
     node.find("param[@name='fcu_url']").set("value", endpoint(slot))
     node.find("param[@name='target_system_id']").set("value", str(1+slot))
     tree.write(str(output))

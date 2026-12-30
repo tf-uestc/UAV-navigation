@@ -149,6 +149,13 @@ def exercise(flight,route,folder,log,proof,video=None):
                 # The arrival image is obtained only after a full stationary
                 # interval and is never a correction supplied to the tracker.
                 video.recognize(flight,phase="finish")
+                # Film the actual reaction interval instead of freezing or
+                # extending the final frame in the encoder.
+                confirmed=time.monotonic_ns()
+                while True:
+                    image_mark,_=video.frames.new(flight.check)
+                    if image_mark["mono_ns"]-confirmed>=1_150_000_000:
+                        break
                 sim_mark(flight,log,"video_end")
             proof.update(complete=True,reason="completed",generation=generation)
         finally:

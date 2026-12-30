@@ -49,6 +49,12 @@ class Motion:
                 except Reject:
                     return False
             wait(ready, 55, stack.check, "MAVROS odometry missing or stale")
+            if self.sim_clock is not None:
+                try:
+                    wait(lambda: self.telemetry.sync.ready() and ready(),40,stack.check,
+                         "missing native FCU time alignment")
+                finally:
+                    self.log("timesync_start",**self.telemetry.sync.record())
             if self.telemetry.link[1].armed:
                 raise RuntimeError("unexpected active session")
             if stack.ego:
@@ -379,4 +385,5 @@ class Motion:
                 finally:
                     if getattr(self,"sim_clock",None) is not None:
                         self.log("odom_clock",waited=self.telemetry.waited,dropped=self.telemetry.dropped)
+                        self.log("timesync_final",**self.telemetry.sync.record())
                         self.sim_clock.close()

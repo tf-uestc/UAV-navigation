@@ -18,6 +18,47 @@ from .stack import EGO_OFFSET
 LIMITS = dict(x_m=19., y_m=19., z_m=3.5, speed_mps=.95, acceleration_mps2=1.2)
 
 
+def odometry_payload(msg):
+    """Payload excluding the transport sequence. No rounding of sensor fields."""
+    pose,twist=msg.pose.pose,msg.twist.twist
+    p,q,v,w=pose.position,pose.orientation,twist.linear,twist.angular
+    return (p.x,p.y,p.z,q.x,q.y,q.z,q.w,v.x,v.y,v.z,w.x,w.y,w.z,
+            *msg.pose.covariance,*msg.twist.covariance)
+
+
+class OutdoorSamples:
+    """Coalesce numerically identical measurements within one live planning map.
+
+    The first reception time never moves forward on a repeat. Contradictory,
+    older and stale messages must reach the original native revocation checks.
+    """
+    def __init__(self):
+        self.last=None
+
+    def duplicate(self,msg,center,now,wall,log):
+        data=self.last
+        stamp=msg.header.stamp.to_nsec()
+        if data is None or center is not data[0] or stamp!=data[1]:
+            return False
+        previous=data[3]
+        current=odometry_payload(msg)
+        age=now-stamp
+        dwell=wall-data[2]
+        finite=all(map(math.isfinite,current+previous))
+        same=(finite and previous==current)
+        identical=(same and stamp>0 and 0<=age<250_000_000 and 0<=dwell<250_000_000)
+        log("odometry_repeat",stamp_ns=stamp,previous_ns=data[1],ros_ns=now,
+            original_wall_ns=data[2],mono_ns=wall,age_ns=age,identical_payload=same,
+            coalesced=identical,finite=finite,
+            differences=[k for k,(a,b) in enumerate(zip(previous,current)) if a!=b],
+            previous_measurement=list(previous[:13]) if finite else None,
+            measurement=list(current[:13]) if finite else None)
+        return identical
+
+    def sent(self,msg,center,wall):
+        self.last=(center,msg.header.stamp.to_nsec(),wall,odometry_payload(msg))
+
+
 def braking_radius(distance):
     """Start braking before the end-of-spline velocity check requests a new leg.
 
@@ -100,6 +141,7 @@ class Planner:
         self.seq, self.mission = 0, str(uuid.uuid4())
         self.pending, self.abort = [], None
         self.laser_map = getattr(stack.args, "outdoor_lidar", False)
+        self.samples=OutdoorSamples() if self.laser_map else None
         self.bridge = None if self.laser_map else Bridge(offset=EGO_OFFSET, native=True)
         self.lidar = None
         if stack.lidar:
@@ -148,9 +190,13 @@ class Planner:
             return
         if getattr(self,"laser_map",False):
             import rospy
-            age=rospy.Time.now().to_nsec()-msg.header.stamp.to_nsec()
+            ros_ns=rospy.Time.now().to_nsec()
+            received=time.monotonic_ns()
+            age=ros_ns-msg.header.stamp.to_nsec()
             if age<0:
                 self.log("future_odometry_dropped",age_ns=age,stamp_ns=msg.header.stamp.to_nsec())
+                return
+            if self.samples.duplicate(msg,center,ros_ns,received,self.log):
                 return
         audit = self.outdoor
         if audit is not None and not audit.odometry(msg):
@@ -159,6 +205,8 @@ class Planner:
         p = local.pose.pose.position
         p.x, p.y, p.z = np.array([p.x, p.y, p.z])-center
         self.odom.publish(local)
+        if getattr(self,"laser_map",False):
+            self.samples.sent(msg,center,received)
 
     def depth(self, stamp, body, attitude, ranges, rgb=None):
         center = self.center

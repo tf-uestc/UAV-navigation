@@ -51,6 +51,12 @@ class Telemetry:
         self.waited=self.dropped=0
         self.subs = [rospy.Subscriber("/mavros/local_position/odom", Odometry, self.update, queue_size=32),
                      rospy.Subscriber("/mavros/state", State, self.state, queue_size=3)]
+        if self.sim_clock:
+            from mavros_msgs.msg import TimesyncStatus
+            from .clock_bridge import SyncEvidence
+            self.sync=SyncEvidence()
+            self.subs.append(rospy.Subscriber("/mavros/timesync_status",TimesyncStatus,
+                                              self.sync.status,queue_size=64))
 
     def state(self, msg):
         self.link = time.monotonic(), msg
@@ -76,6 +82,8 @@ class Telemetry:
             if self.history.push(msg.header.stamp.to_nsec(), p, q):
                 self.latest = time.monotonic(), msg.header.stamp.to_nsec(), np.array(p), matrix(q)
                 if getattr(self,"sim_clock",False):
+                    if hasattr(self,"sync"):
+                        self.sync.observe(msg.header.stamp.to_nsec())
                     v=msg.twist.twist.linear
                     self.record_motion(msg.header.stamp.to_nsec(),matrix(q)@np.array([v.x,v.y,v.z]))
         except Reject:
