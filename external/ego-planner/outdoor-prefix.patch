@@ -1,0 +1,60 @@
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -845,6 +845,56 @@
+       const double speed = local_target_vel_.norm();
+       if (speed > planner_manager_->pp_.max_vel_)
+         local_target_vel_ *= planner_manager_->pp_.max_vel_ / speed;
++
++      // Limit only the E2 proposal, before solving. Never grant free space
++      // here: the actual spline still passes every original managed check.
++      // An inflated cell is handled by native rebound, not by advancing a
++      // straight ray through an obstacle.
++      if (smooth_)
++      {
++        const Eigen::Vector3d delta = local_target_pt_ - start_pt_;
++        const double length = delta.norm();
++        if (length > 1.15)
++        {
++          const Eigen::Vector3d direction = delta / length;
++          auto map = planner_manager_->grid_map_;
++          const double step = 0.20 * map->getResolution();
++          const double margin = 2.0 * map->getResolution();
++          const double reserve = std::max(1.15, (emergency_time_ + 0.6) *
++                                                    planner_manager_->pp_.max_vel_);
++          double prefix = length;
++          for (double s = 0.0; s <= length; s += step)
++          {
++            const Eigen::Vector3d probe = start_pt_ + direction * s;
++            if (!map->isInMap(probe) || map->getInflateOccupancy(probe) != 0)
++              break;
++            if (map->isUnknown(probe))
++            {
++              // Unknown near the origin can be the calibrated vehicle box,
++              // or an unobservable sector. Never skip the normal final test.
++              if (s > reserve + margin)
++                prefix = std::min(planning_horizen_, s - margin);
++              break;
++            }
++          }
++          if (prefix >= reserve && prefix + 1e-5 < length)
++          {
++            const double vmax = planner_manager_->pp_.max_vel_;
++            const double brake = vmax * vmax / (2.0 * planner_manager_->pp_.max_acc_);
++            // Leave a full native stopping distance plus one voxel for the
++            // following solve. No change at all if both reserves cannot fit.
++            prefix = std::min(prefix, (end_pt_ - start_pt_).norm() - brake - map->getResolution());
++            const Eigen::Vector3d proposed = start_pt_ + direction * prefix;
++            if (prefix >= reserve && (end_pt_ - proposed).norm() >= brake)
++            {
++              local_target_pt_ = proposed;
++              local_target_vel_ = direction * vmax;
++              ROS_INFO("E2 measured horizon %.4f of %.4f (m), reserve %.4f",
++                       prefix, length, reserve);
++            }
++          }
++        }
++      }
+     }
+     return true;
+   }
