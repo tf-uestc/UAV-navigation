@@ -165,6 +165,43 @@ def _paired(rows):
     return stats
 
 
+def _check_summary(doc, decisions, summary, manifest_sha, stream_sha):
+    """The production summary itself is outside the pinned decision stream."""
+    packets, billed, held = [], 0, 0
+    charged = set()
+    for record in decisions:
+        packet = record["packet"]
+        if not packet:
+            continue
+        packets.append(packet)
+        prefix = "F6-"+doc["consensus_sha"]+"-"+record["id"]+"-"
+        paid, pending = 0, 0
+        for step in packet["attempts"]:
+            bill = step.get("bill")
+            if not bill or bill["job"] != prefix+step["name"]:
+                continue
+            if bill["ledger_id"] in charged or bill["units"] <= 0:
+                raise ValueError("duplicate or invalid supplementary charge")
+            charged.add(bill["ledger_id"])
+            if bill["status"] == "billed":
+                paid += bill["units"]
+            elif bill["status"] in ("reserved", "unknown") and bill["units"] == doc["reservation"]:
+                pending += bill["units"]
+            else:
+                raise ValueError("invalid wallet status")
+        if (paid, pending) != (packet["new_units"], packet["pending_units"]):
+            raise ValueError("inconsistent per-station charge")
+        billed += paid
+        held += pending
+    expected = dict(N=len(decisions), manifest_sha=manifest_sha, stream_sha=stream_sha,
+                    union_packets=len(packets), billed_units=billed, pending_units=held,
+                    attempts=dict(Counter(a["state"] for p in packets for a in p["attempts"])),
+                    outcomes={tag: dict(Counter(r["branches"][tag]["decision"] for r in decisions))
+                              for tag in TAGS})
+    if billed+held > doc["cap"] or _digest(summary) != _digest(expected):
+        raise ValueError("F6 cost or outcome summary differs from pinned evidence")
+
+
 def evaluate(first, second, work, out, *, manifest_sha, stream_sha):
     doc = judge.read(work/"manifest.json")
     summary = judge.read(work/"summary.json")
@@ -182,6 +219,7 @@ def evaluate(first, second, work, out, *, manifest_sha, stream_sha):
     if (_digest(decisions) != stream_sha or [r["id"] for r in decisions] != keys
             or any(r["manifest_sha"] != manifest_sha for r in decisions)):
         raise ValueError("changed production decision stream")
+    _check_summary(doc, decisions, summary, manifest_sha, stream_sha)
     records = {r["id"]: r for r in decisions}
     later_plan = judge.read(second/"plan.json")
     lookup = {r["id"]: r for r in later_plan}

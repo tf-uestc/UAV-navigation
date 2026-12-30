@@ -147,6 +147,13 @@ class Integration(unittest.TestCase):
         self.assertEqual(report["paired"]["Q2"]["timelines"], {"before_or_during_stereo": 1})
         self.assertEqual(report["paired"]["Q2"]["acquisition_s"], 1.)
         self.assertEqual(report["paired"]["Q6"]["acquisition_s"], 0.)
+        for field, fake in (("billed_units", 0), ("pending_units", 999999), ("union_packets", 0),
+                            ("attempts", {}), ("outcomes", {})):
+            with self.subTest(field=field):
+                write_json(self.work/"summary.json", dict(job, **{field: fake}))
+                with self.assertRaisesRegex(ValueError, "summary differs"):
+                    self.score(job, "tampered")
+        write_json(self.work/"summary.json", job)
         _reference(self.second, self.box, 5., [1., 2., 3.2])
         moved = self.score(job, "moved")
         self.assertEqual(moved["modes"]["F6Q2"]["M"], 0)
