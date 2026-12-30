@@ -151,8 +151,8 @@ def plane_fit(data, xy, z, radius=1.25):
     if (not 1.5 <= z-floor <= 20. or not -1.8 <= floor <= .20 or slope > .15 or p95 > .12 or
             residual[core].max() > .20 or np.any((laser > predicted+.22) & core) or agree < 5):
         return None
-    return dict(floor_z=float(floor), agl_m=float(z-floor), slope=slope, p95_m=p95,
-                laser_cells=agree, down_fraction=float(observed.sum()/disk.sum()))
+    return dict(floor_z=round(float(floor), 6), agl_m=round(float(z-floor), 6), slope=round(slope, 6),
+                p95_m=round(p95, 6), laser_cells=agree, down_fraction=round(float(observed.sum()/disk.sum()), 6))
 
 
 class Slice:
@@ -252,6 +252,8 @@ def fuse(root, z):
     if abs(float(data["resolution"])-GRID) > 1.e-7:
         raise ValueError("capture the patch with --resolution 0.1")
     accepted, _ = terrain.verified(root, spec)
+    if not accepted:
+        raise ValueError("empty fine survey")
     view = Slice(spec["bounds"], z)
     for folder, row in accepted.values():
         view.station(folder, row)
@@ -275,6 +277,464 @@ def fuse(root, z):
     return result
 
 
+def identity(obj):
+    return sha256(terrain.canonical(obj)).hexdigest()
+
+
+def read_record(path):
+    obj = json.loads(path.read_bytes())
+    if identity(obj) != terrain.digest(path):
+        raise ValueError("noncanonical record: "+path.name)
+    return obj
+
+
+def verify_arrays(rebuilt, saved):
+    if set(rebuilt) != set(saved):
+        raise ValueError("incomplete survey arrays")
+    for key, array in rebuilt.items():
+        other = saved[key]
+        if (array.shape != other.shape or array.dtype != other.dtype or
+                not np.allclose(array, other, rtol=0., atol=2.e-5, equal_nan=True)):
+            raise ValueError("survey replay mismatch: "+key)
+
+
+def rounded(xy, height=None):
+    point = np.asarray(xy, float).round(5).tolist()
+    return point if height is None else [*point, float(height)]
+
+
+def line(a, b, interval=.05):
+    return np.linspace(a, b, 1+int(math.ceil(math.dist(a, b)/interval)))
+
+
+def stems(data):
+    """Return separate, vertically supported, semantic and physical trunk candidates."""
+    count, components, sizes, _ = cv2.connectedComponentsWithStats(near(data["trunk"]).astype(np.uint8))
+    result = []
+    for i in range(1, count):
+        x, y, w, h, _ = sizes[i]
+        if max(w, h) > 18:
+            continue
+        region = np.s_[y:y+h, x:x+w]
+        member = (components[region] == i) & data["trunk"][region]
+        if member.sum() < 2:
+            continue
+        rows, cols = np.nonzero(member)
+        yx = np.c_[x+cols,y+rows]
+        observed = np.flatnonzero(data["actual"][:,y+rows,x+cols].any(axis=1))
+        if not (len(observed) >= 4 and observed[-1]-observed[0] >= 4):
+            continue
+        center = data["origin_xy"]+(yx.mean(axis=0)+.5)*GRID
+        result.append(dict(center=rounded(center), pixels=int(member.sum()),
+                           span_z_m=round((int(observed[-1])-int(observed[0]))*.2, 2)))
+    return result
+
+
+class Patch:
+    def __init__(self, surface, data, proof, mount):
+        self.surface, self.data, self.proof, self.mount = surface, data, proof, mount
+        self.origin = data["origin_xy"]
+        self.z = float(data["z"])
+        self.h, self.w = data["clearance"].shape
+        self.stems = stems(data)
+        self.xy = np.array([t["center"] for t in self.stems], float).reshape(-1,2)
+
+    @classmethod
+    def read(cls, root, mount, *, raw=False):
+        receipt = read_record(root/"slice.json")
+        files = ("plan.json", "capture.jsonl", "summary.json", "slice.npz")
+        if (receipt["schema"] != terrain.VERSION or receipt["resolution"] != GRID or
+                any(receipt["hashes"][f] != terrain.digest(root/f) for f in files)):
+            raise ValueError("unverified fine survey")
+        summary, plan = read_record(root/"summary.json"), read_record(root/"plan.json")
+        captured = [json.loads(s) for s in (root/"capture.jsonl").read_bytes().splitlines()]
+        keys = [s["id"] for s in captured if s["stored"] is True]
+        stations = plan["stations"]
+        if (any(summary["hashes"][f] != receipt["hashes"][f] for f in ("plan.json", "capture.jsonl")) or
+                plan["schema"] != terrain.VERSION or plan["preset"] != "custom" or
+                plan["resolution"] != GRID or plan["labels"] != list(terrain.LABELS) or
+                not plan["bounds"] == summary["bounds"] == receipt["bounds"] or
+                not receipt["planned"] == summary["planned"] == len(stations) or
+                not receipt["stations"] == summary["captured"] == len(keys) == len(set(keys)) or
+                not keys or not set(keys) <= {s["id"] for s in stations} or
+                any(set(s["channels"]) != {0,1,2,3} for s in stations) or
+                not summary["aligned_scans"]):
+            raise ValueError("mixed survey products")
+        with np.load(root/"slice.npz", allow_pickle=False) as src:
+            data = {k: src[k] for k in src.files}
+        surface = atlas(root)
+        view = Slice(plan["bounds"], receipt["altitude"])
+        if (not np.array_equal(data["origin_xy"], surface["origin_xy"]) or
+                not np.array_equal(data["origin_xy"], view.origin) or
+                not np.array_equal(data["levels"], LEVELS) or
+                not data["clearance"].shape == surface["surface_z"].shape == view.shape or
+                float(data["z"]) != receipt["altitude"] or float(data["resolution"]) != GRID):
+            raise ValueError("wrong survey frame")
+        if raw:
+            accepted, _ = terrain.verified(root, plan)
+            for folder, row in accepted.values():
+                view.station(folder, row)
+            verify_arrays(terrain.raster(plan, accepted), surface)
+        else:
+            # Recompute all masks from measured layers even on a compact copy.
+            for attr, key in (("seen", "seen"), ("hits", "depth_votes"), ("laser", "laser_votes"),
+                              ("trees", "tree_votes"), ("all_depth", "depth_hits"), ("all_laser", "laser_hits")):
+                setattr(view, attr, data[key])
+        verify_arrays(view.materialize(), data)
+        return cls(surface, data, receipt, mount)
+
+    def sample(self, key, points):
+        x, y = np.floor((np.asarray(points)-self.origin)/GRID).astype(int).T
+        valid = (x >= 0) & (x < self.w) & (y >= 0) & (y < self.h)
+        values = self.data[key][...,np.clip(y, 0, self.h-1),np.clip(x, 0, self.w-1)]
+        return values*valid
+
+    def clearance(self, points):
+        return float(self.sample("clearance", points).min())
+
+    def starts(self):
+        result = []
+        for y in range(15, self.h-15, 12):
+            for x in range(15, self.w-15, 12):
+                if self.data["clearance"][y,x] < 1.1:
+                    continue
+                xy = self.origin+(np.array([x, y])+.5)*GRID
+                floor = plane_fit(self.surface, xy, self.z)
+                if floor:
+                    result.append((xy, floor))
+        return result
+
+    def obstruction(self, a, b, *, occlusion=False):
+        """Witness a real surface through a straight chord with lateral support."""
+        path = line(a, b)
+        if occlusion:
+            # Ray from the physical sensor mount to the nominal center-height
+            # witness, not a ray from camera height or a projection of the roof.
+            height = self.mount*np.linspace(1., 0., len(path))
+            index = np.rint(height/.2).astype(int)+MID
+            inside = self.sample("actual", path)[index, np.arange(len(path))]
+        else:
+            inside = self.sample("center", path)
+            index = np.full(len(path), MID)
+        hit = np.flatnonzero(inside)
+        if not len(hit):
+            return None
+        axis = (b-a)/math.dist(a,b)
+        left = np.array([-axis[1], axis[0]])
+        for k in hit:
+            center, level = path[k], index[k]
+            if min(math.dist(center, a), math.dist(center, b)) < (.65 if occlusion else 2.7):
+                continue
+            # Near a curved trunk, adjacent supported pixels may lie a few
+            # centimeters up or downstream from the central ray.
+            sub = center+np.arange(-2,3)[:,None]*axis*GRID
+            if not all(self.sample("actual", sub+offset*left)[level].any() for offset in (-.10,.10)):
+                continue
+            position = rounded(center, self.z+LEVELS[level])
+            cell = np.floor((center-self.origin)/GRID).astype(int)
+            ij = (level,cell[1],cell[0])
+            return dict(point=position, index_xyz=[int(cell[0]), int(cell[1]), int(level)],
+                        along_m=round(math.dist(a,center), 5),
+                        depth_votes=int(self.data["depth_votes"][ij]),
+                        laser_votes=int(self.data["laser_votes"][ij]))
+        return None
+
+    def detour(self, start, end, axis, left):
+        block = self.obstruction(start, end)
+        if not block:
+            return None
+        cross = np.asarray(block["point"][:2])
+        for shift in (1.3,-1.3,1.8,-1.8,2.3,-2.3,2.8,-2.8):
+            a, b = cross-.65*axis+shift*left, cross+.65*axis+shift*left
+            path = np.vstack([line(start, a), line(a, b), line(b, end)])
+            margin = self.clearance(path)
+            if margin >= .8:
+                # These intermediate coordinates belong in the private
+                # feasibility record. The vehicle receives only the far end.
+                return dict(blocker=block, normal=rounded(axis), clearance_m=margin,
+                            free_alternative=[rounded(a, self.z), rounded(b, self.z)])
+        return None
+
+    def forest(self, start, end, axis, left):
+        if len(self.xy) < 4:
+            return None
+        distance = math.dist(start, end)
+        forward, lateral = (self.xy-start)@axis, (self.xy-start)@left
+        in_band = (forward > 1.) & (forward < distance-1.) & (abs(lateral) <= 4.) & (abs(lateral) > .8)
+        gates = []
+        for a in np.flatnonzero(in_band & (lateral > 0.)):
+            for b in np.flatnonzero(in_band & (lateral < 0.)):
+                width = float(lateral[a]-lateral[b])
+                if 1.8 <= width <= 7. and abs(forward[a]-forward[b]) <= 2.:
+                    # Intersect the direct chord with the measured stem-to-stem
+                    # segment, whose ends may be longitudinally staggered.
+                    along = (forward[b]*lateral[a]-forward[a]*lateral[b])/width
+                    gates.append((float(along), int(a), int(b), width))
+        chosen, used = [], set()
+        for along, i, j, width in sorted(gates):
+            if i in used or j in used or chosen and along < chosen[-1]["along_m"]+2.5:
+                continue
+            used.update((i, j))
+            span = self.xy[i]-self.xy[j]
+            normal = np.array([span[1],-span[0]])/np.linalg.norm(span)
+            chosen.append(dict(point=rounded(start+along*axis, self.z), normal=rounded(normal), along_m=along,
+                               left=self.stems[i], right=self.stems[j], width_m=width,
+                               stem_distance_m=math.dist(self.xy[i], self.xy[j])))
+            if len(chosen) == 2:
+                return dict(pairs=chosen)
+        return None
+
+    def shadow(self, start, vertex, direction):
+        for after in (1.5, 2., 2.5, 3., 3.5):
+            point = vertex+after*direction
+            if not 3.5 <= math.dist(start, point) <= 7.:
+                continue
+            hidden = [point+t*direction for t in (-.2, 0., .2)]
+            blocks = []
+            for p in hidden:
+                hit = self.obstruction(start, p, occlusion=True)
+                if not hit:
+                    break
+                blocks.append(hit)
+            if len(blocks) == len(hidden):
+                return dict(strip=[rounded(p, self.z) for p in hidden], normal=rounded(direction),
+                            blockers=blocks, initial_distance_m=math.dist(start, point))
+        return None
+
+    def candidates(self, start, floor, angle, kinds):
+        axis = np.array([math.cos(angle),math.sin(angle)])
+        left = np.array([-axis[1], axis[0]])
+        distance = np.arange(0., 25.01, .05)
+        ray = start+distance[:,None]*axis
+        free = self.sample("clearance", ray)
+        blocked = np.flatnonzero(free < .8)
+        reach = distance[max(0, blocked[0]-1)] if blocked.size else distance[-1]
+
+        patch_id = identity(self.proof)
+        def option(kind, points, margin, detail=None, redirect=None, trigger=None):
+            return dict(kind=kind, start_enu=rounded(start, self.z), yaw_enu=float(angle),
+                        vertices=[rounded(p,self.z) for p in points],
+                        retarget_route=None if redirect is None else [rounded(redirect, self.z)],
+                        trigger_m=trigger, witness=dict(floor=floor, clearance_m=float(margin),
+                        patch=patch_id, geometry=detail))
+
+        if "straight" in kinds and reach >= 12.:
+            length = next(t for t in (24.,20.,16.,12.) if reach >= t)
+            yield option("straight", [start+length*axis], free[:int(round(length*20))+1].min())
+        if "detour" in kinds and 2. <= reach < 13. and np.any(self.sample("center", ray)):
+            for length in (9.,12.,15.,18.):
+                end = start+length*axis
+                if reach >= length or self.clearance([end]) < 1.:
+                    continue
+                detail = self.detour(start, end, axis, left)
+                if detail:
+                    yield option("detour", [end], detail["clearance_m"], detail)
+                    break
+        if "forest" in kinds and reach >= 7.:
+            length = min(18., math.floor(reach))
+            end = start+length*axis
+            detail = self.forest(start, end, axis, left)
+            if detail:
+                yield option("forest", [end], free[:int(round(length*20))+1].min(), detail)
+        if "dynamic" in kinds and reach >= 9.:
+            for sign in (-1., 1.):
+                pivot = start+3.6*axis
+                target = pivot+3.5*axis+sign*6.*left
+                margin = min(free[:181].min(), self.clearance(line(pivot,target)))
+                if margin >= 1.0:
+                    yield option("dynamic", [start+9.*axis], margin, redirect=target, trigger=3.6)
+        if not ({"turn", "unknown"} & kinds) or reach < 4.5:
+            return
+        vertex = start+4.5*axis
+        for direction in (left, -left):
+            target = vertex+6.5*direction
+            margin = min(free[:91].min(), self.clearance(line(vertex,target)))
+            if margin < .8:
+                continue
+            if "unknown" in kinds:
+                detail = self.shadow(start, vertex, direction)
+                if detail:
+                    yield option("unknown", [vertex, target], margin, detail)
+            if "turn" in kinds:
+                yield option("turn", [vertex, target], margin)
+
+
+def geometry(candidate):
+    return {k: candidate[k] for k in ("kind", "start_enu", "yaw_enu", "vertices", "retarget_route", "trigger_m")}
+
+
+def footprints(route):
+    a = np.array(route["start_enu"][:2])
+    path = []
+    for v in route["vertices"]:
+        b = np.array(v[:2])
+        path.append(line(a, b, .25))
+        a = b
+    if route.get("retarget_route"):
+        source = np.array(route["start_enu"][:2])
+        a = source+(a-source)*route["trigger_m"]/math.dist(source,a)
+        for v in route["retarget_route"]:
+            b = np.array(v[:2])
+            path.append(line(a,b,.25))
+            a = b
+    return np.vstack(path)
+
+
+def independent(candidate, others, min_sep):
+    """Exclude reversed or near-duplicate geometry even if the labels differ."""
+    def ends(r):
+        return np.array(r["start_enu"][:2]), np.array((r.get("retarget_route") or r["vertices"])[-1][:2])
+    a, b = ends(candidate)
+    for r in others:
+        c, d = ends(r)
+        if (math.dist(a,c) < min_sep or max(math.dist(a,d),math.dist(b,c)) < 2. or
+                candidate["kind"] == r["kind"] and math.dist(b,d) < 2.):
+            return False
+        if candidate["kind"] == r["kind"] == "detour":
+            if math.dist(candidate["witness"]["geometry"]["blocker"]["point"],
+                         r["witness"]["geometry"]["blocker"]["point"]) < 2.:
+                return False
+        if candidate["kind"] == r["kind"] == "forest":
+            def stems_of(row):
+                return {tuple(pair[side]["center"]) for pair in row["witness"]["geometry"]["pairs"]
+                        for side in ("left", "right")}
+            if any(math.dist(a,b) < .8 for a in stems_of(candidate) for b in stems_of(r)):
+                return False
+        if candidate["kind"] == r["kind"] == "unknown":
+            if math.dist(candidate["witness"]["geometry"]["strip"][1],
+                         r["witness"]["geometry"]["strip"][1]) < 2.:
+                return False
+    return True
+
+
+def design(patches, split, count, kinds, seed, exclude):
+    """Predetermined geometrical screening and seeded selection, without controller outcomes."""
+    if not 1 <= count <= 50 or not kinds or not kinds <= set(KINDS):
+        raise ValueError("invalid route quota")
+    rng = np.random.default_rng(seed)
+    origins, pool, rejected = [], {kind: [] for kind in kinds}, Counter()
+    old = [footprints(r) for r in exclude if r["kind"] != "video"]
+    for patch in patches:
+        starts = patch.starts()
+        origins.append(dict(patch=identity(patch.proof), starts=len(starts), stems=len(patch.stems),
+                            bounds=patch.proof["bounds"], altitude=patch.z))
+        for index in rng.permutation(len(starts))[:160]:
+            start, floor = starts[index]
+            for i in range(16):
+                for row in patch.candidates(start, floor, i*math.pi/8, kinds):
+                    pool[row["kind"]].append(row)
+    result = []
+    for kind in KINDS:
+        if kind not in pool:
+            continue
+        candidates = pool[kind]
+        attempts = []
+        for i in rng.permutation(len(candidates)):
+            candidate = candidates[i]
+            if not independent(candidate, result+attempts, 2. if split == "H" else 1.):
+                rejected["similar"] += 1
+                continue
+            if old:
+                new = footprints(candidate)
+                if any(np.any(np.sum((path[:, None]-new)**2, axis=-1) < 8.25**2) for path in old):
+                    rejected["prior_corridor"] += 1
+                    continue
+            attempts.append(candidate)
+            if len(attempts) == count:
+                break
+        result.extend(attempts)
+    rng.shuffle(result)
+    missing = {k: count-sum(r["kind"] == k for r in result) for k in kinds}
+    stats = dict(seed=seed, sources=origins, candidates={k: len(v) for k,v in pool.items()},
+                 rejected=dict(rejected), missing={k:v for k,v in missing.items() if v},
+                 requested_per_kind=count, selected=len(result))
+    return result, stats
+
+
+def prior_areas(paths):
+    old, limits = [], []
+    for item in paths:
+        rows = read_record(item)
+        if not isinstance(rows, list) or not rows or any(row["split"] != "D" for row in rows):
+            raise ValueError("expected development manifests")
+        old.extend(rows)
+        plan = item.parent/"design.json"
+        if plan.exists():
+            spec = read_record(plan)
+            if spec["manifest_sha"] != identity(rows) or spec["split"] != "D":
+                raise ValueError("development receipt mismatch")
+            limits.extend(source["bounds"] for source in spec["sources"])
+    return old, limits
+
+
+def distinct_areas(limits, patch):
+    x0, y0, x1, y1 = patch.proof["bounds"]
+    return all(max(x0-a1, a0-x1, y0-b1, b0-y1) >= 2. for a0, b0, a1, b1 in limits)
+
+
+def assemble(folders, *, split, count, kinds, seed, mount, exclusions, horizon=2., raw=False):
+    if (not -.20 <= mount <= .40 or horizon not in (2.,2.8) or split not in ("D", "H") or
+            split == "H" and (kinds != set(KINDS) or count < 4 or not exclusions)):
+        raise ValueError("expected measured mount and horizon, full holdout >=24 and excluded development")
+    old, limits = prior_areas(exclusions)
+    patches = [Patch.read(f, mount, raw=raw) for f in folders]
+    if not patches or len(set(identity(p.proof) for p in patches)) != len(patches):
+        raise ValueError("missing or duplicate surveys")
+    if split == "H":
+        if not limits or not any(r["kind"] in KINDS for r in old):
+            raise ValueError("development manifest with adjacent design.json required")
+        if not all(distinct_areas(limits,p) for p in patches):
+            raise ValueError("fine surveys overlap development areas")
+        if any(p.proof["stations"] != p.proof["planned"] for p in patches):
+            raise ValueError("incomplete holdout survey")
+    rows, stats = design(patches, split, count, kinds, seed, old)
+    stats.update(schema="cabinlake-routes-v1", split=split, mount_z=mount, horizon=horizon,
+                 exclusions=[terrain.digest(e) for e in exclusions], prior_bounds=limits)
+    manifest, proofs = [], {}
+    for row in rows:
+        name = split+"-"+row["kind"]+"-"+identity(geometry(row))[:12]
+        details = dict(id=name, mount_z=mount, horizon=horizon, **geometry(row), **row["witness"])
+        proofs[name] = details
+        private = dict(id=name, sha256=identity(details))
+        manifest.append(dict(id=name, split=split, **geometry(row), gate_m=.5, timeout_s=205.,
+                             fault=None, mount_z=mount, horizon=horizon,
+                             obstacle=private if row["kind"] in ("detour","forest") else None,
+                             unknown=private if row["kind"] == "unknown" else None))
+    stats.update(manifest_sha=identity(manifest), witnesses_sha=identity(proofs))
+    return stats, manifest, proofs
+
+
+def freeze(folders, output, **options):
+    stats, manifest, proofs = assemble(folders, **options)
+    if not output:
+        return stats
+    if not manifest or stats["split"] == "H" and stats["missing"]:
+        raise ValueError("survey cannot fill frozen quotas: "+terrain.canonical(stats).decode())
+    output.mkdir(parents=True, exist_ok=False)
+    (output/"witnesses.json").write_bytes(terrain.canonical(proofs))
+    (output/"manifest.json").write_bytes(terrain.canonical(manifest))
+    (output/"design.json").write_bytes(terrain.canonical(stats))
+    return stats
+
+
+def verify(folders, output, exclusions=(), raw=False):
+    """Rebuild the complete seeded selection; never use flight outcomes or controller logs."""
+    record = read_record(output/"design.json")
+    roster = read_record(output/"manifest.json")
+    details = read_record(output/"witnesses.json")
+    stats, manifest, proofs = assemble(
+        folders, split=record["split"], count=record["requested_per_kind"],
+        kinds=set(record["candidates"]), seed=record["seed"], mount=record["mount_z"],
+        exclusions=exclusions, horizon=record["horizon"], raw=raw)
+    if (not manifest or stats["split"] == "H" and stats["missing"] or
+            identity(stats) != identity(record) or stats["manifest_sha"] != identity(roster) or
+            stats["witnesses_sha"] != identity(details)):
+        raise ValueError("invalid route geometry, survey provenance or seeded selection")
+    return dict(geometry_replayed=True, raw_replayed=raw, manifest_sha=identity(manifest),
+                witnesses_sha=identity(proofs), design_sha=identity(stats), routes=len(manifest),
+                split=stats["split"], by_kind=dict(Counter(r["kind"] for r in manifest)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -292,6 +752,21 @@ def main():
     build = commands.add_parser("fuse")
     build.add_argument("root", type=Path)
     build.add_argument("--z", type=float, required=True)
+    design_cmd = commands.add_parser("design")
+    design_cmd.add_argument("surveys", type=Path, nargs="+")
+    design_cmd.add_argument("--split", choices=("D", "H"), default="D")
+    design_cmd.add_argument("--count", type=int, default=1)
+    design_cmd.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS)
+    design_cmd.add_argument("--mount-z", required=True, type=float)
+    design_cmd.add_argument("--horizon", type=float, choices=(2.,2.8), default=2.)
+    design_cmd.add_argument("--seed", type=int, default=SEED)
+    design_cmd.add_argument("--exclude", nargs="+", type=Path, default=[])
+    design_cmd.add_argument("--out", type=Path)
+    check = commands.add_parser("verify")
+    check.add_argument("design", type=Path)
+    check.add_argument("surveys", type=Path, nargs="+")
+    check.add_argument("--exclude", nargs="+", type=Path, default=[])
+    check.add_argument("--raw", action="store_true")
     args = parser.parse_args()
     if args.action == "tiles":
         result = tiles(atlas(args.root), args.width, args.stride)
@@ -301,6 +776,12 @@ def main():
         with args.out.open("xb") as dest:
             dest.write(terrain.canonical(rows))
         result = dict(stations=len(rows), sha256=terrain.digest(args.out))
+    elif args.action == "design":
+        result = freeze(args.surveys, args.out, split=args.split, count=args.count,
+                        kinds=set(args.kinds), seed=args.seed, mount=args.mount_z, exclusions=args.exclude,
+                        horizon=args.horizon)
+    elif args.action == "verify":
+        result = verify(args.surveys, args.design, args.exclude, args.raw)
     else:
         result = fuse(args.root, args.z)
     print(terrain.canonical(result).decode())
