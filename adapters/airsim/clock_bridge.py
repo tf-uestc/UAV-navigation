@@ -11,68 +11,123 @@ from collections import deque
 from .stream import connect, DRONE
 
 
-class SyncEvidence:
-    """Observe original MAVROS headers. Never synthesize or edit a timestamp."""
-    def __init__(self):
-        self.valid=self.total=self.matched=self.ticks=0
-        self.last=None
-        self.last_remote=self.last_odom=0
-        self.lock=threading.RLock()
-        self.offsets=deque(maxlen=10)
-        self.details=deque(maxlen=240)
+MS=1_000_000
+WRAP=(1<<32)*MS
+
+
+def unwrap(stamp,now):
+    """The closest full cycle is unique within the independent age window."""
+    if type(stamp) is not int or not 0<=stamp<WRAP or stamp%MS or now<WRAP:
+        raise ValueError("expected a PASSTHROUGH uint32 millisecond header")
+    value=stamp+((now-stamp+WRAP//2)//WRAP)*WRAP
+    if not -45_000_000<=now-value<=250_000_000:
+        raise ValueError("FCU and lockstep clock disagree")
+    return value
+
+
+class BootSamples:
+    """Match unmodified local_position/odom to the flight controller wire sample.
+
+    This time model is only valid for the owned PX4 AirSim SteppableClock.
+    No measured positions, velocities or time differences are interpolated.
+    """
+    def __init__(self,sysid,log):
+        self.sysid,self.log=sysid,log
+        self.cv=threading.Condition()
+        self.total=self.valid=self.matched=self.dropped=self.conflicts=0
+        self.wire=deque(maxlen=64)
         self.recent=deque(maxlen=12)
+        self.last=None
+        self.last_drop=None
+        self.last_wire=None
+        self.error=None
 
-    def status(self,msg):
-        with self.lock:
-            self._status(msg)
-
-    def _status(self,msg):
-        now=msg.header.stamp.to_nsec()
-        ts=int(msg.remote_timestamp_ns)
-        offset=int(msg.estimated_offset_ns)
-        rtt=float(msg.round_trip_time_ms)
-        self.total+=1
-        if ts>self.last_remote and now>offset>0 and 0<=rtt<10. and abs(now-ts-offset)<80_000_000:
-            self.valid+=1
-            self.last_remote=ts
-            self.offsets.append((offset,ts,time.monotonic_ns()))
-            self.last=(now,time.monotonic_ns())
-        if self.total%50==1:
-            self.details.append(dict(ros_ns=now,remote_ns=ts,offset_ns=offset,rtt_ms=rtt,
-                                     count=self.total,valid=self.valid))
-
-    def observe(self,stamp):
-        # LOCAL_POSITION_NED carries a millisecond boot stamp. A recent native
-        # MAVROS offset must account for this precision in the published header.
-        with self.lock:
-            if stamp<=self.last_odom or self.valid<500:
+    def raw(self,msg):
+        import struct
+        if msg.msgid!=32 or msg.sysid!=self.sysid or msg.compid!=1:
+            return
+        with self.cv:
+            self.total+=1
+            if (msg.framing_status!=1 or msg.magic not in (253,254)
+                    or not 1<=msg.len<=28 or len(msg.payload64)!=(msg.len+7)//8):
                 return
-            self.last_odom=stamp
-            now=time.monotonic_ns()
-            hit=next(((offset,ts,when) for offset,ts,when in reversed(self.offsets)
-                      if now-when<500_000_000 and stamp>offset>0
-                      and (stamp-offset)%1_000_000==0),None)
-            offset,ts,when=hit or self.offsets[-1]
-            self.recent.append(dict(stamp_ns=stamp,offset_ns=offset,status_ns=ts,
-                                    residual_ns=(stamp-offset)%1_000_000,
-                                    received_ns=now,offset_age_ns=now-when,matched=bool(hit)))
-            if hit:
+            data=b"".join(struct.pack("<Q",i) for i in msg.payload64)[:msg.len].ljust(28,b"\0")
+            n,x,y,z,_,_,_=struct.unpack("<I6f",data)
+            item=(n*MS,(y,x,-z),time.monotonic_ns(),msg.seq,data.hex())
+            self.last_wire=(item[0],item[1],item[3])
+            for old in reversed(self.wire):
+                if old[0]==item[0] and old[4]!=item[4]:
+                    self.conflicts+=1
+                    self.error="conflicting LOCAL_POSITION_NED payloads at one boot millisecond"
+                    self.cv.notify_all()
+                    return
+            self.wire.append(item)
+            self.cv.notify_all()
+
+    def qualify(self,header,ros,xyz):
+        """Return only a raw-sample-backed conversion. Caller checks /clock again."""
+        import math
+        wait_until=time.monotonic_ns()+45_000_000
+        with self.cv:
+            try:
+                stamp=unwrap(header,ros)
+                while True:
+                    if self.error:
+                        raise ValueError(self.error)
+                    now=time.monotonic_ns()
+                    wire=next((x for x in reversed(self.wire)
+                               if x[0]==header and 0<=now-x[2]<250_000_000),None)
+                    if wire:
+                        break
+                    if now>=wait_until:
+                        raise ValueError("missing LOCAL_POSITION_NED")
+                    self.cv.wait((wait_until-now)*1.e-9)
+                if not all(math.isfinite(a) and math.isfinite(b) and abs(a-b)<1.e-5
+                           for a,b in zip(wire[1],xyz)):
+                    self.error="wire position differs from MAVROS transform"
+                    raise ValueError(self.error)
                 self.matched+=1
-            else:
-                self.ticks+=1
+                return dict(stamp_ns=stamp,header_ns=header,ros_ns=ros,seq=wire[3],
+                            source_ns=wire[2],payload=wire[4],enu=list(xyz),sysid=self.sysid)
+            except ValueError as exc:
+                self.reject(str(exc),header,ros)
+                return None
+
+    def reject(self,reason,header,ros):
+        with self.cv:
+            self.recent.clear()
+            self.dropped+=1
+            self.last_drop=dict(reason=reason,header_ns=header,ros_ns=ros)
+            if self.dropped<=3 or self.dropped%50==0:
+                self.log("boot_reject",**self.last_drop)
+
+    def accepted(self,record,now):
+        with self.cv:
+            stamp=record["stamp_ns"]
+            if self.last is not None and stamp<=self.last:
+                return
+            if not 0<=now-stamp<=250_000_000:
+                self.reject("expired at insertion",record["header_ns"],now)
+                return
+            if self.last is not None and stamp-self.last>160_000_000:
+                self.recent.clear()
+            self.last=stamp
+            self.valid+=1
+            entry=dict(record,accepted_ros_ns=now,received_ns=time.monotonic_ns())
+            self.recent.append(entry)
+            self.log("boot_sample",**entry)
 
     def ready(self):
-        with self.lock:
-            now=time.monotonic_ns()
-            return (self.valid>=505 and len(self.recent)==12 and self.last is not None
-                    and now-self.last[1]<500_000_000
-                    and now-self.recent[-1]["received_ns"]<250_000_000
-                    and all(i["matched"] for i in self.recent))
+        with self.cv:
+            return (not self.error and len(self.recent)==12 and
+                    time.monotonic_ns()-self.recent[-1]["received_ns"]<250_000_000)
 
     def record(self):
-        with self.lock:
-            return dict(samples=self.total,valid=self.valid,matched=self.matched,
-                        ticks=self.ticks,history=list(self.details),odom_offsets=list(self.recent))
+        with self.cv:
+            return dict(method="passthrough_epoch_uint32_ms",raw_count=self.total,
+                        valid=self.valid,matched=self.matched,dropped=self.dropped,
+                        conflicts=self.conflicts,error=self.error,last_wire=self.last_wire,
+                        last_drop=self.last_drop,ready=self.ready(),odom_offsets=list(self.recent))
 
 
 class SimClock:
@@ -81,7 +136,7 @@ class SimClock:
         from rosgraph_msgs.msg import Clock
         if rospy.get_param("/use_sim_time",False) is not True:
             raise RuntimeError("simulator clock not selected")
-        self.pub=rospy.Publisher("/clock",Clock,queue_size=1,latch=True)
+        self.pub=rospy.Publisher("/clock",Clock,queue_size=1,latch=True,tcp_nodelay=True)
         self.log=log
         self.done=threading.Event()
         self.connected=threading.Event()

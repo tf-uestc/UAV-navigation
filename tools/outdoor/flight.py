@@ -192,6 +192,9 @@ def run(a):
     e,n,z=map(float,route["start_enu"])
     pose=Pose((n,e,-z),math.remainder(math.pi/2-route["yaw_enu"],2*math.pi))
     video=route["kind"]=="video"
+    probe=getattr(a,"clock_probe",False)
+    if probe and (video or route["split"]!="D"):
+        raise ValueError("only development probes are permitted")
     slot=int(os.getenv("UAV_EGO_SLOT","0"))
     if not a.execute:
         print(json.dumps(route))
@@ -215,7 +218,7 @@ def run(a):
     journal=Journal(folder/"events.jsonl")
     (folder/"manifest.json").write_bytes(canonical(roster))
     write_json(folder/"route.json",route)
-    proof=dict(stage="video" if video else "route",reason="started",mode=a.mode,route_id=route["id"],
+    proof=dict(stage="clock_probe" if probe else ("video" if video else "route"),reason="started",mode=a.mode,route_id=route["id"],
                run_id=folder.name,start_ok=False,complete=False,split=route["split"],slot=slot,
                config_sha=None,manifest_sha=digest(folder/"manifest.json"),build_sha=None,
                started_ns=time.time_ns())
@@ -232,7 +235,15 @@ def run(a):
                 if video:
                     from .video import Demo
                     demo=Demo(route,folder,journal)
-                exercise(flight,route,folder,journal,proof,video=demo)
+                if probe:
+                    for _ in range(100):
+                        flight.check()
+                        if flight.airborne or flight.telemetry.link[1].armed:
+                            raise RuntimeError("unexpected arming")
+                        time.sleep(.05)
+                    proof.update(reason="unarmed clock probe finished")
+                else:
+                    exercise(flight,route,folder,journal,proof,video=demo)
             finally:
                 flight.close()
         write_json(folder/"host.json",mon.summary())
@@ -259,4 +270,5 @@ if __name__=="__main__":
     p.add_argument("--mount-z",type=float)
     p.add_argument("--horizon",type=float,choices=(2.,2.8))
     p.add_argument("--execute",action="store_true")
+    p.add_argument("--clock-probe",action="store_true")
     run(p.parse_args())

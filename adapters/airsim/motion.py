@@ -41,20 +41,21 @@ class Motion:
             if (rospy.get_param("/mavros/fcu_url", "") != endpoint(SLOT) or
                     rospy.get_param("/mavros/target_system_id", 0) != 1+SLOT):
                 raise RuntimeError("unexpected telemetry endpoint")
-            self.telemetry = Telemetry(sim_clock=self.sim_clock is not None)
+            self.telemetry = Telemetry(sim_clock=self.sim_clock is not None,journal=journal)
             def ready():
                 try:
                     self.telemetry.current()
                     return True
                 except Reject:
                     return False
-            wait(ready, 55, stack.check, "MAVROS odometry missing or stale")
             if self.sim_clock is not None:
                 try:
-                    wait(lambda: self.telemetry.sync.ready() and ready(),40,stack.check,
+                    wait(lambda: self.telemetry.sync.ready() and ready(),55,stack.check,
                          "missing native FCU time alignment")
                 finally:
                     self.log("timesync_start",**self.telemetry.sync.record())
+            else:
+                wait(ready, 55, stack.check, "MAVROS odometry missing or stale")
             if self.telemetry.link[1].armed:
                 raise RuntimeError("unexpected active session")
             if stack.ego:
@@ -173,7 +174,25 @@ class Motion:
         setup.enableApiControl(True, vehicle_name=DRONE)
         if not setup.isApiControlEnabled(vehicle_name=DRONE):
             raise RuntimeError("simulator API not ready")
-        if not setup.armDisarm(True, vehicle_name=DRONE):
+        def request_arm():
+            if getattr(self,"sim_clock",None) is not None:
+                self.check()
+                sync=self.telemetry.sync
+                wait_start=time.monotonic()
+                while not sync.ready() and time.monotonic()-wait_start<2.:
+                    self.check()
+                    if self.telemetry.link[1].armed or math.dist(ground[:3],self.local()[0])>.15:
+                        raise RuntimeError("unexpected change waiting for clock alignment")
+                    time.sleep(.01)
+                with sync.cv:
+                    record=sync.record()
+                    self.log("timesync_arm",wait_s=time.monotonic()-wait_start,**record)
+                    if self.telemetry.link[1].armed or not sync.ready():
+                        raise RuntimeError("native clock lost before arming")
+                    if math.dist(ground[:3],self.local()[0])>.15:
+                        raise RuntimeError("unexpected motion before arming")
+            return setup.armDisarm(True, vehicle_name=DRONE)
+        if not request_arm():
             if not self.telemetry:
                 raise RuntimeError("simulator API not ready")
             # A delayed EKF may still deny the initial request. Never bypass
@@ -184,7 +203,7 @@ class Motion:
                 if self.telemetry.link[1].armed or math.dist(ground[:3], self.local()[0]) > .15:
                     raise RuntimeError("unexpected change during simulated preflight")
                 time.sleep(.1)
-            if not setup.armDisarm(True, vehicle_name=DRONE):
+            if not request_arm():
                 raise RuntimeError("simulated preflight denied")
         self.log("armed", via="owned AirSim RPC")
         # Short RPC calls with an external timeout. No pose teleport, pause, frame stepping or reset.
@@ -384,6 +403,7 @@ class Motion:
                         self.depth.stop()
                 finally:
                     if getattr(self,"sim_clock",None) is not None:
+                        self.telemetry.stop_outdoor()
                         self.log("odom_clock",waited=self.telemetry.waited,dropped=self.telemetry.dropped)
                         self.log("timesync_final",**self.telemetry.sync.record())
                         self.sim_clock.close()

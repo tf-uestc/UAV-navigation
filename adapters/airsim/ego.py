@@ -151,10 +151,16 @@ class Planner:
         self.request = rospy.Publisher("/uav/planning/request", String, queue_size=3)
         self.cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=3)
         self.subs = [
-            rospy.Subscriber("/mavros/local_position/odom", Odometry, self.relay, queue_size=5),
             rospy.Subscriber("/uav/planning/readiness", String, self.readiness, queue_size=1),
             rospy.Subscriber("/uav/planning/result", String, self.result, queue_size=20),
             rospy.Subscriber("/uav/planning/trajectory", Bspline, self.spline, queue_size=5)]
+        if self.laser_map:
+            # Position control, the odometry history and EGO all receive the
+            # same wire-verified measurement, including conflicting repeats.
+            self.telemetry.planning_relay=self.relay
+        else:
+            self.subs.append(rospy.Subscriber("/mavros/local_position/odom",Odometry,
+                                              self.relay,queue_size=5))
         if self.mode != "E0":
             self.subs.append(rospy.Subscriber("/uav/ego/status", GoalStatus, self.timing, queue_size=32))
 

@@ -1,6 +1,7 @@
 """Same-host simulation bridge. No estimator truth input, FCU command or hardware URL."""
 from dataclasses import dataclass
 import math
+import threading
 import time
 
 import numpy as np
@@ -41,7 +42,7 @@ def camera_info(stamp, frame, scale):
 
 
 class Telemetry:
-    def __init__(self,*,sim_clock=False):
+    def __init__(self,*,sim_clock=False,journal=None):
         import rospy
         from nav_msgs.msg import Odometry
         from mavros_msgs.msg import State
@@ -49,41 +50,89 @@ class Telemetry:
         self.sim_clock=sim_clock
         self.motion_sample=None
         self.waited=self.dropped=0
-        self.subs = [rospy.Subscriber("/mavros/local_position/odom", Odometry, self.update, queue_size=32),
-                     rospy.Subscriber("/mavros/state", State, self.state, queue_size=3)]
+        self.subs=[]
+        self.planning_relay=None
+        self.closed=False
+        self.sample_lock=threading.Lock()
         if self.sim_clock:
-            from mavros_msgs.msg import TimesyncStatus
-            from .clock_bridge import SyncEvidence
-            self.sync=SyncEvidence()
-            self.subs.append(rospy.Subscriber("/mavros/timesync_status",TimesyncStatus,
-                                              self.sync.status,queue_size=64))
+            from mavros_msgs.msg import Mavlink
+            from .clock_bridge import BootSamples
+            if journal is None or rospy.get_param("/mavros/time/timesync_mode")!="PASSTHROUGH":
+                raise RuntimeError("native millisecond headers required")
+            self.sync=BootSamples(rospy.get_param("/mavros/target_system_id"),journal)
+            self.subs.append(rospy.Subscriber("/mavlink/from",Mavlink,self.sync.raw,queue_size=256,
+                                              tcp_nodelay=True))
+        self.subs.extend([rospy.Subscriber("/mavros/local_position/odom", Odometry, self.update,
+                                           queue_size=32,tcp_nodelay=self.sim_clock),
+                          rospy.Subscriber("/mavros/state", State, self.state, queue_size=3)])
 
     def state(self, msg):
         self.link = time.monotonic(), msg
 
+    def stop_outdoor(self):
+        if not self.sim_clock:
+            return
+        with self.sample_lock:
+            self.closed=True
+            self.planning_relay=None
+        for sub in self.subs:
+            sub.unregister()
+
     def update(self, msg):
+        if getattr(self,"sim_clock",False):
+            with self.sample_lock:
+                if not self.closed:
+                    self._update(msg)
+        else:
+            self._update(msg)
+
+    def _update(self,msg):
         if msg.header.frame_id != "map" or msg.child_frame_id != "base_link":
             return
         if getattr(self,"sim_clock",False):
             import rospy
             # The FCU bridge and this node receive the same /clock over separate
             # TCP streams. Do not insert a sample before its timestamp arrives.
-            stamp=msg.header.stamp.to_nsec()
-            if stamp>rospy.Time.now().to_nsec():
+            import copy
+            original=msg.header.stamp.to_nsec()
+            receipt=self.sync.qualify(original,rospy.Time.now().to_nsec(),components(msg.pose.pose)[0])
+            if receipt is None:
+                self.dropped+=1
+                return
+            stamp=receipt["stamp_ns"]
+            msg=copy.copy(msg)
+            msg.header=copy.copy(msg.header)
+            msg.header.stamp=rospy.Time(stamp//10**9,stamp%10**9)
+            # Preserve 15 ms of simulated time between observation and
+            # delivery. The C++ /clock listener and our receiver progress on
+            # separate ROS streams. A callback can otherwise overtake /clock.
+            # Both ends keep the original 250 ms maximum age check.
+            release_ns=stamp+15_000_000
+            if release_ns>rospy.Time.now().to_nsec():
                 self.waited+=1
-                deadline=time.monotonic()+.045
-                while stamp>rospy.Time.now().to_nsec():
+                # The simulator can advance in bursts even while its wall-time
+                # watchdog is healthy. Waiting never refreshes either raw time.
+                deadline=time.monotonic()+.16
+                while release_ns>rospy.Time.now().to_nsec():
                     if time.monotonic()>=deadline:
                         self.dropped+=1
+                        self.sync.reject("clock barrier timed out",original,rospy.Time.now().to_nsec())
                         return
                     time.sleep(.001)
+            observed=rospy.Time.now().to_nsec()
+            if (not 15_000_000<=observed-stamp<=250_000_000 or
+                    time.monotonic_ns()-receipt["source_ns"]>=250_000_000):
+                self.dropped+=1
+                self.sync.reject("expired after lookup",original,observed)
+                return
+            if self.planning_relay is not None:
+                self.planning_relay(msg)
         p, q = components(msg.pose.pose)
         try:
             if self.history.push(msg.header.stamp.to_nsec(), p, q):
                 self.latest = time.monotonic(), msg.header.stamp.to_nsec(), np.array(p), matrix(q)
                 if getattr(self,"sim_clock",False):
-                    if hasattr(self,"sync"):
-                        self.sync.observe(msg.header.stamp.to_nsec())
+                    self.sync.accepted(receipt,observed)
                     v=msg.twist.twist.linear
                     self.record_motion(msg.header.stamp.to_nsec(),matrix(q)@np.array([v.x,v.y,v.z]))
         except Reject:
@@ -113,6 +162,8 @@ class Telemetry:
 
     def stamped(self):
         import rospy
+        if getattr(self,"sim_clock",False) and self.sync.error:
+            raise Reject(self.sync.error)
         link, data = self.link, self.latest
         now = time.monotonic()
         if not link or not link[1].connected or now-link[0] > 2.5 or not data or now-data[0] > .25:
