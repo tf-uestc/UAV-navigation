@@ -19,6 +19,13 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
 PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7","F9","F10")
+SINGLE = ("F11L","F11")
+
+
+def _single_only(modes, receipt, lateral):
+    if set(SINGLE).intersection(modes) and (lateral is not None or receipt!="consensus.json"
+            or set(modes)-set(SINGLE+("F1","F1C"))):
+        raise ValueError("single-station inference requires central Q2 only")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -26,13 +33,16 @@ def laser_with_depth(view,base,depth,depth_stamp):
                     depth_view=near_view(view.camera,view.box,depth,depth_stamp))
 
 
-def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7"):
+def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7",color=None):
     """Keep every station. Perturbations are diagnostics and cannot select a result."""
     from navigation_core.outdoor.relief import supplement as relief
     controls={}
     fields=("none","far_false","nan","near_false","jitter","keep_near","shift_local","shift_all")
     if mode=="F9":
         from navigation_core.outdoor.near_pair import supplement as relief
+        fields+=("mirror_x","mirror_y","move_8px")
+    if mode=="F11":
+        from navigation_core.outdoor.single import supplement as relief
         fields+=("mirror_x","mirror_y","move_8px")
     for name in fields:
         observations=changed=0
@@ -73,7 +83,10 @@ def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7"):
                     field=np.flip(d,axis=1 if name=="mirror_x" else 0)
                 changed=int(np.count_nonzero(~np.isclose(field,d,rtol=0,atol=0,equal_nan=True)))
                 packet=near_view(cam,view.box,field,native.camera.stamp_ns)
-            check=relief(baseline,view,packet,evidence=proof)
+            if mode=="F11":
+                check=relief(baseline,view,packet,bgr=color,evidence=proof)
+            else:
+                check=relief(baseline,view,packet,evidence=proof)
         if ((name in fields[:5] and check!=bare) or
                 (name=="keep_near" and check!=actual) or
                 (bare.surface_enu is not None and check!=bare)):
@@ -140,6 +153,7 @@ def _frustum_controls(view,cam,color,others,baseline,paired,actual,proof,origina
 def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=None):
     """Write one measurement or abstention for every requested mode. I/O is separately timed."""
     started=time.perf_counter()
+    _single_only(modes,receipt,lateral)
     det=json.loads((folder/receipt).read_bytes())
     meta=json.loads((folder/"sensor.json").read_bytes())
     if det["query"]!=meta["query"]:
@@ -155,7 +169,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
     view=None
     if box is not None:
         view=view_for(cam,scans,box)
-    if "F1C" in modes or set(PARALLAX).intersection(modes):
+    if "F1C" in modes or set(PARALLAX+SINGLE).intersection(modes):
         import cv2
         cv2.setNumThreads(1)
         color=cv2.imread(str(folder/"image.png"),cv2.IMREAD_COLOR)
@@ -201,6 +215,17 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
         elif mode in ("F1","F1C"):
             from navigation_core.outdoor.foreground import estimate as foreground
             value=foreground(view,color if mode=="F1C" else None)
+        elif mode in SINGLE:
+            from navigation_core.outdoor import single
+            native=None
+            laser_proof={}
+            near_proof={}
+            bare=value=single.laser(view,color,evidence=laser_proof)
+            laser_ms=(time.perf_counter()-t)*1e3
+            if mode=="F11":
+                if bare.surface_enu is None and not laser_proof["depth_blocked"] and optional_depth() is not None:
+                    native=near_view(cam,box,dep,meta["depth_ns"])
+                value=single.supplement(bare,view,native,bgr=color,evidence=near_proof)
         elif mode in ("F2","F2L"):
             from navigation_core.outdoor.foreground import estimate as foreground
             from navigation_core.outdoor.parallax import estimate as triangulate
@@ -256,7 +281,35 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             raise ValueError("mode or R7 base not frozen")
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
-                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9","F10") else None)
+                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9","F10","F11") else None)
+        if mode in SINGLE:
+            if box is None:
+                bare=value
+                native=None
+                laser_ms=elapsed
+                laser_proof={"modality":"no_box","decision":"no_box"}
+                near_proof={"modality":"no_box"} if mode=="F11" else {}
+            if bare.surface_enu is not None and bare!=value:
+                raise RuntimeError("single-station laser override")
+            if value.surface_enu is not None:
+                record=laser_proof if value==bare else near_proof
+                if value.source=="lidar":
+                    point=scans[-1].points_enu[record["selected_row"]]
+                elif value.source=="near_depth" and native is not None:
+                    u,v=record["native_pixel"]
+                    point=native.camera.origin+native.camera.rays([u,v])*float(native.depth_m[v,u])
+                else:
+                    raise RuntimeError("unknown single-station source")
+                if not np.array_equal(point,value.surface_enu):
+                    raise RuntimeError("missing original single-station measurement")
+            files=["sensor.json","image.png","lidar.npz",receipt]
+            if native is not None:
+                files.append("depth.npz")
+            out.update(single_inputs={n:sha256((folder/n).read_bytes()).hexdigest() for n in files},
+                       bare_estimate=asdict(bare),laser_proof=laser_proof,near_proof=near_proof,
+                       laser_ms=laser_ms,additional_ms=elapsed-laser_ms)
+            if negative and mode=="F11":
+                out["controls"]=_relief_controls(view,bare,bare,value,native,cam,mode,color)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
         if proof is not None:
@@ -352,7 +405,8 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
 
 
 def run(root,out,modes,base=None,negative=False,receipt="detector.json",lateral=None):
-    if any(v not in PRIMARY+("R7","F1","F1C")+PARALLAX for v in modes) or ("R7" in modes and base not in LASER):
+    _single_only(modes,receipt,lateral)
+    if any(v not in PRIMARY+("R7","F1","F1C")+PARALLAX+SINGLE for v in modes) or ("R7" in modes and base not in LASER):
         raise ValueError("choose a valid mode and base")
     if bool(set(PARALLAX).intersection(modes))!=(lateral is not None):
         raise ValueError("supply auxiliary observations only for parallax methods")
