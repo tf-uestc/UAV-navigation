@@ -19,8 +19,9 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
 PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7","F9","F10")
-SINGLE = ("F11L","F11","F12L","F12")
-WITH_NATIVE = ("F11","F12")
+COLOR_SINGLE = ("F11L","F11","F12L","F12")
+SINGLE = COLOR_SINGLE+("F13L","F13")
+WITH_NATIVE = ("F11","F12","F13")
 
 
 def _single_only(modes, receipt, lateral):
@@ -43,7 +44,9 @@ def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7",color=None):
         from navigation_core.outdoor.near_pair import supplement as relief
         fields+=("mirror_x","mirror_y","move_8px")
     if mode in WITH_NATIVE:
-        if mode=="F12":
+        if mode=="F13":
+            from navigation_core.outdoor.range_contrast import supplement as relief
+        elif mode=="F12":
             from navigation_core.outdoor.beam import supplement as relief
         else:
             from navigation_core.outdoor.single import supplement as relief
@@ -87,7 +90,7 @@ def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7",color=None):
                     field=np.flip(d,axis=1 if name=="mirror_x" else 0)
                 changed=int(np.count_nonzero(~np.isclose(field,d,rtol=0,atol=0,equal_nan=True)))
                 packet=near_view(cam,view.box,field,native.camera.stamp_ns)
-            if mode in WITH_NATIVE:
+            if mode in WITH_NATIVE and mode in COLOR_SINGLE:
                 check=relief(baseline,view,packet,bgr=color,evidence=proof)
             else:
                 check=relief(baseline,view,packet,evidence=proof)
@@ -173,9 +176,11 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
     view=None
     if box is not None:
         view=view_for(cam,scans,box)
+    color=None
     if "F1C" in modes or set(PARALLAX+SINGLE).intersection(modes):
         import cv2
         cv2.setNumThreads(1)
+    if "F1C" in modes or set(PARALLAX+COLOR_SINGLE).intersection(modes):
         color=cv2.imread(str(folder/"image.png"),cv2.IMREAD_COLOR)
         if color is None or color.shape!=(cam.height,cam.width,3):
             raise ValueError("invalid registered colour")
@@ -220,19 +225,22 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             from navigation_core.outdoor.foreground import estimate as foreground
             value=foreground(view,color if mode=="F1C" else None)
         elif mode in SINGLE:
-            if mode in ("F12L","F12"):
+            if mode in ("F13L","F13"):
+                from navigation_core.outdoor import range_contrast as single
+            elif mode in ("F12L","F12"):
                 from navigation_core.outdoor import beam as single
             else:
                 from navigation_core.outdoor import single
             native=None
             laser_proof={}
             near_proof={}
-            bare=value=single.laser(view,color,evidence=laser_proof)
+            appearance={"bgr":color} if mode in COLOR_SINGLE else {}
+            bare=value=single.laser(view,evidence=laser_proof,**appearance)
             laser_ms=(time.perf_counter()-t)*1e3
             if mode in WITH_NATIVE:
                 if bare.surface_enu is None and not laser_proof["depth_blocked"] and optional_depth() is not None:
                     native=near_view(cam,box,dep,meta["depth_ns"])
-                value=single.supplement(bare,view,native,bgr=color,evidence=near_proof)
+                value=single.supplement(bare,view,native,evidence=near_proof,**appearance)
         elif mode in ("F2","F2L"):
             from navigation_core.outdoor.foreground import estimate as foreground
             from navigation_core.outdoor.parallax import estimate as triangulate
