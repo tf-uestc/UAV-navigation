@@ -61,7 +61,8 @@ def _collect(view, proof):
     cam = view.camera
     _need(view.scans, "no_scan")
     latest = view.scans[-1]
-    proof.update(scan_ns=latest.stamp_ns, age_ns=cam.stamp_ns-latest.stamp_ns, frames=[])
+    proof.update(scan_ns=latest.stamp_ns, age_ns=cam.stamp_ns-latest.stamp_ns, frames=[],
+                 camera_origin=cam.origin.tolist())
     _need(0 <= cam.stamp_ns-latest.stamp_ns <= FRESH_NS, "stale_scan")
     center, half = box_pixels(view)
     _need(min(half) >= 1.5, "unresolved_box")
@@ -70,7 +71,8 @@ def _collect(view, proof):
     for i, scan in enumerate(reversed(view.scans[-5:])):
         if cam.stamp_ns-scan.stamp_ns > HISTORY_NS:
             break
-        info = dict(stamp_ns=scan.stamp_ns, rows=len(scan.points_enu), directions=0, box=0)
+        info = dict(stamp_ns=scan.stamp_ns, rows=len(scan.points_enu), directions=0,
+                    origin=scan.origin.tolist(), box=0)
         proof["frames"].append(info)
         if np.linalg.norm(scan.origin-latest.origin) > .02:
             info["skip"] = "moving_origin"
@@ -187,6 +189,32 @@ def _mesh(scene, origin, eligible, camera):
     return _Mesh(edges[local], connected[local], cut[local], faces[use][valid])
 
 
+def _fragmentation(p, mesh, camera, proof):
+    """Test independent directions *before* dropping any isolated vertices.
+
+    A split can cut one salt-and-pepper layer into disconnected fragments.
+    Testing only a winning fragment would hide the opposite returns in the
+    gaps. Form the angular hull of the nearer banks of all core jumps.
+    Only actual opposing points in that hull count, never empty pixels.
+    """
+    core = p.inside(.70)
+    i, j = mesh.edges[mesh.cut & core[mesh.edges].all(axis=1)].T
+    front = np.unique(np.where(p.z[i] < p.z[j], i, j))
+    back = np.unique(np.where(p.z[i] < p.z[j], j, i))
+    proof.update(core_count=_count(core), front_bank=p.row[front].tolist(), rear_bank=p.row[back].tolist())
+    if min(len(front), len(back)) < 3:
+        return
+    mask = np.zeros((camera.height, camera.width), np.uint8)
+    hull = cv2.convexHull(np.floor(p.uv[front]).astype(np.int32))
+    cv2.fillConvexPoly(mask, hull, 1)
+    x, y = np.floor(p.uv[core]).astype(int).T
+    n = _count(mask[y, x])
+    x, y = np.floor(p.uv[back]).astype(int).T
+    opposed = back[mask[y, x] != 0]
+    proof.update(enclosed_directions=n, enclosed_opposition=p.row[opposed].tolist())
+    _need(len(opposed) < max(3, .16*n), "perforated_core")
+
+
 def _components(triangles):
     """Faces must share an edge. Touching vertices cannot vote in two groups."""
     nodes = [[] for _ in triangles]
@@ -219,7 +247,24 @@ def _components(triangles):
             yield ids
 
 
-def _outline(p, mesh, ids, cells, shape, cut_sides, color, detail):
+def _witnesses(p, mesh, groups):
+    """Each background endpoint can back at most one foreground sheet."""
+    group = np.full(len(p.z), -1)
+    for n, ids in enumerate(groups):
+        group[ids] = n
+    i, j = mesh.edges.T
+    a, b = np.where(p.z[i] < p.z[j], i, j), np.where(p.z[i] < p.z[j], j, i)
+    ids = np.flatnonzero(mesh.cut & (group[a] >= 0) & (group[a] != group[b]))
+    if not len(ids):
+        return np.zeros(len(a), bool)
+    dist = np.linalg.norm(p.uv[a[ids]]-p.uv[b[ids]], axis=1)
+    nearest = ids[relief._first(b[ids], dist, p.z[a[ids]], a[ids])]
+    owner = np.full(len(p.z), -1)
+    owner[b[nearest]] = group[a[nearest]]
+    return group[a] == owner[b]
+
+
+def _outline(p, mesh, witness, ids, cells, shape, cut_sides, color, detail):
     here = np.zeros(len(p.z), bool)
     here[ids] = True
     i, j = mesh.edges.T
@@ -227,7 +272,7 @@ def _outline(p, mesh, ids, cells, shape, cut_sides, color, detail):
     inner, outer = np.where(here[i], i, j), np.where(here[i], j, i)
     hi, lo = p.z[outer], p.z[inner]
     split = mesh.cut & cross
-    contacts = split & (hi > lo)
+    contacts = split & (hi > lo) & witness
     closer = split & (hi < lo)
     # A continued surface across an actual image boundary need not be a
     # rejection. It supplies neither an edge nor a foreground vote.
@@ -310,7 +355,7 @@ class _Surface:
     detail: dict
 
 
-def _candidate(view, scene, mesh, ids, owner, old, cells, clipped, appearance, detail):
+def _candidate(view, scene, mesh, witness, ids, owner, old, cells, clipped, appearance, detail):
     cam, p = view.camera, scene.points
     xy = p.xy[ids]
     span = np.ptp(xy, axis=0)
@@ -332,15 +377,18 @@ def _candidate(view, scene, mesh, ids, owner, old, cells, clipped, appearance, d
                   prior_count=len(corroborated), prior=[] if not len(corroborated) else
                   np.column_stack((cam.stamp_ns-old.age[corroborated], old.row[corroborated],
                                    p.row[reps[backing >= 0]])).tolist())
-    boundary = _outline(p, mesh, ids, cells, np.array([cam.width, cam.height]),
+    boundary = _outline(p, mesh, witness, ids, cells, np.array([cam.width, cam.height]),
                         clipped, appearance[0], detail)
     # Apply the veto to every measured ray before balancing by angular area.
     core = p.inside(.55)
     q = np.percentile(p.z[reps], 10.)
     nearer = core & (p.z < q-.08-.055*q)
     nearer[ids] = False
-    detail["nearer_rows"] = p.row[nearer].tolist()
-    _need(not np.any(p.z[nearer] < .25*q) and _count(nearer) < max(3, .24*_count(core)), "nearer_layer")
+    # Keep competing surfaces in the ranking even if one would independently
+    # be vetoed by the other. Two comparable objects must not be resolved by
+    # simply declaring the nearer of the two to be the requested instance.
+    blocked = np.any(p.z[nearer] < .25*q) or _count(nearer) >= max(3, .24*_count(core))
+    detail.update(nearer_rows=p.row[nearer].tolist(), blocked=bool(blocked))
     # Backing plus genuine angular extent can suffice on a textureless
     # object. Small sheets need an independently observable contour.
     dense = n >= 7 and area >= .032 and min(span) >= .22
@@ -362,14 +410,20 @@ def _candidate(view, scene, mesh, ids, owner, old, cells, clipped, appearance, d
     median = float(np.median(slants[at]))
     width = .07+.045*median
     deviation = abs(slants-median)
-    current = np.flatnonzero((radial <= .83) & (deviation <= width))
+    use = (radial <= .83) & (deviation <= width)
+    if np.any(nearer):
+        shadow = np.zeros((cam.height, cam.width), np.uint8)
+        x, y = np.floor(p.uv[nearer]).astype(int).T
+        shadow[y, x] = 1
+        x, y = np.floor(p.uv[ids]).astype(int).T
+        use &= cv2.dilate(shadow, np.ones((5, 5), np.uint8))[y, x] == 0
+    current = np.flatnonzero(use)
     _need(len(current), "no_representative_endpoint")
     risk = deviation[current]/width+.24*radial[current]
     pos = int(current[np.argmin(risk)])
     score = (.22*min(1., mass/9.) + .15*min(1., area/.25)
              + .17*float(np.exp(-2.*radial.min()**2)) + .15*min(1., detail["boundary_hits"]/5.)
-             + .12*float(boundary) + .06*distinct_color + .08*stereo
-             + .05*min(1., len(corroborated)/n))
+             + .12*float(boundary) + .06*distinct_color + .08*stereo)
     detail.update(mass=mass, median_m=median, score=float(score), row=int(p.row[ids[pos]]))
     return _Surface(float(score), int(ids[pos]), n, mass, median, detail)
 
@@ -386,6 +440,7 @@ def _select(view, bgr, others, proof):
     _need(_count(eligible) >= 3, "exterior_surface")
     mesh = _mesh(scene, view.scans[-1].origin, eligible, cam)
     proof["faces"] = len(mesh.triangles)
+    _fragmentation(p, mesh, cam, proof)
     _need(len(mesh.triangles), "no_connected_sheet")
     owner, history = _history(scene, cam)
     cells = _cells(p.xy)
@@ -395,27 +450,40 @@ def _select(view, bgr, others, proof):
     if isinstance(bgr, np.ndarray) and bgr.dtype == np.uint8 and bgr.shape == (cam.height, cam.width, 3):
         color = cv2.cvtColor(cv2.GaussianBlur(bgr, (3, 3), .6), cv2.COLOR_BGR2LAB).astype(np.float32)
     candidates = []
-    for ids in _components(mesh.triangles):
+    groups = list(_components(mesh.triangles))
+    witness = _witnesses(p, mesh, groups)
+    for ids in groups:
         detail = dict(current=len(ids))
         proof["components"].append(detail)
         try:
-            surface = _candidate(view, scene, mesh, ids, owner, history, cells, clipped,
+            surface = _candidate(view, scene, mesh, witness, ids, owner, history, cells, clipped,
                                  (color, bgr, others), detail)
             candidates.append(surface)
-            detail["reason"] = "eligible"
+            detail["reason"] = "nearer_layer" if detail["blocked"] else "eligible"
         except _Abstain as exc:
             detail["reason"] = str(exc)
     _need(candidates, "no_supported_sheet")
-    candidates.sort(key=lambda c: -c.score)
+    candidates.sort(key=lambda c: (c.detail["blocked"], -c.score))
     best = candidates[0]
+    _need(not best.detail["blocked"], "nearer_layer")
     for rival in candidates[1:]:
         _need(best.score-rival.score >= .12 and not
               (rival.median < best.median-.08-.045*best.median and rival.mass >= .20*best.mass),
               "competing_sheets")
     row = int(p.row[best.point])
+    point = p.xyz[best.point].astype(float)
+    pixel, z = cam.project(point)
+    low, high = np.asarray(view.box).reshape(2, 2)*[cam.width/1000., cam.height/1000.]
+    _need(z > 0. and np.all((pixel >= low) & (pixel < high)), "endpoint_outside_detection")
+    beam = point-view.scans[-1].origin
     proof.update(modality="frustum_laser", selected_row=row, decision="accepted",
+                 cell=int(cells[best.point]), pixel=pixel.tolist(),
+                 direction_enu=(beam/np.linalg.norm(beam)).tolist(),
                  endpoint_enu=p.xyz[best.point].tolist())
-    return Estimate(tuple(map(float, p.xyz[best.point])), None, "lidar", best.score,
+    # Older scans can corroborate the reported confidence, never break a
+    # tie, establish support, or change the current surface or its endpoint.
+    confidence = best.score+.05*best.detail["prior_count"]/best.support
+    return Estimate(tuple(map(float, p.xyz[best.point])), None, "lidar", confidence,
                     best.support, "frustum_laser")
 
 

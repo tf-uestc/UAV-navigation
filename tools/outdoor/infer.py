@@ -18,7 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
-PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7","F9")
+PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R","F7","F9","F10")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -84,6 +84,57 @@ def _relief_controls(view,baseline,bare,actual,native,cam,mode="F7"):
                             near=proof.get("near"),selected_row=proof.get("selected_row"),
                             native_pixel=proof.get("native_pixel"))
     return controls
+
+
+def _frustum_controls(view,cam,color,others,baseline,paired,actual,proof,original):
+    """A single depth-blind calculation is shared by all identical F9 abstentions."""
+    from dataclasses import replace
+    from navigation_core.outdoor.frustum import supplement as frustum
+    checks={}
+    fallback=actual
+    record=proof
+    if view is not None and baseline.surface_enu is None and paired.surface_enu is not None:
+        # The actual F9 output is protected. This separate calculation is
+        # used only to report the no-depth counterfactual, after selection.
+        record={}
+        fallback=frustum(baseline,view,color,others,evidence=record)
+    for name,row in original.items():
+        prior=Estimate(**row["estimate"])
+        take=prior.surface_enu is None and view is not None
+        if take and prior!=baseline:
+            raise RuntimeError("F9 changed a rejected input")
+        value=fallback if take else prior
+        if ((name in ("none","nan","near_false","far_false","jitter") and value!=fallback)
+                or (name=="keep_near" and value!=actual)
+                or (baseline.surface_enu is not None and value!=baseline)):
+            raise RuntimeError("F10 control affected protected output")
+        checks[name]=dict(row,estimate=asdict(value),r=value.range_m(cam),
+                          changed_vs_base=value!=baseline,changed_vs_bare=value!=fallback,
+                          changed_vs_actual=value!=actual,modality=record["modality"] if take else row["modality"],
+                          selected_row=record.get("selected_row") if take else row["selected_row"])
+    probes={}
+    for name in ("no_scan","latest_only","no_rgb","swapped_sides"):
+        detail={"modality":"no_box","decision":"no_box"}
+        value=paired
+        if view is not None:
+            current=view
+            image=color
+            sides=others
+            if name=="no_scan":
+                current=replace(view,scans=())
+            elif name=="latest_only":
+                current=replace(view,scans=view.scans[-1:])
+            elif name=="no_rgb":
+                image,sides=None,()
+            elif len(others)==2:
+                sides=[(c,others[1-i][1]) for i,(c,_) in enumerate(others)]
+            value=frustum(paired,current,image,sides,evidence=detail)
+        if (paired.surface_enu is not None or name=="no_scan") and value!=paired:
+            raise RuntimeError("F10 invalid laser control")
+        probes[name]=dict(estimate=asdict(value),r=value.range_m(cam),decision=detail["decision"],
+                          selected_row=detail.get("selected_row"),changed_vs_actual=value!=actual)
+    return dict(controls=checks,f9_controls=original,frustum_controls=probes,
+                frustum_bare_estimate=asdict(fallback),frustum_bare_proof=record)
 
 
 def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=None):
@@ -174,10 +225,10 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             baseline=dense(view,color,others)
             base_ms=(time.perf_counter()-t)*1e3
             value=complete(view,color,others,baseline,refine=mode=="F5R",evidence=proof)
-        elif mode in ("F7","F9"):
+        elif mode in ("F7","F9","F10"):
             from navigation_core.outdoor.dense import estimate as dense
             from navigation_core.outdoor.relief import supplement as relief
-            if mode=="F9":
+            if mode in ("F9","F10"):
                 from navigation_core.outdoor.near_pair import supplement as relief
             baseline=dense(view,color,others)
             base_ms=(time.perf_counter()-t)*1e3
@@ -188,6 +239,12 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             if bare.surface_enu is None and optional_depth() is not None:
                 native=near_view(cam,box,dep,meta["depth_ns"])
                 value=relief(baseline,view,native,evidence=relief_proof)
+            if mode=="F10":
+                from navigation_core.outdoor.frustum import supplement as frustum
+                f9_ms=(time.perf_counter()-t)*1e3
+                paired=value
+                frustum_proof={}
+                value=frustum(paired,view,color,others,evidence=frustum_proof)
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
@@ -199,7 +256,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             raise ValueError("mode or R7 base not frozen")
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
-                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9") else None)
+                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N","F7","F9","F10") else None)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
         if proof is not None:
@@ -212,29 +269,45 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             if value.surface_enu is not None and value!=baseline and (
                     value.source!="lidar" or proof.get("selected_row") is None):
                 raise RuntimeError("missing visibility measurement provenance")
-        if mode in ("F7","F9"):
+        if mode in ("F7","F9","F10"):
             if box is None:
                 baseline=bare=value
                 base_ms=elapsed
                 native=None
                 relief_proof={"modality":"no_box"}
+                if mode=="F10":
+                    paired=value
+                    f9_ms=elapsed
+                    frustum_proof={"modality":"no_box","decision":"no_box"}
+            prior=paired if mode=="F10" else value
             if ((baseline.surface_enu is not None and bare!=baseline) or
-                    (bare.surface_enu is not None and value!=bare)):
+                    (bare.surface_enu is not None and prior!=bare)):
                 raise RuntimeError(mode+" overwrote an existing measurement")
-            if value.surface_enu is not None and value!=baseline:
-                if value.source=="lidar":
+            if prior.surface_enu is not None and prior!=baseline:
+                if prior.source=="lidar":
                     p=scans[-1].points_enu[relief_proof["selected_row"]]
-                elif value.source=="near_depth" and mode=="F7":
+                elif prior.source=="near_depth" and mode=="F7":
                     u,v=relief_proof["native_pixel"]
                     p=cam.origin+native.camera.rays([u,v])*float(native.depth_m[v,u])
                 else:
                     raise RuntimeError("unknown "+mode+" source")
-                if not np.array_equal(p,value.surface_enu):
+                if not np.array_equal(p,prior.surface_enu):
                     raise RuntimeError(mode+" point is not a raw measurement")
             out.update(base="F4",base_estimate=asdict(baseline),bare_estimate=asdict(bare),
                        relief_proof=relief_proof,f4_ms=base_ms,additional_ms=elapsed-base_ms)
+            if mode=="F10":
+                if value!=paired and (paired.surface_enu is not None or value.source!="lidar"
+                        or value.support<3 or not scans or frustum_proof["scan_ns"]!=scans[-1].stamp_ns
+                        or not np.array_equal(scans[-1].points_enu[frustum_proof["selected_row"]],value.surface_enu)):
+                    raise RuntimeError("F10 changed a protected point or lost raw evidence")
+                out.update(f9_estimate=asdict(paired),frustum_proof=frustum_proof,
+                           f9_ms=f9_ms,frustum_ms=elapsed-f9_ms)
             if negative:
-                out["controls"]=_relief_controls(view,baseline,bare,value,native,cam,mode)
+                if mode=="F10":
+                    checks=_relief_controls(view,baseline,bare,paired,native,cam,"F9")
+                    out.update(_frustum_controls(view,cam,color,others,baseline,paired,value,frustum_proof,checks))
+                else:
+                    out["controls"]=_relief_controls(view,baseline,bare,value,native,cam,mode)
         if mode=="F4N" and box is not None:
             out.update(base="F4",base_estimate=asdict(baseline))
             if baseline.surface_enu is not None and value!=baseline:
