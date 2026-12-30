@@ -224,6 +224,13 @@ class Stack:
                 os.environ[k] = self.env[k]
             write_json(self.out/"ports.json", dict(slot=SLOT, ports=PORTS, system_id=1+SLOT))
         cfg = profile(a.upstream, a.scene, self.pose, a.controller, self.ego, lidar=self.lidar)
+        if getattr(a, "outdoor_lidar", False):
+            from .outdoor import configure
+            fixture = getattr(a, "sensor_fixture", False)
+            if not ((self.px4 and self.ego and self.lidar and not fixture) or
+                    (fixture and not self.px4 and not self.ego)):
+                raise ValueError("outdoor LiDAR requires isolated sensor fixture or EGO SITL")
+            configure(cfg, fixture)
         write_json(self.out/"settings.json", cfg)
         self.tmp = tempfile.TemporaryDirectory(prefix="uav-on-local-")
         home = Path(self.tmp.name)
