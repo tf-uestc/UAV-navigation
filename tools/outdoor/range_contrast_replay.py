@@ -62,10 +62,13 @@ def _verify_laser(view, row):
     edges = proof["edges"]
     _need(len({a for a, b in edges}) == len({b for a, b in edges}) == len(edges) >= 2
           and len(set(proof["sectors"])) >= 2, "repeated rim")
+    context = uv[[k for k in first if z[k] > .01]]
     for a, b in edges:
         d = float(np.linalg.norm(uv[a]-uv[b]))
         _need(a in members and b in first and length[b] > 1.03*length[a]+.055
               and z[b] > (1.04+1.5*d/min(cam.K[0, 0], cam.K[1, 1]))*z[a]+.055, "false rim")
+        product = np.sum((context-uv[a])*(context-uv[b]), axis=1)
+        _need(not (product < -1.e-6*max(1., d*d)).any(), "jump over an actual neighbour")
     weights = np.exp(-.8*np.sum(q[reps]**2, axis=1))
     slant = np.linalg.norm(scan.points_enu[reps]-cam.origin, axis=1)
     order = sorted(range(len(reps)), key=lambda j: slant[j])

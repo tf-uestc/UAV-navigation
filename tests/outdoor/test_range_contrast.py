@@ -7,8 +7,8 @@ import cv2
 import numpy as np
 
 from navigation_core.outdoor import range_contrast as contrast, single
-from navigation_core.outdoor.contracts import TargetView
-from tests.outdoor.test_frustum import _grid, _rig, _sparse
+from navigation_core.outdoor.contracts import Cloud, TargetView
+from tests.outdoor.test_frustum import CAM, _grid, _rig, _sparse
 from tests.outdoor.test_relief import BODY, NATIVE, SCALE, U, V, VIEW, laser, packet, plane, roof, samples
 from tests.outdoor.test_single import _sphere
 from tests.outdoor.test_single_occlusion import _add, _screen
@@ -172,6 +172,41 @@ class AngularContrast(unittest.TestCase):
         thin = [(u, v, z) for u, v, z in _grid(step=3) if z == 11. or abs(u-254) < 4.]
         self.assertEqual(probe(_rig(thin))[0].surface_enu[2], 2.5)
 
+    def test_gabriel_camera_edges_cannot_skip_a_continuous_foreground_slope(self):
+        for step in (3, 5, 7):
+            for sign, angle, dx in ((1., 0., 0.), (-1., .52, 112.), (1., 1.57, -99.)):
+                x, y, _ = np.asarray(_grid(step=step)).T
+                u = (x-254.)*np.cos(angle)-(y-254.)*np.sin(angle)
+                v = (x-254.)*np.sin(angle)+(y-254.)*np.cos(angle)
+                box = (214.+dx, 214., 294.+dx, 294.)
+                for w in (12., 24.):
+                    z = 2.5-.70*np.exp(-(u**2+v**2)/(2.*w**2))
+                    rays = np.column_stack((254.+sign*u+dx, 254.+v, z))
+                    self.assertIsNone(probe(_rig(rays, box))[0].surface_enu)
+        a, b = np.array([1., 1.]), np.array([5., 1.])
+        context = np.array([[1., 1.], [3., 3.], [5., 1.]])
+        self.assertTrue(contrast._neighbours(context, a, b, 16.))
+        context[1, 1] -= .001
+        self.assertFalse(contrast._neighbours(context, a, b, 16.))
+
+    def test_sparse_two_layer_jitter_current_real_angular_pitch(self):
+        cam = replace(CAM, K=[[260., 0., 256.], [0., 260., 256.], [0., 0., 1.]])
+        for step in (16, 20):
+            radius = int(177/step)
+            u, v = np.meshgrid(*[np.arange(-radius, radius+1)]*2)
+            rng = np.random.default_rng(395)
+            x = (u+rng.normal(0., .22, u.shape))*step
+            y = (v+rng.normal(0., .22, v.shape))*step
+            inside = np.maximum(abs(x), abs(y)) <= 105.
+            for band in (u, v, u+v, u//2+v//2):
+                for period in (2, 3, 4):
+                    for phase in range(period):
+                        z = np.where(inside & ((band+phase) % period != 0), 2.5, 10.)
+                        points = np.stack((x*z/260., y*z/260., z), axis=-1).reshape(-1, 3)
+                        scan = Cloud(cam.stamp_ns-45_000_000, points, [0., 0., 0.])
+                        view = TargetView(cam, (275., 275., 725., 725.), (scan,))
+                        self.assertIsNone(probe(view)[0].surface_enu)
+
     def test_camera_occlusion_cannot_be_bypassed_by_the_original_medoid(self):
         for shape in ("tri", "thin", "patch"):
             view, hull = _screen(2.5, .8, 0., shape)
@@ -239,6 +274,23 @@ class ShortRange(unittest.TestCase):
                     replace(NATIVE, origin=NATIVE.origin+[0., .01, 0.]),
                     replace(NATIVE, name="other")):
             self.assertIsNone(probe(view, replace(native, camera=bad))[0].surface_enu)
+
+    def test_false_slant_patterns_with_a_real_backing_bank(self):
+        for n in (6, 12):
+            view, native = tiny(a=32, b=101, n=n)
+            x, y = np.indices((n, n))
+            impulse = np.zeros((n, n))
+            impulse[n//2, n//2] = .02
+            rng = np.random.default_rng(68)
+            cases = [impulse, .006*(-1.)**x, .006*(-1.)**y, .006*(-1.)**(x+y),
+                     .006*np.sin(.5*np.pi*x), .006*np.sin(.5*np.pi*y)]
+            white = rng.normal(0., 1., (n, n))
+            for sigma in (.00025, .001, .003, .006):
+                cases.append(sigma*white)
+            for noise in cases:
+                d = native.depth_m.copy()
+                d[101:101+n, 32:32+n] = 1.13+noise
+                self.assertIsNone(probe(view, replace(native, depth_m=d))[0].surface_enu)
 
     def test_laser_ray_crossing_or_nearer_surface_vetoes_native(self):
         d = plane()

@@ -53,6 +53,7 @@ def _collect(view, proof):
     _need(min(half) >= 1.5, "unresolved_box")
     limits = half+np.maximum(.8*half, 12.)
     sources = []
+    context = None
     for scan in reversed(view.scans[-5:]):
         dt = cam.stamp_ns-scan.stamp_ns
         if dt > HISTORY_NS:
@@ -71,6 +72,12 @@ def _collect(view, proof):
             continue
         rays = near_pair._rays(relief._Rays(start, end[idx], idx, scan.stamp_ns))
         uv = relief._project(rays.end, cam.K)
+        if scan is current:
+            # All real projected first hits can interrupt a proposed edge,
+            # including different layers, subpixel neighbours and rays
+            # beyond the histogram collar.
+            context = uv[rays.end[:, 2] > .01]
+            context = context[np.argsort(context[:, 0], kind="stable")]
         keep = (rays.end[:, 2] > .01) & (abs(uv-center) < limits).all(axis=1)
         rows = rays.row[keep]
         record.update(first=len(rays.row), collar_and_box=len(rows))
@@ -88,7 +95,7 @@ def _collect(view, proof):
     n = int((now & p.inside()).sum())
     proof.update(current=n, distinct=len(p.z), history=int((~now).sum()))
     _need(n >= 3, "sparse_current")
-    return p, now
+    return p, now, context
 
 
 def _weights(keys, selected):
@@ -222,7 +229,17 @@ def _separation(p, active, mode, proof):
             raise _Reject("competing_modes")
 
 
-def _boundaries(view, p, now, mode, proof):
+def _neighbours(context, a, b, square):
+    """An observed first return in the open diameter disk breaks this Gabriel edge."""
+    center = .5*(a+b)
+    radius = .5*np.sqrt(square)
+    left, right = np.searchsorted(context[:, 0], [center[0]-radius, center[0]+radius])
+    offset = context[left:right]-center
+    d2 = np.einsum("ij,ij->i", offset, offset)
+    return not (d2 < .25*square-1.e-6*max(1., square)).any()
+
+
+def _boundaries(view, p, now, mode, proof, context):
     """Independent adjacent front and rear first returns on two different banks."""
     cam, scan = view.camera, view.scans[-1]
     q = p.xy
@@ -248,7 +265,9 @@ def _boundaries(view, p, now, mode, proof):
         _need((now & p.inside(.25)).any(), "hollow_window")
     _gaps(p.uv[front], proof)
     slant = np.linalg.norm(p.xyz-scan.origin, axis=1)
-    behind = np.flatnonzero(now & (p.z > z+.065+.05*z))
+    back = now & (p.z > z+.065+.05*z)
+    back[front] = False
+    behind = np.flatnonzero(back)
     _need(len(behind) >= 2, "missing_rear")
     # Search actual optical neighbours. The scanner can be displaced, so a
     # range step must be positive from *both* sensor origins.
@@ -271,14 +290,19 @@ def _boundaries(view, p, now, mode, proof):
             records.append((float(square[k, best[k]]), int(ids[k]), int(behind[best[k]])))
     used, outside, contacts = set(), set(), []
     cells = _cells(q)
-    for _, i, j in sorted(records):
+    interrupted = 0
+    for square, i, j in sorted(records):
         if cells[i] not in used and j not in outside:
+            if not _neighbours(context, p.uv[i], p.uv[j], square):
+                interrupted += 1
+                continue
             used.add(cells[i])
             outside.add(j)
             contacts.append((i, j))
     a, b = np.asarray(contacts, int).reshape(-1, 2).T
     sector = foreground._side(q[b]-middle)
-    proof.update(edges=np.column_stack((p.row[a], p.row[b])).tolist(), sectors=sector.tolist())
+    proof.update(edges=np.column_stack((p.row[a], p.row[b])).tolist(), sectors=sector.tolist(),
+                 interrupted_edges=interrupted)
     if borders.any():
         measured = ((p.uv[b] >= 0.) & (p.uv[b] < extent)).all(axis=1)
         _need(np.isin(np.flatnonzero(borders), sector[measured]).all(), "clipped_surface")
@@ -333,10 +357,20 @@ def _alternation(view, p, now, mode, proof):
     u /= max(np.linalg.norm(u), 1.e-8)
     xy = np.column_stack((unit@u, unit@np.cross(n, u)))/np.maximum(.05, unit@n)[:, None]
     opposed, enclosed = [], []
+    radii = []
+    actual = unit[now]
     for start in range(0, len(rear), 64):
         ids = rear[start:start+64]
+        # The fourth neighbour in *all* true current directions measures
+        # the local angular pitch, independently of which layer won. On
+        # dense scans the original bounded neighbourhood is sufficient.
+        arc = unit[ids, None]-actual
+        dist2 = np.einsum("ijk,ijk->ij", arc, arc)
+        fourth = np.sqrt(np.partition(dist2, 4, axis=1)[:, 4])
+        radius = np.clip(1.8*fourth, .06, .16)
+        radii.extend(radius.tolist())
         gap = unit[ids, None]-unit[front]
-        local = (np.einsum("ijk,ijk->ij", gap, gap) <= .06**2)
+        local = (np.einsum("ijk,ijk->ij", gap, gap) <= radius[:, None]**2)
         local &= dist[ids, None] > dist[front]*1.04+.07
         for k in np.flatnonzero(local.sum(axis=1) >= 2):
             nearby = front[local[k]]
@@ -352,6 +386,7 @@ def _alternation(view, p, now, mode, proof):
                     margin = cv2.pointPolygonTest(hull, tuple(xy[ids[k]]), True)
                     if margin >= .0015:
                         enclosed.append(int(ids[k]))
+    proof["neighbour_chords"] = [min(radii), max(radii)]
     proof["opposed_rows"] = p.row[opposed].tolist()
     proof["enclosed_rows"] = p.row[enclosed].tolist()
     _need(len(enclosed) < 3 or len(np.unique(_cells(p.xy[enclosed]))) < 2, "pierced_mode")
@@ -366,10 +401,10 @@ def _alternation(view, p, now, mode, proof):
 
 
 def _laser(view, proof):
-    p, now = _collect(view, proof)
+    p, now, context = _collect(view, proof)
     mode = _modes(p, now, proof)
     proof["members"] = p.row[mode.ids].tolist()
-    _boundaries(view, p, now, mode, proof)
+    _boundaries(view, p, now, mode, proof, context)
     _alternation(view, p, now, mode, proof)
     ids = mode.reps
     weights = np.exp(-.8*np.sum(p.xy[ids]**2, axis=1))
@@ -475,8 +510,25 @@ def _native_window(packet, proof):
     _need(spread >= max(.004, 6.*noise) and noise < .012 and
           np.median(abs(near-np.median(near))) >= .0008, "stuck_or_noisy")
     retained = patch & (cv2.dilate(inner.astype(np.uint8), kernel) > 0)
+    _coherent(source, inner, retained, proof)
     _native_banks(g, retained, error, proof)
     return g, inner
+
+
+def _coherent(source, inner, retained, proof):
+    """A noisy constant radius must not become a surface merely by division by ray length."""
+    results = proof["trends"] = []
+    # All three points are direct measurements on the same connected
+    # patch. A valid child of the one-pixel erosion is used as the
+    # midpoint, so no triplet can wrap across an image boundary.
+    for axis in (0, 1):
+        valid = inner & np.roll(retained, 1, axis) & np.roll(retained, -1, axis)
+        a, b, c = np.roll(source, 1, axis)[valid], source[valid], np.roll(source, -1, axis)[valid]
+        change = float(np.median(abs(c-a))) if len(b) else 0.
+        curvature = float(np.median(abs(a-2.*b+c))) if len(b) else 0.
+        results.append(dict(axis=axis, count=len(b), change=change, curvature=curvature,
+                            coherent=len(b) >= 6 and change > 1.e-6 and change >= 2.*curvature))
+    _need(any(r["coherent"] for r in results), "incoherent_range")
 
 
 def _native_banks(g, patch, error, proof):
