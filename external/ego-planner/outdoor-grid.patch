@@ -1,0 +1,530 @@
+diff --git a/src/planner/plan_env/include/plan_env/grid_map.h b/src/planner/plan_env/include/plan_env/grid_map.h
+index 275ce04..d8f22cd 100644
+--- a/src/planner/plan_env/include/plan_env/grid_map.h
++++ b/src/planner/plan_env/include/plan_env/grid_map.h
+@@ -24,6 +24,7 @@
+ #include <message_filters/time_synchronizer.h>
+ 
+ #include <plan_env/raycast.h>
++#include <plan_env/outdoor_lidar.h>
+ 
+ #define logit(x) (log((x) / (1 - (x))))
+ 
+@@ -172,7 +173,7 @@ public:
+   void publishDepth();
+ 
+   bool hasDepthObservation();
+-  // Readiness measures completed fusion, not merely a delivered image.
++  // Readiness measures completed fusion, not merely receipt of sensor data.
+   ros::WallTime map_wall_;
+   bool depth_pose_valid_ = false;
+   bool inputFresh(double timeout) {
+@@ -181,6 +182,9 @@ public:
+       if (lidar_fused_.isZero() || age < 0.0 || age >= timeout) return false;
+     }
+     const double age = (ros::WallTime::now()-map_wall_).toSec();
++    if (outdoor_lidar_)
++      return use_lidar_ && md_.has_odom_ && md_.has_cloud_ && !map_wall_.isZero() &&
++             age >= 0.0 && age < timeout;
+     return depth_pose_valid_ && hasDepthObservation() && !map_wall_.isZero() &&
+       age >= 0.0 && age < timeout;
+   }
+@@ -200,6 +204,12 @@ private:
+ 
+   // Additional measured rays, never the upstream independent-cloud map reset.
+   bool use_lidar_ = false;
++  bool outdoor_lidar_ = false;
++  outdoor_lidar::Window outdoor_map_, outdoor_next_;
++  void updateOutdoorLidar(const Eigen::Quaterniond& rotation);
++  static inline outdoor_lidar::Cell outdoorCell(const Eigen::Vector3i& id) {
++    return {{id(0), id(1), id(2)}};
++  }
+   using LidarSync = message_filters::TimeSynchronizer<sensor_msgs::PointCloud2,
+                                                       geometry_msgs::PoseStamped>;
+   shared_ptr<message_filters::Subscriber<sensor_msgs::PointCloud2>> lidar_sub_;
+@@ -291,6 +301,7 @@ inline void GridMap::boundIndex(Eigen::Vector3i& id) {
+ }
+ 
+ inline bool GridMap::isUnknown(const Eigen::Vector3i& id) {
++  if (outdoor_lidar_) return outdoor_map_.evidence(outdoorCell(id)) == 0;
+   Eigen::Vector3i id1 = id;
+   boundIndex(id1);
+   const int adr = toAddress(id1);
+@@ -305,6 +316,8 @@ inline bool GridMap::isUnknown(const Eigen::Vector3d& pos) {
+ }
+ 
+ inline bool GridMap::isKnownFree(const Eigen::Vector3i& id) {
++  if (outdoor_lidar_)
++    return outdoor_map_.evidence(outdoorCell(id)) == 1 && !outdoor_map_.inflated(outdoorCell(id));
+   Eigen::Vector3i id1 = id;
+   boundIndex(id1);
+   int adr = toAddress(id1);
+@@ -316,6 +329,7 @@ inline bool GridMap::isKnownFree(const Eigen::Vector3i& id) {
+ }
+ 
+ inline bool GridMap::isKnownOccupied(const Eigen::Vector3i& id) {
++  if (outdoor_lidar_) return outdoor_map_.inflated(outdoorCell(id));
+   Eigen::Vector3i id1 = id;
+   boundIndex(id1);
+   int adr = toAddress(id1);
+@@ -324,6 +338,7 @@ inline bool GridMap::isKnownOccupied(const Eigen::Vector3i& id) {
+ }
+ 
+ inline void GridMap::setOccupied(Eigen::Vector3d pos) {
++  if (outdoor_lidar_) return;  // outdoor writes require a measured scan
+   if (!isInMap(pos)) return;
+ 
+   Eigen::Vector3i id;
+@@ -334,6 +349,7 @@ inline void GridMap::setOccupied(Eigen::Vector3d pos) {
+ }
+ 
+ inline void GridMap::setOccupancy(Eigen::Vector3d pos, double occ) {
++  if (outdoor_lidar_) return;
+   if (occ != 1 && occ != 0) {
+     cout << "occ value error!" << endl;
+     return;
+@@ -352,6 +368,7 @@ inline int GridMap::getOccupancy(Eigen::Vector3d pos) {
+ 
+   Eigen::Vector3i id;
+   posToIndex(pos, id);
++  if (outdoor_lidar_) return getOccupancy(id);
+ 
+   const int adr = toAddress(id);
+   return md_.occupancy_buffer_[adr] > mp_.min_occupancy_log_ || lidarOccupied(adr) ? 1 : 0;
+@@ -362,11 +379,16 @@ inline int GridMap::getInflateOccupancy(Eigen::Vector3d pos) {
+ 
+   Eigen::Vector3i id;
+   posToIndex(pos, id);
++  if (outdoor_lidar_) return outdoor_map_.inflated(outdoorCell(id)) ? 1 : 0;
+ 
+   return int(md_.occupancy_buffer_inflate_[toAddress(id)]);
+ }
+ 
+ inline int GridMap::getOccupancy(Eigen::Vector3i id) {
++  if (outdoor_lidar_) {
++    const int evidence = outdoor_map_.evidence(outdoorCell(id));
++    return evidence == 0 ? -1 : (evidence > 1 ? 1 : 0);
++  }
+   if (id(0) < 0 || id(0) >= mp_.map_voxel_num_(0) || id(1) < 0 || id(1) >= mp_.map_voxel_num_(1) ||
+       id(2) < 0 || id(2) >= mp_.map_voxel_num_(2))
+     return -1;
+diff --git a/src/planner/plan_env/include/plan_env/outdoor_lidar.h b/src/planner/plan_env/include/plan_env/outdoor_lidar.h
+new file mode 100644
+index 0000000..4b785fe
+--- /dev/null
++++ b/src/planner/plan_env/include/plan_env/outdoor_lidar.h
+@@ -0,0 +1,136 @@
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <limits>
++#include <vector>
++
++namespace outdoor_lidar {
++
++using Cell = std::array<int, 3>;
++using XYZ = std::array<double, 3>;
++
++// Check in the sensor FLU frame before applying its measured orientation.
++inline bool validRay(double x, double y, double z) {
++  const double range = std::sqrt(x*x + y*y + z*z);
++  if (!std::isfinite(range) || range < 0.14999 || range > 70.05) return false;
++  const double elevation = z / range;
++  // sin(-53 deg), sin(+8 deg), including float32 rounding at the limits.
++  return elevation >= -0.79863561 && elevation <= 0.13917321;
++}
++
++// Absolute grid indices, inclusive bounds. Storage is proportional to the
++// local update volume only. A pending scan never mutates the committed map.
++class Window {
++ public:
++  void begin(const Cell& lo, const Cell& hi) {
++    lo_ = lo;
++    hi_ = hi;
++    nz_ = hi[2] - lo[2] + 1;
++    stride_ = (hi[1] - lo[1] + 1) * nz_;
++    cells_.assign((hi[0] - lo[0] + 1) * stride_, 0);
++    inflated_.assign(cells_.size(), 0);
++    observed_ = false;
++  }
++
++  bool observed() const { return observed_; }
++  int evidence(const Cell& p) const { return contains(p) ? cells_[offset(p)] : 0; }
++  bool inflated(const Cell& p) const {
++    return contains(p) && (p[2] == ceiling_ || inflated_[offset(p)]);
++  }
++
++  // DDA from sensor to the actual return. Coordinates are in voxel units.
++  // Simultaneous face crossings advance together, so a zero-length corner
++  // touch cannot clear an adjacent voxel. A clipped endpoint is never a hit.
++  void trace(const XYZ& sensor, const XYZ& ray, double limit, bool hit) {
++    Cell cell, step;
++    XYZ next, interval;
++    for (int d = 0; d < 3; ++d) {
++      cell[d] = static_cast<int>(std::floor(sensor[d]));
++      step[d] = (ray[d] > 0.) - (ray[d] < 0.);
++      if (step[d]) {
++        next[d] = (cell[d] + (step[d] > 0) - sensor[d]) / ray[d];
++        interval[d] = 1. / std::abs(ray[d]);
++      } else {
++        next[d] = interval[d] = std::numeric_limits<double>::infinity();
++      }
++    }
++    if (!contains(cell)) return;
++    int cursor = offset(cell);
++    const Cell stride{{step[0] * stride_, step[1] * nz_, step[2]}};
++    Cell left;
++    for (int d = 0; d < 3; ++d)
++      left[d] = step[d] > 0 ? hi_[d] - cell[d] : cell[d] - lo_[d];
++    double t = 0.;
++    while (t < limit) {
++      const double boundary = std::min(next[0], std::min(next[1], next[2]));
++      if (std::min(boundary, limit) > t + 1e-12) {
++        auto& mark = cells_[cursor];
++        mark = std::max<std::uint8_t>(mark, 1);
++        observed_ = true;
++      }
++      if (boundary >= limit) break;
++      for (int d = 0; d < 3; ++d) {
++        if (next[d] <= boundary + 1e-12) {
++          if (--left[d] < 0) return;  // ray exits the convex local window
++          cursor += stride[d];
++          next[d] += interval[d];
++        }
++      }
++      t = boundary;
++    }
++    if (!hit || limit < 1.) return;
++    for (int d = 0; d < 3; ++d)
++      cell[d] = static_cast<int>(std::floor(sensor[d] + ray[d]));
++    if (contains(cell)) {
++      cells_[offset(cell)] = 2;
++      observed_ = true;
++    }
++  }
++
++  // Per-scan marks are 0 untouched, 1 traversed, 2 hit. Convert in place
++  // to persistent evidence: 0 unknown, 1 observed clear, 2..4 occupied.
++  void finish(const Window& previous, int radius, int ceiling, bool fresh) {
++    ceiling_ = ceiling;
++    const bool aligned = lo_ == previous.lo_ && hi_ == previous.hi_;
++    for (int x = lo_[0]; x <= hi_[0]; ++x) {
++      for (int y = lo_[1]; y <= hi_[1]; ++y) {
++        int cursor = offset({{x, y, lo_[2]}});
++        for (int z = lo_[2]; z <= hi_[2]; ++z, ++cursor) {
++          auto& mark = cells_[cursor];
++          int before = aligned ? previous.cells_[cursor] : previous.evidence({{x, y, z}});
++          if (!fresh && before == 1) before = 0;  // no stale free-space after a dropout
++          if (mark == 2) mark = 4;
++          else if (mark == 1) mark = std::max(1, before - 1);
++          else mark = before;
++          if (mark > 1) inflate(x, y, z, radius);
++        }
++      }
++    }
++  }
++
++ private:
++  Cell lo_{{0, 0, 0}}, hi_{{-1, -1, -1}};
++  int nz_ = 0, stride_ = 0, ceiling_ = -1;
++  bool observed_ = false;
++  std::vector<std::uint8_t> cells_, inflated_;
++
++  bool contains(const Cell& p) const {
++    return p[0] >= lo_[0] && p[0] <= hi_[0] && p[1] >= lo_[1] &&
++           p[1] <= hi_[1] && p[2] >= lo_[2] && p[2] <= hi_[2];
++  }
++  int offset(const Cell& p) const {
++    return (p[0] - lo_[0]) * stride_ + (p[1] - lo_[1]) * nz_ + p[2] - lo_[2];
++  }
++  void inflate(int x, int y, int z, int radius) {
++    const int z0 = std::max(lo_[2], z - radius);
++    const int count = std::min(hi_[2], z + radius) - z0 + 1;
++    for (int a = std::max(lo_[0], x - radius); a <= std::min(hi_[0], x + radius); ++a)
++      for (int b = std::max(lo_[1], y - radius); b <= std::min(hi_[1], y + radius); ++b)
++        std::fill_n(inflated_.begin() + offset({{a, b, z0}}), count, 1);
++  }
++};
++
++}  // namespace outdoor_lidar
+diff --git a/src/planner/plan_env/src/grid_map.cpp b/src/planner/plan_env/src/grid_map.cpp
+index e07ffaf..0e75dae 100644
+--- a/src/planner/plan_env/src/grid_map.cpp
++++ b/src/planner/plan_env/src/grid_map.cpp
+@@ -52,6 +52,26 @@ void GridMap::initMap(ros::NodeHandle &nh)
+   node_.param("grid_map/local_map_margin", mp_.local_map_margin_, 1);
+   node_.param("grid_map/ground_height", mp_.ground_height_, 1.0);
+ 
++  node_.param("grid_map/airsim_lidar", use_lidar_, false);
++  node_.param("grid_map/outdoor_lidar", outdoor_lidar_, false);
++  bool enable_independent_cloud = true;
++  node_.param("grid_map/enable_independent_cloud", enable_independent_cloud, !outdoor_lidar_);
++  if (outdoor_lidar_) {
++    if (!use_lidar_ || enable_independent_cloud || mp_.pose_type_ != POSE_STAMPED ||
++        mp_.frame_id_ != "map" || !(mp_.max_ray_length_ > 0.0 && mp_.max_ray_length_ <= 7.5))
++      throw std::runtime_error("outdoor_lidar requires synchronized AirSim lidar in the managed map");
++    const double r = mp_.resolution_;
++    if (!(r > 0.0 && std::isfinite(r) && x_size > 0.0 && y_size > 0.0 && z_size > 0.0 &&
++          std::ceil(x_size/r) * std::ceil(y_size/r) * std::ceil(z_size/r) <=
++              std::numeric_limits<int>::max() &&
++          mp_.local_update_range_.allFinite() && mp_.local_update_range_.minCoeff() > 0.0 &&
++          (std::max(x_size, std::max(y_size, z_size)) + mp_.local_update_range_.maxCoeff() + 70.05) / r <
++              std::numeric_limits<int>::max() &&
++          mp_.obstacles_inflation_ >= 0.0 && mp_.obstacles_inflation_ <= mp_.local_update_range_.minCoeff() &&
++          std::isfinite(mp_.ground_height_) && std::isfinite(mp_.virtual_ceil_height_)))
++      throw std::runtime_error("invalid outdoor grid geometry");
++  }
++
+   mp_.resolution_inv_ = 1 / mp_.resolution_;
+   mp_.map_origin_ = Eigen::Vector3d(-x_size / 2.0, -y_size / 2.0, mp_.ground_height_);
+   mp_.map_size_ = Eigen::Vector3d(x_size, y_size, z_size);
+@@ -79,48 +99,48 @@ void GridMap::initMap(ros::NodeHandle &nh)
+ 
+   int buffer_size = mp_.map_voxel_num_(0) * mp_.map_voxel_num_(1) * mp_.map_voxel_num_(2);
+ 
+-  md_.occupancy_buffer_ = vector<double>(buffer_size, mp_.clamp_min_log_ - mp_.unknown_flag_);
+-  md_.occupancy_buffer_inflate_ = vector<char>(buffer_size, 0);
++  if (!outdoor_lidar_) {
++    md_.occupancy_buffer_ = vector<double>(buffer_size, mp_.clamp_min_log_ - mp_.unknown_flag_);
++    md_.occupancy_buffer_inflate_ = vector<char>(buffer_size, 0);
+ 
+-  md_.count_hit_and_miss_ = vector<short>(buffer_size, 0);
+-  md_.count_hit_ = vector<short>(buffer_size, 0);
+-  md_.flag_rayend_ = vector<char>(buffer_size, -1);
+-  md_.flag_traverse_ = vector<char>(buffer_size, -1);
++    md_.count_hit_and_miss_ = vector<short>(buffer_size, 0);
++    md_.count_hit_ = vector<short>(buffer_size, 0);
++    md_.flag_rayend_ = vector<char>(buffer_size, -1);
++    md_.flag_traverse_ = vector<char>(buffer_size, -1);
+ 
+-  md_.raycast_num_ = 0;
++    md_.raycast_num_ = 0;
+ 
+-  md_.proj_points_.resize(640 * 480 / mp_.skip_pixel_ / mp_.skip_pixel_);
+-  md_.proj_points_cnt = 0;
+-  md_.cam2body_ << 0.0, 0.0, 1.0, 0.0,
+-      -1.0, 0.0, 0.0, 0.0,
+-      0.0, -1.0, 0.0, -0.02,
+-      0.0, 0.0, 0.0, 1.0;
++    md_.proj_points_.resize(640 * 480 / mp_.skip_pixel_ / mp_.skip_pixel_);
++    md_.proj_points_cnt = 0;
++    md_.cam2body_ << 0.0, 0.0, 1.0, 0.0,
++        -1.0, 0.0, 0.0, 0.0,
++        0.0, -1.0, 0.0, -0.02,
++        0.0, 0.0, 0.0, 1.0;
+ 
+-  /* init callback */
++    /* init callback */
+ 
+-  depth_sub_.reset(new message_filters::Subscriber<sensor_msgs::Image>(node_, "/grid_map/depth", 50));
++    depth_sub_.reset(new message_filters::Subscriber<sensor_msgs::Image>(node_, "/grid_map/depth", 50));
+ 
+-  if (mp_.pose_type_ == POSE_STAMPED)
+-  {
+-    pose_sub_.reset(
+-        new message_filters::Subscriber<geometry_msgs::PoseStamped>(node_, "/grid_map/pose", 25));
++    if (mp_.pose_type_ == POSE_STAMPED)
++    {
++      pose_sub_.reset(
++          new message_filters::Subscriber<geometry_msgs::PoseStamped>(node_, "/grid_map/pose", 25));
+ 
+-    sync_image_pose_.reset(new message_filters::Synchronizer<SyncPolicyImagePose>(
+-        SyncPolicyImagePose(100), *depth_sub_, *pose_sub_));
+-    sync_image_pose_->registerCallback(boost::bind(&GridMap::depthPoseCallback, this, _1, _2));
+-  }
+-  else if (mp_.pose_type_ == ODOMETRY)
+-  {
+-    odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(node_, "/grid_map/odom", 100));
++      sync_image_pose_.reset(new message_filters::Synchronizer<SyncPolicyImagePose>(
++          SyncPolicyImagePose(100), *depth_sub_, *pose_sub_));
++      sync_image_pose_->registerCallback(boost::bind(&GridMap::depthPoseCallback, this, _1, _2));
++    }
++    else if (mp_.pose_type_ == ODOMETRY)
++    {
++      odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(node_, "/grid_map/odom", 100));
+ 
+-    sync_image_odom_.reset(new message_filters::Synchronizer<SyncPolicyImageOdom>(
+-        SyncPolicyImageOdom(100), *depth_sub_, *odom_sub_));
+-    sync_image_odom_->registerCallback(boost::bind(&GridMap::depthOdomCallback, this, _1, _2));
++      sync_image_odom_.reset(new message_filters::Synchronizer<SyncPolicyImageOdom>(
++          SyncPolicyImageOdom(100), *depth_sub_, *odom_sub_));
++      sync_image_odom_->registerCallback(boost::bind(&GridMap::depthOdomCallback, this, _1, _2));
++    }
+   }
+ 
+   // Independent clouds use world coordinates and must be explicitly selected.
+-  bool enable_independent_cloud = true;
+-  node_.param("grid_map/enable_independent_cloud", enable_independent_cloud, true);
+   if (enable_independent_cloud) {
+   // use odometry and point cloud
+   indep_cloud_sub_ =
+@@ -130,12 +150,11 @@ void GridMap::initMap(ros::NodeHandle &nh)
+ 
+   }
+ 
+-  node_.param("grid_map/airsim_lidar", use_lidar_, false);
+   if (use_lidar_) {
+-    if (enable_independent_cloud || mp_.pose_type_ != POSE_STAMPED ||
+-        mp_.frame_id_ != "map" || !(mp_.max_ray_length_ > 0.0 && mp_.max_ray_length_ <= 4.5))
++    if (!outdoor_lidar_ && (enable_independent_cloud || mp_.pose_type_ != POSE_STAMPED ||
++        mp_.frame_id_ != "map" || !(mp_.max_ray_length_ > 0.0 && mp_.max_ray_length_ <= 4.5)))
+       throw std::runtime_error("AirSim lidar requires the managed local depth/pose map");
+-    lidar_evidence_.resize(buffer_size, 0);
++    if (!outdoor_lidar_) lidar_evidence_.resize(buffer_size, 0);
+     lidar_sub_.reset(new message_filters::Subscriber<sensor_msgs::PointCloud2>(
+         node_, "/airsim/lidar/points", 3));
+     lidar_pose_sub_.reset(new message_filters::Subscriber<geometry_msgs::PoseStamped>(
+@@ -143,10 +162,11 @@ void GridMap::initMap(ros::NodeHandle &nh)
+     lidar_sync_.reset(new LidarSync(*lidar_sub_, *lidar_pose_sub_, 5));
+     lidar_sync_->registerCallback(boost::bind(&GridMap::lidarCallback, this, _1, _2));
+     lidar_ack_ = node_.advertise<std_msgs::Header>("/airsim/lidar/fused", 3);
+-    node_.setParam("grid_map/lidar_model", 1);
++    node_.setParam("grid_map/lidar_model", outdoor_lidar_ ? 2 : 1);
+   }
+ 
+-  occ_timer_ = node_.createTimer(ros::Duration(0.05), &GridMap::updateOccupancyCallback, this);
++  if (!outdoor_lidar_)
++    occ_timer_ = node_.createTimer(ros::Duration(0.05), &GridMap::updateOccupancyCallback, this);
+   vis_timer_ = node_.createTimer(ros::Duration(0.05), &GridMap::visCallback, this);
+ 
+   map_pub_ = node_.advertise<sensor_msgs::PointCloud2>("/grid_map/occupancy", 10);
+@@ -184,6 +204,11 @@ void GridMap::resetBuffer()
+ 
+ void GridMap::resetBuffer(Eigen::Vector3d min_pos, Eigen::Vector3d max_pos)
+ {
++  if (outdoor_lidar_) {
++    outdoor_map_ = outdoor_lidar::Window();
++    md_.has_cloud_ = false;
++    return;
++  }
+ 
+   Eigen::Vector3i min_id, max_id;
+   posToIndex(min_pos, min_id);
+@@ -566,11 +591,12 @@ void GridMap::lidarCallback(const sensor_msgs::PointCloud2ConstPtr &cloud,
+   // Packed, little-endian XYZ32 in the sensor's FLU axes. The pose is interpolated
+   // MAVROS odometry in this local map, never the simulator's world pose.
+   const ros::Time stamp = cloud->header.stamp;
++  if (outdoor_lidar_ && stamp > lidar_pending_) md_.has_cloud_ = false;
+   const double age = (ros::Time::now() - stamp).toSec();
+   if (stamp <= lidar_fused_ || stamp <= lidar_pending_ || age < 0.0 || age > 0.35 ||
+       pose->header.stamp != stamp || pose->header.frame_id != mp_.frame_id_ ||
+       cloud->header.frame_id != "airsim_lidar" || cloud->height != 1 ||
+-      cloud->width < 8 || cloud->width > 16384 || cloud->is_bigendian ||
++      cloud->width < 8 || cloud->width > (outdoor_lidar_ ? 65536u : 16384u) || cloud->is_bigendian ||
+       cloud->point_step != 12 || cloud->row_step != cloud->width * 12 ||
+       cloud->data.size() != cloud->row_step || cloud->fields.size() != 3) return;
+   for (size_t i = 0; i < 3; ++i) {
+@@ -591,12 +617,65 @@ void GridMap::lidarCallback(const sensor_msgs::PointCloud2ConstPtr &cloud,
+     float xyz[3];
+     std::memcpy(xyz, &cloud->data[i * 12], sizeof(xyz));
+     const Eigen::Vector3d ray(xyz[0], xyz[1], xyz[2]);
+-    if (!ray.allFinite() || ray.squaredNorm() < 0.0025 || ray.norm() > 100.01) return;
++    if (outdoor_lidar_) {
++      if (!outdoor_lidar::validRay(xyz[0], xyz[1], xyz[2])) return;
++    } else if (!ray.allFinite() || ray.squaredNorm() < 0.0025 || ray.norm() > 100.01) return;
+     rays.push_back(axes * ray);
+   }
+   lidar_rays_.swap(rays);
+   lidar_origin_ = origin;
+   lidar_pending_ = stamp;
++  if (outdoor_lidar_) updateOutdoorLidar(rotation.normalized());
++}
++
++void GridMap::updateOutdoorLidar(const Eigen::Quaterniond& rotation)
++{
++  // The exact-time pair drives fusion directly in the planner's ros::spin().
++  // The committed map remains untouched if this scan expires during processing.
++  if (lidar_pending_ <= lidar_fused_ || lidar_rays_.empty() || !isInMap(lidar_origin_)) return;
++  Eigen::Vector3i lo, hi;
++  posToIndex(lidar_origin_ - mp_.local_update_range_, lo);
++  posToIndex(lidar_origin_ + mp_.local_update_range_, hi);
++  boundIndex(lo);
++  boundIndex(hi);
++  outdoor_next_.begin(outdoorCell(lo), outdoorCell(hi));
++  const Eigen::Vector3d sensor = (lidar_origin_ - mp_.map_origin_) * mp_.resolution_inv_;
++  const outdoor_lidar::XYZ start{{sensor.x(), sensor.y(), sensor.z()}};
++  for (const auto& ray : lidar_rays_) {
++    const double range = ray.norm();
++    const double limit = std::min(1.0, mp_.max_ray_length_ / range);
++    const Eigen::Vector3d delta = ray * mp_.resolution_inv_;
++    const bool hit = range <= mp_.max_ray_length_ && isInMap(Eigen::Vector3d(lidar_origin_ + ray));
++    outdoor_next_.trace(start, {{delta.x(), delta.y(), delta.z()}}, limit, hit);
++  }
++  if (!outdoor_next_.observed()) return;
++  const double previous_age = (ros::Time::now() - lidar_fused_).toSec();
++  const double wall_age = (ros::WallTime::now() - map_wall_).toSec();
++  const bool fresh = !lidar_fused_.isZero() && !map_wall_.isZero() &&
++                     previous_age >= 0.0 && previous_age < 0.6 && wall_age >= 0.0 && wall_age < 0.6;
++  int ceiling = -1;
++  if (mp_.virtual_ceil_height_ > -0.5 && mp_.virtual_ceil_height_ >= mp_.map_min_boundary_(2) &&
++      mp_.virtual_ceil_height_ < mp_.map_max_boundary_(2))
++    ceiling = std::floor((mp_.virtual_ceil_height_ - mp_.map_origin_(2)) * mp_.resolution_inv_);
++  const int radius = std::ceil(mp_.obstacles_inflation_ * mp_.resolution_inv_);
++  outdoor_next_.finish(outdoor_map_, radius, ceiling, fresh);
++  const double age = (ros::Time::now() - lidar_pending_).toSec();
++  if (age < 0.0 || age > 0.35) return;
++
++  std::swap(outdoor_map_, outdoor_next_);
++  md_.local_bound_min_ = lo;
++  md_.local_bound_max_ = hi;
++  md_.camera_pos_ = lidar_origin_;  // local mapping origin, no synthetic camera observation
++  md_.camera_q_ = rotation;
++  md_.has_odom_ = true;
++  md_.has_cloud_ = true;
++  ++md_.update_num_;
++  lidar_fused_ = lidar_pending_;
++  map_wall_ = ros::WallTime::now();
++  std_msgs::Header ack;
++  ack.stamp = lidar_fused_;
++  ack.frame_id = mp_.frame_id_;
++  lidar_ack_.publish(ack);
+ }
+ 
+ bool GridMap::integrateLidar()
+@@ -776,6 +855,7 @@ void GridMap::clearAndInflateLocalMap()
+ 
+ void GridMap::visCallback(const ros::TimerEvent & /*event*/)
+ {
++  if (outdoor_lidar_ && !inputFresh(0.6)) return;
+ 
+   publishMap();
+   publishMapInflate(true);
+@@ -992,9 +1072,13 @@ void GridMap::publishMap()
+     for (int y = min_cut(1); y <= max_cut(1); ++y)
+       for (int z = min_cut(2); z <= max_cut(2); ++z)
+       {
+-        const int addr = toAddress(x, y, z);
+-        if (md_.occupancy_buffer_[addr] < mp_.min_occupancy_log_ && !lidarOccupied(addr))
+-          continue;
++        if (outdoor_lidar_) {
++          if (outdoor_map_.evidence({{x, y, z}}) <= 1) continue;
++        } else {
++          const int addr = toAddress(x, y, z);
++          if (md_.occupancy_buffer_[addr] < mp_.min_occupancy_log_ && !lidarOccupied(addr))
++            continue;
++        }
+ 
+         Eigen::Vector3d pos;
+         indexToPos(Eigen::Vector3i(x, y, z), pos);
+@@ -1042,7 +1126,8 @@ void GridMap::publishMapInflate(bool all_info)
+     for (int y = min_cut(1); y <= max_cut(1); ++y)
+       for (int z = min_cut(2); z <= max_cut(2); ++z)
+       {
+-        if (md_.occupancy_buffer_inflate_[toAddress(x, y, z)] == 0)
++        if (outdoor_lidar_ ? !outdoor_map_.inflated({{x, y, z}}) :
++            md_.occupancy_buffer_inflate_[toAddress(x, y, z)] == 0)
+           continue;
+ 
+         Eigen::Vector3d pos;
+@@ -1108,7 +1193,7 @@ void GridMap::publishUnknown()
+   unknown_pub_.publish(cloud_msg);
+ }
+ 
+-bool GridMap::odomValid() { return md_.has_odom_; }
++bool GridMap::odomValid() { return md_.has_odom_ && (!outdoor_lidar_ || inputFresh(0.6)); }
+ 
+ bool GridMap::hasDepthObservation() { return md_.has_first_depth_; }
+ 
