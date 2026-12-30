@@ -202,31 +202,44 @@ diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_m
        const double elapsed = (ros::WallTime::now() - begin).toSec();
        // GoalStatus carries mission, planner epoch and goal. The gateway only
        // forwards original Bspline messages. Timing does not grant authority.
-@@ -789,12 +805,32 @@
+@@ -789,12 +805,45 @@
        GridMap::WitnessCheckpoint witness;
        if (managed_ && require_known_space_)
        {
 +        const auto guard_begin = guide.expanded ? ros::SteadyTime::now() : ros::SteadyTime();
 +        const auto log_guard = [&](const char *reason, std::uint64_t scan_ns) {
++          const char *state = (!guide_scan_ns || !scan_ns) ? "unavailable" :
++                              (guide_scan_ns == scan_ns ? "same" : "changed");
 +          ROS_INFO_STREAM("E2 guide guard goal=" << managed_goal_ << " attempt=" << attempt_
 +                          << " session=" << managed_session_ << " scan_ns=" << guide_scan_ns
-+                          << " guard_scan_ns=" << scan_ns << " result=" << reason
++                          << " guard_scan_ns=" << scan_ns << " guard_scan_state=" << state
++                          << " result=" << reason
 +                          << " guard_ms=" << (ros::SteadyTime::now() - guard_begin).toSec() * 1000.
 +                          << " guarded_total_ms=" << (ros::WallTime::now() - begin).toSec() * 1000.);
 +        };
          if (const char *reason = managedSpaceViolation(0., true, odom_pos_))
          {
-+          if (guide.expanded) log_guard(reason, planner_manager_->grid_map_->witnessCheckpoint().scan_ns);
            managedStop("FAILED", reason, false);
++          if (guide.expanded) log_guard(reason, planner_manager_->grid_map_->witnessCheckpoint().scan_ns);
            return false;
          }
          witness = planner_manager_->grid_map_->witnessCheckpoint();
 +        if (guide.expanded)
 +        {
++          const auto stale_guard = [&]() {
++            const double elapsed = (ros::WallTime::now() - begin).toSec();
++            return !managedMapReady() || elapsed < 0.0 || elapsed > 0.25 ||
++                   (!splice_stamp_.isZero() && (ros::Time::now() - splice_stamp_).toSec() > 0.25);
++          };
++          // No new diagnostic may defer revocation or hide time spent logging.
++          if (stale_guard())
++          {
++            managedStop("FAILED", "stale_rolling_solve", false);
++            log_guard("stale_rolling_solve", witness.scan_ns);
++            return false;
++          }
 +          log_guard("clear", witness.scan_ns);
-+          const double elapsed = (ros::WallTime::now() - begin).toSec();
-+          if (!managedMapReady() || elapsed < 0.0 || elapsed > 0.25 ||
-+              (!splice_stamp_.isZero() && (ros::Time::now() - splice_stamp_).toSec() > 0.25))
++          if (stale_guard())
 +          {
 +            managedStop("FAILED", "stale_rolling_solve", false);
 +            return false;

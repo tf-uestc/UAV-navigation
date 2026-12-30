@@ -103,6 +103,22 @@ def unbound_neighbour(folder, fourth, tmp):
 
 
 class Scope(unittest.TestCase):
+    def test_guard_revokes_before_observing_or_logging(self):
+        rows = EXTENT.read_text(encoding="utf8").split("diff --git ")[2].splitlines()
+        code = "\n".join(s[1:] for s in rows if s.startswith((" ", "+")))
+        violation = code.split("if (const char *reason = managedSpaceViolation(0., true, odom_pos_))", 1)[1]
+        self.assertRegex(violation, r'^\s*\{\s*managedStop\("FAILED", reason, false\);')
+        self.assertLess(violation.index("managedStop("), violation.index("witnessCheckpoint()"))
+        self.assertLess(violation.index("managedStop("), violation.index("log_guard(reason"))
+        before, after = violation.split('log_guard("clear", witness.scan_ns);')
+        self.assertRegex(before, r'if \(stale_guard\(\)\)\s*\{\s*managedStop\(')
+        self.assertLess(before.index('managedStop("FAILED", "stale_rolling_solve"'),
+                        before.index('log_guard("stale_rolling_solve"'))
+        self.assertRegex(after, r'^\s*if \(stale_guard\(\)\)\s*\{\s*managedStop\(')
+        self.assertIn("guard_scan_state=", code)
+        self.assertIn('(!guide_scan_ns || !scan_ns) ? "unavailable"', code)
+        self.assertIn('guide_scan_ns == scan_ns ? "same" : "changed"', code)
+
     def test_only_two_native_files_and_no_new_authority(self):
         pieces = EXTENT.read_text(encoding="utf8").split("diff --git ")[1:]
         self.assertEqual([s.splitlines()[0].split(" b/")[1] for s in pieces], [HEADER, FSM])
