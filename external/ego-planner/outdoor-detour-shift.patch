@@ -1,0 +1,427 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+--- a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
++++ b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+@@ -31,7 +31,9 @@
+   int bend_tested = 0, bend_feasible = 0;
+   double exit_slope = 0., exit_offset = 0., through_m = 0.;
+   double y = 0., vy = 0., drift = 0.;
+-  bool bent = false, parallel = false;
++  bool bent = false, parallel = false, shifted = false;
++  int shift_tested = 0, shift_feasible = 0;
++  const char *shift_reject = nullptr;
+   int parallel_tested = 0, parallel_feasible = 0;
+   double side_floor = 0., side_limit = 0., pin_min = 0., inward_m = 0.;
+   const char *parallel_reject = nullptr;
+@@ -65,16 +67,41 @@
+ {
+   V origin, anchor;
+   double h, trigger = std::numeric_limits<double>::infinity();
++  double tracking = 0.;
+ 
+   bool admit(const V &point, double t)
+   {
+     if (t > trigger+.15) return true;
+     const double dist = (point-anchor).norm(), progress = (point-origin).norm();
+-    if (!std::isfinite(dist) || !std::isfinite(progress) || dist > h-.04) return false;
++    if (!std::isfinite(dist) || !std::isfinite(progress) || dist + tracking > h-.04) return false;
+     if (earlier(progress,dist,h) || progress >= 1.20) trigger = std::min(trigger,t);
+     return true;
+   }
+ };
++
++// The original 3-D leg never moves with a local reference. Distance
++// from its finite segment bounds every new candidate and its continuation.
++template<class V> bool withinLeg(const V &p, const V &a, const V &b, double radius)
++{
++  const V v = b-a;
++  const double scale = v.dot(v);
++  if (!(scale > 0.) || !std::isfinite(scale) || !(radius > 0.)) return false;
++  const double u = (p-a).dot(v)/scale;
++  // Endpoints evaluated by minSnap can overshoot by a few ulps.
++  // Bound roundoff in the dimensionless projection, not in map cells.
++  constexpr double tol = 32.*std::numeric_limits<double>::epsilon();
++  return u >= -tol && u <= 1.+tol && (p-(a+v*u)).norm() <= radius+1.e-8;
++}
++
++// The reference is only a proposal. Even on success it cannot be installed
++// in the manager until the exact pre-authorized splice has been published.
++template<class State, class Same, class Publish>
++bool commitReference(State &active, State &candidate, Same same, Publish publish)
++{
++  if (!same() || !publish() || !same()) return false;
++  active = candidate;
++  return true;
++}
+ 
+ // read(p) returns -1 outside, 0 unknown, 1 measured free, 2 inflated.
+ // Only the native nonterminal local target and tangent can change. Neither a
+@@ -197,10 +224,38 @@
+                           std::abs(y)-stopping >= 2.*r && v.dot(axis) >= 0. &&
+                           remaining > h + 2.*brake && remaining > last + 2.*r + brake &&
+                           h + 1e-8 >= leg.horizon;
+-  int end_pass = 0, parallel_first = 0, parallel_last = 0;
++  // Only consider a native reference change after all normal passes.
++  // It cannot move the mission axis, waive the incoming anchor test,
++  // lengthen a shortened prefix or select through an unmeasured gap.
++  const auto observedLeg = [&]() {
++    const V axis3 = (goal-origin) / span;
++    const double start = std::max(0.,(p-origin).dot(axis));
++    const double finish = std::min(span,(p-origin).dot(axis)+extent);
++    const double samples = (finish-start)*axis3.norm()/step;
++    if (!(samples > 0. && samples <= 1024.)) return false;
++    const int steps = static_cast<int>(std::ceil(samples));
++    for (int j=0; j<=steps; ++j)
++    {
++      if (j%32==0 && stale()) return false;
++      if (read(origin+axis3*(start+(finish-start)*j/steps))==2) return true;
++    }
++    return false;
++  };
++  const bool shift_ok = axis_hit && std::abs(y) >= 2.*r && side*drift >= r &&
++                        stopping <= 2.*r && std::abs(y)-stopping >= 2.*r &&
++                        v.dot(axis) >= 0. && remaining > h + 2.*brake &&
++                        remaining > last + 2.*r + brake && h + 1e-8 >= leg.horizon &&
++                        withinLeg(p,origin,goal,1.5*h) &&
++                        projection_anchor && (p-*projection_anchor).norm() <= h && observedLeg();
++  const double shift_max = std::min(1.5*h-r, std::abs(y)+.55*h);
++  const double shift_want = std::min(shift_max, std::abs(y)+
++                                    std::min(1., .25*h/leg.vmax)*outward);
++  const double shift_pin = std::max(std::abs(y)-r,shift_want-.5*r);
++  int end_pass = 0, parallel_first = 0, parallel_last = 0, shift_first = 0;
+   double parallel_best = std::numeric_limits<double>::infinity();
+   for (int serial = 1; serial <= limit || serial <= end_pass || serial <= parallel_last; ++serial)
+   {
++    const bool shifted = shift_first && serial >= shift_first;
+     const bool parallel = parallel_first && serial >= parallel_first;
+     const bool bend = serial > limit && !parallel;
+     const int k = parallel ? serial - parallel_first + 1 :
+@@ -213,8 +268,8 @@
+       const double offset = sign * k * r, dy = offset - y;
+       if (std::abs(preferred) > r && preferred * offset < 0.) continue;
+       if (bend && (sign * y < 2.*r || sign * dy < r || sign * drift < r)) continue;
+-      if (parallel && (sign * y < 2.*r || sign * offset + 1e-8 < pin_min ||
+-                       std::abs(offset) > maximum + 1e-8)) continue;
++      if (parallel && (sign * y < 2.*r || sign * offset + 1e-8 < (shifted ? shift_pin : pin_min) ||
++                       std::abs(offset) > (shifted ? shift_max : maximum) + 1e-8)) continue;
+       if (outer && !parallel && (sign * y < -0.5*r || sign * drift < -0.5*r ||
+                     sign * dy < -0.5*r)) continue;
+       if (std::abs(dy) >= h) continue;
+@@ -234,9 +289,11 @@
+       if (bend) pin_velocity = direction * (speed / direction.norm());
+       ++out.tested;
+       if (bend) ++out.bend_tested;
+-      if (parallel) ++out.parallel_tested;
++      if (shifted) ++out.shift_tested;
++      else if (parallel) ++out.parallel_tested;
+       if (outer) ++out.outer_tested;
+-      const char *&first = parallel ? out.parallel_reject :
++      const char *&first = shifted ? out.shift_reject :
++                           parallel ? out.parallel_reject :
+                            outer ? out.outer_reject : out.inner_reject;
+       auto reject = [&](const char *reason) {
+         if (!first) first = reason;
+@@ -249,6 +306,7 @@
+       auto clear = [&](const V &x) {
+         if (!x.allFinite() || std::abs(x.z()) > 3.5 ||
+             (x - goal).dot(axis) > 1e-8) return reject("bounds");
++        if (shifted && !withinLeg(x,origin,goal,1.5*h)) return reject("absolute_leg");
+         const int cell = read(x);
+         if (cell != 1)
+           return reject(cell == 2 ? "inflated" : cell == 0 ? "unknown" : "outside");
+@@ -272,7 +330,9 @@
+         if (!clear(x) || !clear(end)) return false;
+         auto curve = seed(x, u, acc, end, vel, t);
+         const bool screen_anchor = parallel && (x-p).norm() < 1e-8;
+-        Projection<V> projection{p, projection_anchor ? *projection_anchor : center, leg.horizon};
++        const V anchor = shifted ? p : (projection_anchor ? *projection_anchor : center);
++        Projection<V> projection{p, anchor, leg.horizon};
++        if (shifted) projection.tracking = .20;
+         if (screen_anchor && !projection.admit(x, 0.)) return reject("parallel_anchor");
+         const int steps = static_cast<int>(std::ceil(t / 0.01));
+         const double finish = (end - p).dot(axis);
+@@ -289,7 +349,7 @@
+             if (s < previous - 1e-8 || s > finish + 1e-8) return reject("axis_reversal");
+             if (parallel)
+             {
+-              if (sign*side < floor_y-1e-8 || sign*side > .95*h+1e-8)
++              if (sign*side < floor_y-1e-8 || sign*side > (shifted ? 1.5 : .95)*h+1e-8)
+                 return reject("parallel_bounds");
+               if (sign*side < peak - (std::abs(y) - floor_y) - 1e-8)
+                 return reject("parallel_return");
+@@ -334,16 +394,23 @@
+       ++out.feasible;
+       if (outer) ++out.outer_feasible;
+       if (bend) ++out.bend_feasible;
+-      if (parallel) ++out.parallel_feasible;
++      if (shifted) ++out.shift_feasible;
++      else if (parallel) ++out.parallel_feasible;
+       const double cost = (bend ? std::abs(offset - (y + v.dot(normal))) + r*slope : std::abs(offset - preferred)) + 0.2 * std::abs(offset)
+                         - 1.5 * width * r - (preferred == 0. ? 0. : 0.1 * advance)
+                         - r * room[sign > 0] / ((n + 1) * count);
+-      const double continuity = std::abs(std::abs(offset) - wanted) - r*width;
++      const double continuity = std::abs(std::abs(offset) - (shifted ? shift_want : wanted)) - r*width;
+       if (parallel ? continuity < parallel_best-1e-7 : cost < best-1e-7)
+       {
+         if (parallel) parallel_best = continuity;
+         else best = cost;
+         out.parallel = parallel;
++        out.shifted = shifted;
++        if (shifted)
++        {
++          out.side_limit = 1.5*h;
++          out.pin_min = shift_pin;
++        }
+         best_offset = offset;
+         best_clearance = width * r;
+         choice = q;
+@@ -401,6 +468,21 @@
+       out.pin_min = pin_min;
+       out.inward_m = stopping;
+     }
++    if (!shifted && serial == std::max(std::max(limit,end_pass),parallel_last) &&
++        shift_ok && !tied && !out.bent && !out.parallel &&
++        (!out.feasible || side*best_offset+1e-8 < shift_pin))
++    {
++      if (stale()) return out;
++      if (!out.expanded)
++        out.inner_ms = std::chrono::duration<double, std::milli>(
++            std::chrono::steady_clock::now() - start).count();
++      out.expanded = true;
++      shift_first = parallel_first = serial+1;
++      parallel_last = serial + static_cast<int>(std::floor((shift_max+1e-8)/r));
++      out.outer_radius = std::max(out.outer_radius, (parallel_last-serial)*r);
++      out.side_floor = floor_y;
++      out.inward_m = stopping;
++    }
+   }
+   if (out.expanded && !out.outer_tested) out.outer_reject = "direction_or_reserve";
+   if (stale()) return out;
+@@ -413,7 +495,7 @@
+   tangent = choice_velocity;
+   out.offset = best_offset;
+   out.clearance = best_clearance;
+-  out.reason = out.parallel ? "parallel_ribbon" : out.bent ? "curved_ribbon" : out.expanded ? "expanded_ribbon" : "inflated_ahead";
++  out.reason = out.shifted ? "shifted_ribbon" : out.parallel ? "parallel_ribbon" : out.bent ? "curved_ribbon" : out.expanded ? "expanded_ribbon" : "inflated_ahead";
+   out.selected = true;
+   return out;
+ }
+diff --git a/src/planner/plan_manage/include/plan_manage/planner_manager.h b/src/planner/plan_manage/include/plan_manage/planner_manager.h
+--- a/src/planner/plan_manage/include/plan_manage/planner_manager.h
++++ b/src/planner/plan_manage/include/plan_manage/planner_manager.h
+@@ -33,7 +33,8 @@
+     bool planGlobalTraj(const Eigen::Vector3d &start_pos, const Eigen::Vector3d &start_vel, const Eigen::Vector3d &start_acc,
+                         const Eigen::Vector3d &end_pos, const Eigen::Vector3d &end_vel, const Eigen::Vector3d &end_acc);
+     bool planGlobalTrajWaypoints(const Eigen::Vector3d &start_pos, const Eigen::Vector3d &start_vel, const Eigen::Vector3d &start_acc,
+-                                 const std::vector<Eigen::Vector3d> &waypoints, const Eigen::Vector3d &end_vel, const Eigen::Vector3d &end_acc);
++                                 const std::vector<Eigen::Vector3d> &waypoints, const Eigen::Vector3d &end_vel, const Eigen::Vector3d &end_acc,
++                                 GlobalTrajData *candidate = nullptr);
+ 
+     void initPlanModules(ros::NodeHandle &nh, PlanningVisualization::Ptr vis = NULL);
+ 
+diff --git a/src/planner/plan_manage/src/planner_manager.cpp b/src/planner/plan_manage/src/planner_manager.cpp
+--- a/src/planner/plan_manage/src/planner_manager.cpp
++++ b/src/planner/plan_manage/src/planner_manager.cpp
+@@ -343,7 +343,8 @@
+   }
+ 
+   bool EGOPlannerManager::planGlobalTrajWaypoints(const Eigen::Vector3d &start_pos, const Eigen::Vector3d &start_vel, const Eigen::Vector3d &start_acc,
+-                                                  const std::vector<Eigen::Vector3d> &waypoints, const Eigen::Vector3d &end_vel, const Eigen::Vector3d &end_acc)
++                                                  const std::vector<Eigen::Vector3d> &waypoints, const Eigen::Vector3d &end_vel, const Eigen::Vector3d &end_acc,
++                                                  GlobalTrajData *candidate)
+   {
+ 
+     // generate global reference trajectory
+@@ -417,7 +418,10 @@
+       return false;
+ 
+     auto time_now = ros::Time::now();
+-    global_data_.setGlobalTraj(gl_traj, time_now);
++    // Optional private candidate. No state or progress change until the
++    // independently checked native local spline has been published.
++    if (candidate) candidate->setGlobalTraj(gl_traj, time_now);
++    else global_data_.setGlobalTraj(gl_traj, time_now);
+ 
+     return true;
+   }
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -698,6 +698,8 @@
+   {
+ 
+     const ros::WallTime begin = ros::WallTime::now();
++    const double entry_progress = smooth_ && managed_ && require_known_space_
++                                ? planner_manager_->global_data_.last_progress_time_ : 0.;
+     if (!getLocalTarget())
+     {
+       managedStop("FAILED", "invalid_local_target", false);
+@@ -706,6 +708,11 @@
+ 
+     const bool polynomial = have_new_target_ || flag_use_poly_init;
+     outdoor_detour::Report guide;
++    GlobalTrajData proposed_reference;
++    const auto owner_session = managed_session_, owner_mission = managed_mission_;
++    const auto owner_goal = managed_goal_;
++    const auto owner_splice = splice_stamp_;
++    const auto owner_attempt = attempt_;
+     double guide_ms = 0.;
+     std::uint64_t guide_scan_ns = 0;
+     const auto guideDetails = [&]() {
+@@ -727,7 +734,10 @@
+              << " parallel_selected=" << (guide.parallel && guide.selected)
+              << " parallel_first_reject=" << (guide.parallel_reject ? guide.parallel_reject : "none")
+              << " pin_min_m=" << guide.pin_min << " inward_stop_m=" << guide.inward_m
+-             << " side_floor_m=" << guide.side_floor << " side_limit_m=" << guide.side_limit;
++             << " side_floor_m=" << guide.side_floor << " side_limit_m=" << guide.side_limit
++             << " shift_probes=" << guide.shift_tested << " shift_feasible=" << guide.shift_feasible
++             << " shift_selected=" << (guide.shifted && guide.selected) << " shift_first_reject="
++             << (guide.shift_reject ? guide.shift_reject : "none");
+       return detail.str();
+     };
+     ros::SteadyTime solve_begin;
+@@ -760,6 +770,53 @@
+       if (map->getInflateOccupancy(odom_pos_) == 0)
+         guide = outdoor_detour::propose(leg, local_target_pt_, local_target_vel_, read, seed, expired,
+                                         &projection_anchor);
++      if (guide.shifted)
++      {
++        // getLocalTarget only updated this scalar on the incoming reference.
++        // Restore it even on timeout. Do not install a candidate in place.
++        planner_manager_->global_data_.last_progress_time_ = entry_progress;
++        if (guide.selected && !guide.timed_out && !expired())
++        {
++          const std::vector<V> via{local_target_pt_,end_pt_};
++          bool ok = planner_manager_->planGlobalTrajWaypoints(
++              start_pt_,start_vel_,start_acc_,via,V::Zero(),V::Zero(),&proposed_reference);
++          auto &g = proposed_reference;
++          const double duration = ok ? g.global_duration_ : 0.;
++          ok = ok && duration > 0. && duration <= 600. && g.last_progress_time_ == 0. &&
++               g.local_traj_.empty() && (g.getPosition(0.)-start_pt_).norm() <= 1.e-5 &&
++               (g.getVelocity(0.)-start_vel_).norm() <= 1.e-5 &&
++               (g.getAcceleration(0.)-start_acc_).norm() <= 1.e-5 &&
++               (g.getPosition(duration)-end_pt_).norm() <= 1.e-5 &&
++               g.getVelocity(duration).norm() <= 1.e-5 && g.getAcceleration(duration).norm() <= 1.e-5;
++          // This is a reference only. Verify native forward search from
++          // its first discrete progress point. No sampled global point can
++          // be sent to the gateway and it cannot certify any future space.
++          const double step = planning_horizen_ / 20. / planner_manager_->pp_.max_vel_;
++          const V axis = (end_pt_-init_pt_).normalized();
++          double last = 0.;
++          bool horizon = false;
++          for (int j=0; ok && j*step<duration; ++j)
++          {
++            const V point = g.getPosition(j*step);
++            const double advance = (point-start_pt_).dot(axis);
++            if (!point.allFinite() || !g.getVelocity(j*step).allFinite() ||
++                !g.getAcceleration(j*step).allFinite() ||
++                !outdoor_detour::withinLeg(point,init_pt_,end_pt_,1.5*planning_horizen_) ||
++                advance < last-1.e-6 || (j%16==0 && expired()))
++            {
++              ok = false;
++              break;
++            }
++            if ((point-start_pt_).norm() >= planning_horizen_) horizon = true;
++            last = advance;
++          }
++          if (!ok || !horizon)
++          {
++            managedStop("FAILED", "shift_reference_invalid", false);
++            return false;
++          }
++        }
++      }
+       if (guide.lead >= 0.) guide_scan_ns = map->witnessCheckpoint().scan_ns;
+       guide_ms = elapsed() * 1000.;
+       if (guide.timed_out || expired() || !managedMapReady())
+@@ -818,6 +875,11 @@
+       }
+     }
+ 
++    if (guide.shifted && guide.selected && !plan_success)
++    {
++      managedStop("FAILED", "shift_solve_failed", false);
++      return false;
++    }
+     cout << "final_plan_success=" << plan_success << endl;
+ 
+     if (plan_success)
+@@ -854,10 +916,21 @@
+           auto map = planner_manager_->grid_map_;
+           const double r = map->getResolution();
+           double last_s = 0., peak = std::abs(guide.y), max_vn = 0., max_an = 0.;
+-          const Eigen::Vector3d anchor = planner_manager_->global_data_.getPosition(
+-              planner_manager_->global_data_.last_progress_time_);
++          auto &reference = guide.shifted ? proposed_reference : planner_manager_->global_data_;
++          const Eigen::Vector3d anchor = reference.getPosition(reference.last_progress_time_);
+           outdoor_detour::Projection<Eigen::Vector3d> projection{start_pt_,anchor,planning_horizen_};
++          if (guide.shifted) projection.tracking = .20;
+           bool valid = axis.allFinite() && std::isfinite(r) && r > 0.;
++          if (guide.shifted)
++          {
++            valid = valid && (anchor-start_pt_).norm() <= 1.e-5 &&
++                    (odom_pos_-start_pt_).norm() <= .20+1.e-6 &&
++                    (d.position_traj_.evaluateDeBoorT(0.)-start_pt_).norm() <= 1.e-5 &&
++                    (d.velocity_traj_.evaluateDeBoorT(0.)-start_vel_).norm() <= 1.e-5 &&
++                    (d.acceleration_traj_.evaluateDeBoorT(0.)-start_acc_).norm() <= 1.e-5 &&
++                    (d.position_traj_.evaluateDeBoorT(d.duration_)-local_target_pt_).norm() <= 1.e-5 &&
++                    (d.velocity_traj_.evaluateDeBoorT(d.duration_)-local_target_vel_).norm() <= 1.e-5;
++          }
+           const int steps = static_cast<int>(std::ceil(d.duration_/.01));
+           for (int i=0; valid && i<=steps; ++i)
+           {
+@@ -866,7 +939,8 @@
+             const Eigen::Vector3d v = d.velocity_traj_.evaluateDeBoorT(t);
+             const Eigen::Vector3d a = d.acceleration_traj_.evaluateDeBoorT(t);
+             const double s = (x-start_pt_).dot(axis), side = (x-init_pt_).dot(normal);
+-            valid = x.allFinite() && projection.admit(x,t) && v.allFinite() && a.allFinite() && s >= last_s-1e-6 &&
++            valid = x.allFinite() && projection.admit(x,t) &&
++                    (!guide.shifted || outdoor_detour::withinLeg(x,init_pt_,end_pt_,1.5*planning_horizen_)) && v.allFinite() && a.allFinite() && s >= last_s-1e-6 &&
+                     side >= guide.side_floor-1e-6 && side <= guide.side_limit+1e-6 &&
+                     side >= peak-(std::abs(guide.y)-guide.side_floor)-1e-6 &&
+                     (i < steps || side >= guide.pin_min-1e-6);
+@@ -962,10 +1036,41 @@
+         bspline.planner_session_id = managed_session_;
+         bspline.mission_id = managed_mission_; bspline.goal_id = managed_goal_;
+       }
+-      bspline_pub_.publish(bspline);
+-      if (managed_ && require_known_space_)
+-        planner_manager_->grid_map_->witnessSpline(witness, bspline.goal_id, bspline.traj_id,
+-            guarded_start_, odom_orient_, start_body_half_size_, rolling_ ? 0.01 : 0.04);
++      const auto publish = [&]() {
++        bspline_pub_.publish(bspline);
++        if (managed_ && require_known_space_)
++          planner_manager_->grid_map_->witnessSpline(witness, bspline.goal_id, bspline.traj_id,
++              guarded_start_, odom_orient_, start_body_half_size_, rolling_ ? 0.01 : 0.04);
++        return true;
++      };
++      if (guide.shifted && guide.selected)
++      {
++        const auto same = [&]() {
++          const double elapsed = (ros::WallTime::now()-begin).toSec();
++          const double age = (ros::Time::now()-info->start_time_).toSec();
++          return smooth_ && rolling_ && managed_ && require_known_space_ && have_target_ &&
++                 owner_session == managed_session_ && owner_mission == managed_mission_ &&
++                 owner_goal == managed_goal_ && owner_splice == splice_stamp_ &&
++                 owner_attempt+1 == attempt_ && info->traj_id_ == bspline.traj_id &&
++                 info->start_time_ == bspline.start_time && elapsed >= 0. && elapsed <= .25 &&
++                 age >= 0. && age <= .25 && managedMapReady();
++        };
++        // The manager runs on ros::spin(). No callback can interleave a
++        // different goal with this publication. The witness is asynchronous
++        // diagnostics; disk writes do not authorize or control the vehicle.
++        proposed_reference.global_start_time_ = info->start_time_;
++        if (!outdoor_detour::commitReference(planner_manager_->global_data_,
++                                              proposed_reference,same,publish))
++        {
++          managedStop("FAILED", "shift_owner_lost", false);
++          return false;
++        }
++        ROS_INFO_STREAM("E2 reference shift goal=" << managed_goal_ << " attempt=" << attempt_
++                        << " trajectory=" << info->traj_id_ << " anchor_ns=" << info->start_time_.toNSec()
++                        << " source=" << (owner_splice.isZero() ? "odometry" : "predecessor")
++                        << " duration_s=" << proposed_reference.global_duration_);
++      }
++      else publish();
+ 
+       visualization_->displayOptimalList(info->position_traj_.get_control_points(), 0);
+     }
