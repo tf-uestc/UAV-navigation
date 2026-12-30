@@ -80,6 +80,23 @@ def curve(msg):
     return BSpline([(p.x, p.y, p.z) for p in msg.pos_pts], msg.knots, msg.order)
 
 
+def terminal_action(gap, speed, closing, remaining, endpoint_error, follow_error):
+    """Only continue the authorized last cubic, never project beyond it."""
+    if not all(map(math.isfinite,(gap,speed,closing,remaining,endpoint_error,follow_error))):
+        return "invalid_state"
+    if not .10 < gap <= MOTION["arrival_m"]:
+        return "terminal_gap" if gap<=.10 else "outside_braking_zone"
+    if not 0. <= endpoint_error <= .03:
+        return "nonterminal_spline"
+    if not 0. <= follow_error <= min(.16,MOTION["max_follow_error_m"]):
+        return "tracking_margin"
+    if not .04 < speed <= .50 or closing < max(.04,.60*speed):
+        return "velocity_margin"
+    if remaining <= .48+.22+.05:
+        return "time_margin"
+    return "track_terminal"
+
+
 def derivatives(spline, elapsed):
     velocity = spline.derivative()
     return (spline.evaluate(elapsed), velocity.evaluate(elapsed),
@@ -329,7 +346,7 @@ class Route:
                  age_s=age, duration_s=traj.points[-1].t)
         return packet
 
-    def track(self, target, passes, yaw):
+    def track(self, target, passes, yaw, *, final=False):
         """One world goal. All in-flight local horizon replacements belong to EGO."""
         p = self.p
         local = self.reg.local(target)-p.center
@@ -356,6 +373,7 @@ class Route:
         start = last_progress = last_tick = time.monotonic()
         previous, accepted_distance = None, distance
         command_count = 0
+        entered_terminal = False
         try:
             self.request(local)
             p.request.publish(message(**key, frame_id="map", goal=local.tolist(), goal_id=p.seq))
@@ -389,19 +407,40 @@ class Route:
                 while passes and math.dist(world, passes[0]) <= MOTION["ego_settled_m"]:
                     point = passes.pop(0)
                     self.vertex(point, world, False)
-                if gap <= brake and command_count and distance-gap > .05:
+                active = p.player.active
+                if (gap <= brake or entered_terminal) and command_count and distance-gap > .05:
                     if passes:
                         raise NoPlan("missed_route_vertex")
                     if self.fault:
                         raise NoPlan("injection_not_observed")
+                    speed=float(np.linalg.norm(velocity))
+                    closing=float(np.dot(local-position,velocity)/max(gap,1.e-9))
+                    remaining=active.start+active.points[-1].t-now
+                    endpoint_error=math.dist(active.points[-1].position,local)
+                    follow_error=math.dist(ref.position,position)
+                    decision="standard"
+                    if (final and self.mode=="E2" and distance>=1.
+                            and not getattr(self.inject,"fault",None)):
+                        decision=terminal_action(gap,speed,closing,remaining,endpoint_error,follow_error)
+                    extend=decision=="track_terminal"
                     with p.lock:
                         self.authorize()
                         if p.pending:
                             continue
-                        self.stop_stream()
-                        p.context = None
+                        if not extend:
+                            self.stop_stream()
+                            p.context = None
+                    if not entered_terminal or not extend:
+                        self.log("rolling_terminal",**self.keys[p.seq],ros_ns=now_ns,
+                                 odom_ns=stamp,trajectory=active.traj_id,enter=not entered_terminal,
+                                 braking=not extend,decision=decision,nominal_m=brake,gap_m=gap,
+                                 speed_mps=speed,closing_mps=closing,remaining_s=remaining,
+                                 endpoint_error_m=endpoint_error,follow_error_m=follow_error)
+                    if not extend:
+                        if gap>brake:
+                            raise NoPlan("terminal_reversal")
                         return
-                active = p.player.active
+                    entered_terminal=True
                 if now >= active.start + active.points[-1].t:
                     raise NoPlan("rolling_spline_exhausted")
                 # Even a simultaneous loss of telemetry about replanning and
@@ -497,7 +536,7 @@ class Route:
                 flight.turn(yaw)
             for attempt in range(2):
                 try:
-                    self.track(target, passes, flight.pose()[3])
+                    self.track(target, passes, flight.pose()[3], final=not points)
                     break
                 except NoPlan as exc:
                     if self.mode != "E2" or attempt or str(exc) not in RECOVERABLE:
