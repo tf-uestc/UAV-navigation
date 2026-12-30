@@ -68,9 +68,9 @@ def _neighbors(cells):
 
 def _anchored_band(points, inside, band, half, anchor):
     """Preserve the actual current component, including its original scan rows."""
-    age = anchor.points.age[0]
+    age = anchor.age[0]
     current = points.age == age
-    measured = current & np.isin(points.row, anchor.points.row)
+    measured = current & np.isin(points.row, anchor.row)
     cells, labels = np.unique(_cells(points, half), axis=0, return_inverse=True)
     owned = set(map(tuple, cells[np.unique(labels[measured])]))
     other = set(map(tuple, cells[np.unique(labels[inside & band & current])])) - owned
@@ -80,6 +80,27 @@ def _anchored_band(points, inside, band, half, anchor):
     nearby = np.array([tuple(cell) in allowed for cell in cells])[labels]
     history = (points.age > age) & nearby
     return measured | (band & (~inside | history))
+
+
+def _candidate_bands(points, inside, latest, half, anchor):
+    depth = _depth_coordinate(points.z)
+    if anchor is not None:
+        peak = np.median(_depth_coordinate(anchor.points.z))
+        yield _anchored_band(points, inside, abs(depth - peak) <= 1.5, half, anchor.points)
+        return
+    history = np.any(points.age > latest)
+    for peak in _peaks(points.take(inside)):
+        band = abs(depth - peak) <= 1.5
+        seed = band & inside & (points.age == latest)
+        if not np.any(seed):
+            continue
+        if not history:
+            yield band
+            continue
+        # A sparse current scan can lack a reliable stand-alone cluster. Treat
+        # each of its connected patches as a separate seed, never the old cloud.
+        for patch, _ in _components(points.take(seed), half):
+            yield _anchored_band(points, inside, band, half, patch)
 
 
 def _background(ring, count, area_ratio):
@@ -116,7 +137,7 @@ def _quality(group, occupied, small):
             score *= .68
         elif support >= 3 and major > .6:
             score *= .55
-    return score
+    return score * np.sqrt(weights.mean())
 
 
 def _thin_continuation(part, ring):
@@ -144,17 +165,9 @@ def _choose(view, points, anchor=None):
     area_ratio = np.prod(extent / (2. * half)) - 1.
     inside = points.inside()
     latest = points.age[inside].min()
-    depth = _depth_coordinate(points.z)
-    peaks = (_peaks(points.take(inside)) if anchor is None else
-             [np.median(_depth_coordinate(anchor.points.z))])
     best, rank = None, 0.
     background_only = False
-    for peak in peaks:
-        band = abs(depth - peak) <= 1.5
-        if anchor is not None:
-            band = _anchored_band(points, inside, band, half, anchor)
-        if not np.any(band & inside & (points.age == latest)):
-            continue
+    for band in _candidate_bands(points, inside, latest, half, anchor):
         layer = _one_per_pixel(points.take(band), camera.width)
         inner = layer.inside()
         if not np.any(inner):

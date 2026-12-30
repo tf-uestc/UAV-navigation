@@ -220,6 +220,26 @@ class FusionTests(unittest.TestCase):
         scene = TargetView(camera(), BOX, (scan(chain, 150_000_000), current))
         self.assertEqual(estimate(scene, "R5").support, 7)
 
+    def test_sparse_current_scan_cannot_borrow_an_old_distant_component(self):
+        chain = [(280, 256, 12.), (256, 256, 12.), (236, 256, 12.)]
+        history = scan(grid(210, 240, 5, 12.) + chain, 800_000_000)
+        sparse = scan([(296, 256, 12.)])
+        self.assertIsNone(estimate(TargetView(camera(), BOX, (history, sparse)), "R5").surface_enu)
+        opposite = scan([(234, 256, 12.), (282, 256, 12.)])
+        shared = scan([(256, v, 12.) for v in range(244, 270, 4)], 100_000_000)
+        ambiguous = TargetView(camera(), BOX, (shared, opposite))
+        self.assertIsNone(estimate(ambiguous, "R5").surface_enu)
+
+    def test_older_supplemental_evidence_is_less_confident(self):
+        current = scan([(256, 256, 12.)])
+        old = [(248, 247, 12.), (264, 265, 12.), (248, 265, 12.), (264, 247, 12.)]
+        scores = []
+        for age in (100_000_000, 800_000_000):
+            result = estimate(TargetView(camera(), BOX, (scan(old, age), current)), "R5")
+            self.assertEqual(result.support, 5)
+            scores.append(result.confidence)
+        self.assertGreater(scores[0], scores[1])
+
 
 if __name__ == "__main__":
     unittest.main()
