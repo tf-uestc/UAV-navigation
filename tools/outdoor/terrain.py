@@ -25,7 +25,7 @@ CLASSES = (
     ("road", "Road|road|Path|path|Asphalt|asphalt|Pavement|pavement"),
     ("structure", "Roof|roof|Wall|wall|House|house|Building|building|Cabin|cabin|Fence|fence"),
     ("rock", "Rock|rock|Boulder|boulder|Cliff|cliff"),
-    ("tree", "Tree|tree|Pine|pine|Spruce|spruce|Trunk|trunk|Birch|birch|Cedar|cedar|Oak|oak"),
+    ("tree", "Tree|tree|Pine|pine|Spruce|spruce|Trunk|trunk|Birch|birch|Cedar|cedar|Oak|oak|Palm|palm|Foliage|foliage"),
     ("water", "Water|water|Lake|lake|River|river|Ocean|ocean"),
 )
 LABELS = ("unclassified",) + tuple(name for name, _ in CLASSES)
