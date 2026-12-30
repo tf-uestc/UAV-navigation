@@ -18,7 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
-PARALLAX = ("F2","F2L","F3","F3N","F4","F4N")
+PARALLAX = ("F2","F2L","F3","F3N","F4","F4N","F5","F5R")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -72,6 +72,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
     baseline=None
     for mode in modes:
         t=time.perf_counter()
+        proof=None
         if box is None:
             value=Estimate(None,None,"detector",0.,0,det["status"])
         elif mode=="R0":
@@ -105,6 +106,13 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             value=baseline
             if mode=="F4N" and baseline.surface_enu is None and optional_depth() is not None:
                 value=backup(baseline,view,near_view(cam,box,dep,meta["depth_ns"]))
+        elif mode in ("F5","F5R"):
+            from navigation_core.outdoor.dense import estimate as dense
+            from navigation_core.outdoor.visibility import complete
+            proof={}
+            baseline=dense(view,color,others)
+            base_ms=(time.perf_counter()-t)*1e3
+            value=complete(view,color,others,baseline,refine=mode=="F5R",evidence=proof)
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
@@ -119,6 +127,16 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
                  depth_error=depth_error if mode in ("R0","R7","F3N","F4N") else None)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
+        if proof is not None:
+            out.update(base="F4",base_estimate=asdict(baseline),visibility_proof=proof,
+                       f4_ms=base_ms,additional_ms=elapsed-base_ms)
+            if baseline.surface_enu is not None and value!=baseline and (
+                    mode!="F5R" or value.reason!="visibility_same_surface" or
+                    value.source!="lidar" or baseline.source!="lidar"):
+                raise RuntimeError("unverified replacement of an existing estimate")
+            if value.surface_enu is not None and value!=baseline and (
+                    value.source!="lidar" or proof.get("selected_row") is None):
+                raise RuntimeError("missing visibility measurement provenance")
         if mode=="F4N" and box is not None:
             out.update(base="F4",base_estimate=asdict(baseline))
             if baseline.surface_enu is not None and value!=baseline:

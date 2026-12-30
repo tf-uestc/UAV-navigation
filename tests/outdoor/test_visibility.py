@@ -2,6 +2,8 @@
 from dataclasses import replace
 import json
 import unittest
+from pathlib import Path
+import tempfile
 from unittest.mock import patch
 
 import cv2
@@ -21,6 +23,29 @@ TEX = cv2.GaussianBlur(RNG.integers(0, 256, (512, 512, 3), dtype=np.uint8), (3, 
 WALL = RNG.integers(0, 256, (512, 512, 3), dtype=np.uint8)
 PERIODIC = np.tile(RNG.integers(0, 256, (8, 8, 3), dtype=np.uint8), (64, 64, 1))
 V, U = np.indices((512, 512), dtype=np.float32)
+
+
+class VisibilityRunner(unittest.TestCase):
+    def test_paired_replay_never_reads_depth_and_retains_f4(self):
+        from tools.outdoor.infer import infer
+        view,image,others=capture()
+        with tempfile.TemporaryDirectory() as name:
+            d=Path(name)
+            (d/"sensor.json").write_text(json.dumps(dict(camera=0,query="test")))
+            det=dict(query="test",box=list(view.box),status="ok",digest="d",elapsed_s=.2,
+                     ledger_id=1,cost_cny=.001)
+            (d/"detector.json").write_text(json.dumps(det))
+            with patch("tools.outdoor.infer.read_observation",return_value=(view.camera,view.scans)), \
+                    patch("cv2.imread",return_value=image), \
+                    patch("tools.outdoor.sensors.stereo_observations",return_value=(others,[])), \
+                    patch("tools.outdoor.infer.native_depth",side_effect=AssertionError("unexpected depth")):
+                target=infer(d,["F4","F5","F5R"],lateral=d)
+            json.dumps(target,allow_nan=False)
+            for row in target[1:]:
+                self.assertEqual(row["visibility_proof"]["kind"],row["mode"])
+                for k,v in row["base_estimate"].items():
+                    self.assertEqual(target[0][k],v)
+                self.assertGreaterEqual(row["additional_ms"],0.)
 
 
 def capture(objects=((227, 259, 52, 64., 0.),), *, texture=TEX, step=7, box=None):
