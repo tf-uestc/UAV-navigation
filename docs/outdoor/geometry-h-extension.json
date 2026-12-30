@@ -1,0 +1,63 @@
+{
+  "stage": "H",
+  "static_only": true,
+  "geometry_only": true,
+  "no_controller_inputs": true,
+  "base": "geometry-h.json",
+  "previous_deficit_sha": "edf9d8be8add89b3b7ea1dacf4d2ce75d1673d8c81ed7c68b6b569caa366337f",
+  "coarse": "terrain02",
+  "rank_method": "tools/outdoor/terrain_rank.py",
+  "resolution": 0.1,
+  "minimum_deficit": "Any quota below 4 independent routes",
+  "order": [
+    "hs1",
+    "hs2",
+    "hs3",
+    "hs4",
+    "hs5",
+    "hs6",
+    "hs7",
+    "hs8"
+  ],
+  "reserve_if_strata_incomplete": [
+    "hs9"
+  ],
+  "bounds_h_z_canopy": {
+    "hs7": [
+      "206 -42 248 -4",
+      3.2,
+      true
+    ],
+    "hs8": [
+      "-42 -30 0 8",
+      3.2,
+      true
+    ],
+    "hs9": [
+      "62 -258 104 -220",
+      3.2,
+      true
+    ]
+  },
+  "disjoint_development": [
+    "route-D",
+    "route-D2",
+    "faulttimeout01",
+    "no-video-D"
+  ],
+  "reserve_static_altitudes": [
+    2.2,
+    2.7,
+    1.9
+  ],
+  "relative_order": "Keep hs1..hs6 and their full original seeded selection intact. Use hs7,hs8 as the first forest-only extension, first original sampling then a fine two-gate search over all eight areas. Add hs9 if still short. If necessary append reprojected physical heights in listed order, by complete set hs1..hs9 then next height. Check 4 routes per stratum after each of these stages and stop at first complete design. Reject repeated trunks across heights. Do not use flight inputs or controller results.",
+  "seed": 67931,
+  "new_candidates": ["forest"],
+  "repeat_trunk_horizontal_exclusion_across_altitudes_m": 1.8,
+  "station_and_altitude_order": "hs1..hs6 base, hs7..hs8, hs9, then hs1..hs9 at 2.2, 2.7, 1.9 as needed",
+  "same_slot_reuse_forbidden": true,
+  "holdout_routes_per_kind": 4,
+  "original_seed": true,
+  "mount_z": 0.39,
+  "horizon": 2
+}
