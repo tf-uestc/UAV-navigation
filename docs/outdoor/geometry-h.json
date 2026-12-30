@@ -1,0 +1,51 @@
+{
+  "stage": "H",
+  "static_only": true,
+  "coarse": "terrain02",
+  "resolution": 0.1,
+  "geometry_only": true,
+  "no_controller_inputs": true,
+  "order": [
+    "hs1",
+    "hs2",
+    "hs3",
+    "hs4"
+  ],
+  "reserve_if_strata_incomplete": [
+    "hs5",
+    "hs6"
+  ],
+  "exclude": "route-D",
+  "bounds_h_z_canopy": {
+    "hs1": [
+      "-54 -79 -17 -34",
+      3.2,
+      true
+    ],
+    "hs2": [
+      "141 -16 201 14",
+      3.2,
+      true
+    ],
+    "hs3": [
+      "-55 -160 -20 -120",
+      3.2,
+      true
+    ],
+    "hs4": [
+      "99 -116 138 -85",
+      3.2,
+      true
+    ],
+    "hs5": [
+      "62 4 105 35",
+      3.2,
+      true
+    ],
+    "hs6": [
+      "104 -59 139 -24",
+      3.2,
+      true
+    ]
+  }
+}

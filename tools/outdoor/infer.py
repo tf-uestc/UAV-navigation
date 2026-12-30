@@ -18,7 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
-PARALLAX = ("F2","F2L")
+PARALLAX = ("F2","F2L","F3","F3N")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -88,11 +88,16 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
         elif mode in ("F1","F1C"):
             from navigation_core.outdoor.foreground import estimate as foreground
             value=foreground(view,color if mode=="F1C" else None)
-        elif mode in PARALLAX:
+        elif mode in ("F2","F2L"):
             from navigation_core.outdoor.foreground import estimate as foreground
             from navigation_core.outdoor.parallax import estimate as triangulate
             laser=foreground(view) if mode=="F2L" else None
             value=triangulate(view,color,others,laser=laser)
+        elif mode in ("F3","F3N"):
+            from navigation_core.outdoor.surface import estimate as surface
+            native=(near_view(cam,box,dep,meta["depth_ns"])
+                    if mode=="F3N" and optional_depth() is not None else None)
+            value=surface(view,color,others,depth_view=native)
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
@@ -104,7 +109,7 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             raise ValueError("mode or R7 base not frozen")
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
-                 depth_error=depth_error if mode in ("R0","R7") else None)
+                 depth_error=depth_error if mode in ("R0","R7","F3N") else None)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
         if mode=="R7" and box is not None:
