@@ -186,10 +186,11 @@ class Exposure:
         for scan in sweeps:
             if not isinstance(scan, Sweep):
                 raise ValueError("expected measured sweep")
-            start = scan.stamps_ns[0] if len(scan.stamps_ns) else scan.cloud.stamp_ns
-            if start <= last or not 0 <= cam.stamp_ns-scan.cloud.stamp_ns <= 10**9:
+            end = scan.cloud.stamp_ns
+            start = int(scan.stamps_ns[0]) if len(scan.stamps_ns) else end
+            if start <= last or not cam.stamp_ns - 10**9 <= start <= end <= cam.stamp_ns:
                 raise ValueError("incomplete, overlapping or expired sweep")
-            last = scan.cloud.stamp_ns
+            last = end
         raw = memoryview(data)
         if (self.encoding not in ("rgb8", "bgr8") or type(self.step) is not int
                 or self.step < 3*cam.width or raw.itemsize != 1 or raw.nbytes != cam.height*self.step):

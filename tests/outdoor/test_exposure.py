@@ -134,6 +134,16 @@ class CaptureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture(images=(rgb, info), intrinsics="P")
 
+    def test_same_session_registered_batch_must_still_fit_scan_interval(self):
+        limit = END - MID
+        source = reader(replace(rig(), max_scan_ns=limit))
+        good = livox(source, custom([(3., 0., 0., MID+1), (4., 0., 0., END)], MID+1))
+        self.assertEqual(capture(source, scans=[good]).sweeps[0].stamps_ns[0], MID+1)
+        for span in (limit, limit+1, 10**9):
+            wrong = replace(good, stamps_ns=np.array([END-span, END]))
+            with self.subTest(span=span), self.assertRaisesRegex(ValueError, "registered firing span"):
+                capture(source, scans=[wrong])
+
     def test_reject_foreign_sessions_future_scans_and_unbracketed_pose(self):
         source = reader(rig())
         old = reader(source.rig, clock="reboot")
@@ -265,6 +275,20 @@ class SharedExposureTests(unittest.TestCase):
         self.sim = simulated(self.ros.camera, np.zeros(3), np.eye(3), self.ros.bgr, scans=[scan.cloud], clock=LINK)
         self.box = (375, 375, 625, 625)
         self.view = TargetView(self.ros.camera, self.box, (scan.cloud,))
+
+    def test_public_snapshot_checks_first_firing_even_when_final_return_is_fresh(self):
+        frame = self.ros
+        scan = frame.sweeps[0]
+        def rebuild(first):
+            stamps = scan.stamps_ns.copy()
+            stamps[:-1] = first
+            return replace(frame, sweeps=(replace(scan, stamps_ns=stamps),),
+                           data=frame.bgr[:, :, ::-1].tobytes())
+        at_limit = rebuild(frame.camera.stamp_ns-10**9)
+        self.assertEqual(at_limit.sweeps[0].cloud.stamp_ns, MID)
+        for first in (frame.camera.stamp_ns-10**9-1, 1):
+            with self.subTest(first=first), self.assertRaisesRegex(ValueError, "expired sweep"):
+                rebuild(first)
 
     def test_all_supported_estimators_match_original_inputs_and_body_geometry(self):
         expected = {mode: ranging.estimate(self.view, mode) for mode in ("R1", "R2", "R3", "R4", "R5", "R7")}

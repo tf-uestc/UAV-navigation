@@ -254,6 +254,10 @@ class SensorReader:
         body, camera, clouds = self._geometry(rgb, info, intrinsics, batches)
         sweeps = tuple(Sweep(cloud, batch.stamps_ns, batch.origins_enu)
                        for cloud, batch in zip(clouds, batches))
+        # Recheck the whole registered interval, including batches supplied by callers.
+        if any(not len(s.stamps_ns) or s.cloud.stamp_ns - int(s.stamps_ns[0]) >= self.rig.max_scan_ns
+               for s in sweeps):
+            raise ValueError("registered firing span exceeds scan calibration")
         native, issue = None, None
         if depth is not None:
             try:
