@@ -322,7 +322,7 @@ class TapTests(unittest.TestCase):
                         for k in (2, 3):
                             timing[1]["poses"][k] += delta
                         if issue == "skip_stream":
-                            for _, pose in timing[1]["pose_updates"]:
+                            for _, pose, _ in timing[1]["pose_updates"]:
                                 pose["header"]["seq"] += delta
                     elif issue == "drop_bridge":
                         del timing[1]["pose_updates"][0]
@@ -340,6 +340,82 @@ class TapTests(unittest.TestCase):
                     s["manifest_sha"] = put("manifest.json", canonical(m))
                     with self.assertRaises(ValueError):
                         verify(folder, put("seal.json", canonical(s)))
+
+    def test_replay_checks_previous_pose_at_receipt_and_at_admission(self):
+        cfg = replace(config(), rig=replace(config().rig, max_age_ns=90_000_000))
+        with self.stream(cfg) as (f, tap):
+            f.push(tap)
+            tap.step()
+            f.t = START+175_000_000
+            with self.assertRaisesRegex(Stopped, "expired pose"):
+                tap.pose(f.pose(START+100_000_000))
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)/"capture"
+            archive = Export(out, cfg, True)
+            with self.stream(cfg, record=True) as (f, tap):
+                for k in range(3):
+                    f.push(tap, k)
+                    f.t += 1_000_000  # allow a pose to arrive before commit but after pairing
+                    receipt, data = tap.step()
+                    archive.append(event(receipt), data)
+                seal = archive.close(receipt)
+            self.assertEqual(verify(out, seal)["count"], 3)
+            base = (out/"timing.jsonl").read_bytes()
+            for edit in ("late_receipt", "late_lock", "both", "unadmitted", "old_format"):
+                with self.subTest(edit=edit):
+                    reports = list(map(json.loads, base.splitlines()))
+                    update = reports[1]["pose_updates"][0]
+                    if edit in ("late_receipt", "both"):
+                        update[0] = [x+75_000_000 for x in update[0]]
+                    if edit in ("late_lock", "both"):
+                        update[2] = [x+75_000_000 for x in update[2]]
+                    if edit == "unadmitted":
+                        # A pose already received is still not available at first check.
+                        reports[1]["pose_updates"][1][2] = [x+1 for x in reports[1]["timing"]["paired"]]
+                    raw = b"".join(canonical(v)+b"\n" for v in reports)
+                    (out/"timing.jsonl").write_bytes(raw)
+                    meta = json.loads((out/"seal.json").read_bytes())
+                    if edit == "old_format":
+                        meta["format"] = "livox-tap-seal-1"
+                    meta["timing_sha"] = sha256(raw).hexdigest()
+                    (out/"seal.json").write_bytes(canonical(meta))
+                    reason = ("previous pose" if edit in ("late_lock", "both") else
+                              "pose not latest" if edit == "unadmitted" else ".+")
+                    with self.assertRaisesRegex(ValueError, reason):
+                        verify(out, sha256(canonical(meta)).hexdigest())
+
+    def test_overlap_uses_pose_prefix_at_pair_not_a_later_pose(self):
+        cfg = config()
+        def overlap(f):
+            if f.t == START+80_000_000:
+                f.push(tap, 1)
+            else:
+                f.t += 1_000_000
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)/"overlap"
+            archive = Export(out, cfg, True)
+            with self.stream(cfg, after=overlap, record=True) as (f, tap):
+                f.push(tap)
+                a, raw = tap.step()
+                self.assertEqual(a.pose_refs, (3, 3, 3, 3, 5))
+                self.assertEqual(len(raw["pose_updates"]), 4)
+                archive.append(event(a), raw)
+                b, raw = tap.step()
+                self.assertEqual(b.pose_refs, (5, 5, 5, 5, 5))
+                self.assertEqual(len(raw["pose_updates"]), 0)
+                archive.append(event(b), raw)
+                seal = archive.close(b)
+            self.assertEqual(verify(out, seal)["count"], 2)
+            reports = list(map(json.loads, (out/"timing.jsonl").read_bytes().splitlines()))
+            reports[0]["timing"]["pose_refs"][1:] = [5]*4
+            raw = b"".join(canonical(v)+b"\n" for v in reports)
+            (out/"timing.jsonl").write_bytes(raw)
+            meta = json.loads((out/"seal.json").read_bytes())
+            meta["timing_sha"] = sha256(raw).hexdigest()
+            (out/"seal.json").write_bytes(canonical(meta))
+            with self.assertRaisesRegex(ValueError, "pose not latest"):
+                verify(out, sha256(canonical(meta)).hexdigest())
 
     def test_recording_capacity_must_preserve_the_pose_bridge(self):
         with self.stream(replace(config(), max_poses=2), record=True) as (f, tap):

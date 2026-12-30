@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from adapters.ros import _messages as msg
-from adapters.ros.map_tap import TapConfig, Tick, _pose
+from adapters.ros.map_tap import TapConfig, Tick, _age, _pose
 from adapters.ros.outdoor import SensorRig
 from navigation_core.outdoor.map_replay import ADMIT_NS, FRESH_NS, Geometry, Packet
 from .map_replay import _file, _load, _message, _summary, replay
@@ -44,7 +44,7 @@ def configuration(path, digest):
     return TapConfig(rig=SensorRig(**rig), geometry=Geometry(**raw.pop("geometry")), **raw)
 
 
-def capture(message, poses, updates):
+def capture(message, poses):
     """Copy only fields used by the calibrated decoder, before callback return."""
     h = message.header
     header = dict(seq=h.seq, frame_id=h.frame_id, stamp=dict(secs=h.stamp.secs, nsecs=h.stamp.nsecs))
@@ -52,13 +52,14 @@ def capture(message, poses, updates):
                    reflectivity=p.reflectivity, line=p.line) for p in message.points]
     scan = dict(header=header, timebase=message.timebase, lidar_id=message.lidar_id,
                 point_num=message.point_num, points=points)
-    return dict(message=scan, odometry=poses, pose_updates=updates)
+    return dict(message=scan, odometry=poses)
 
 
 def event(receipt, *, full=True):
     snap = receipt.snapshot
     timing = {key: getattr(receipt, key) for key in
-              ("origin", "received", "paired", "queued", "submitted", "finished")}
+              ("origin", "received", "checked", "paired", "queued", "submitted", "finished")}
+    timing["pose_refs"] = receipt.pose_refs
     # Full-map audit counts are opt-in on the ROS path. The entire immutable
     # snapshot remains available from the API in either mode.
     fields = _summary(snap) if full else dict(packet=asdict(snap.packet), lo=snap.lo, shape=snap.shape,
@@ -117,7 +118,7 @@ class Export:
         with (self.folder/"last.npz").open("xb") as f:
             np.savez(f, cells=snap.cells, lo=snap.lo, origin=snap.geometry.origin_enu,
                      resolution=snap.geometry.resolution_m, sequence=snap.packet.sequence)
-        seal = dict(format="livox-tap-seal-1", count=self.count, header_sha=HEADER_SHA,
+        seal = dict(format="livox-tap-seal-2", count=self.count, header_sha=HEADER_SHA,
                     config_sha=self.config_sha, history_sha=self.history.hexdigest(),
                     timing_sha=_seal(self.folder, "timing.jsonl"),
                     snapshot_sha=_seal(self.folder, "last.npz"), manifest_sha=None)
@@ -131,9 +132,55 @@ class Export:
         return _put(self.folder/"seal.json", canonical(seal))
 
 
+def _le(first, last):
+    return first.sensor <= last.sensor and first.mono <= last.mono
+
+
+def _history_at(cfg, history, updates, checks, refs, synced, previous_finish):
+    """Replay the actual pose admissions, then select the causal prefix at each step."""
+    limit = min(cfg.rig.max_age_ns, FRESH_NS-1)
+    if not isinstance(updates, list) or len(updates) > cfg.max_poses:
+        raise ValueError("pose evidence outside history capacity")
+    for tick, value, accepted in updates:
+        observed, admitted = Tick(*tick), Tick(*accepted)
+        stamp, order, pose = _pose(_message(value), cfg.rig)
+        if (not synced(observed) or not synced(admitted) or not _le(admitted, checks[-1])
+                or (previous_finish and not _le(previous_finish, admitted))
+                or canonical(pose) != canonical(value)):
+            raise ValueError("invalid pose receipt")
+        _age(stamp, observed, admitted, limit, cfg.clock_error_ns, "new pose")
+        if history:
+            last_stamp, last_order, _, seen, ready = history[-1]
+            if (order != last_order+1 or not 0 < stamp-last_stamp <= cfg.rig.max_pose_gap_ns
+                    or observed.sensor <= seen.sensor or observed.mono <= seen.mono
+                    or not _le(ready, admitted)):
+                raise ValueError("odometry sequence or timing gap")
+            # Receiving a future replacement cannot extend the previous pose's
+            # lifetime, including while it waits for the monitor lock.
+            _age(last_stamp, seen, admitted, limit, cfg.clock_error_ns, "previous pose")
+        history.append((stamp, order, pose, observed, admitted))
+    if (not history or len(refs) != 5 or any(type(n) is not int for n in refs)
+            or refs != sorted(refs) or refs[-1] != history[-1][1]):
+        raise ValueError("invalid pose watermarks")
+    all_poses = list(history)
+    for ref, check in zip(refs, checks):
+        index = ref-all_poses[0][1]
+        if not 0 <= index < len(all_poses):
+            raise ValueError("missing referenced pose")
+        stamp, _, _, observed, ready = all_poses[index]
+        if (not _le(ready, check) or (index+1 < len(all_poses)
+                                     and not _le(check, all_poses[index+1][4]))):
+            raise ValueError("pose not latest at recorded check")
+        _age(stamp, observed, check, limit, cfg.clock_error_ns, "recorded pose")
+    last = refs[1]-all_poses[0][1]+1
+    return all_poses[max(0, last-cfg.max_poses):last]
+
+
 def _check_times(cfg, reports, records):
     before = origin = previous_times = None
-    history = deque(maxlen=cfg.max_poses)
+    # One scan may arrive while the preceding two are active and queued.
+    # Retain the old bracket and at most three further bounded intervals.
+    history = deque(maxlen=4*cfg.max_poses)
     count = 0
     trail = sha256()
     for row, evidence in zip_longest(reports, records):
@@ -150,23 +197,14 @@ def _check_times(cfg, reports, records):
             return (all(type(v) is int and v > 0 for v in q) and
                     q.sensor >= origin.sensor and q.mono >= origin.mono and
                     abs((q.sensor-origin.sensor)-(q.mono-origin.mono)) <= cfg.clock_error_ns)
-        for tick, value in r.pop("pose_updates"):
-            observed = Tick(*tick)
-            stamp, order, pose = _pose(_message(value), cfg.rig)
-            if (not synced(observed) or not stamp <= observed.sensor <= paired.sensor
-                    or observed.mono > paired.mono
-                    or observed.sensor-stamp+cfg.clock_error_ns > min(FRESH_NS-1, cfg.rig.max_age_ns)
-                    or canonical(pose) != canonical(value)):
-                raise ValueError("invalid pose receipt")
-            if history:
-                last_stamp, last_order, _, seen = history[-1]
-                if (order != last_order+1 or not 0 < stamp-last_stamp <= cfg.rig.max_pose_gap_ns
-                        or observed.sensor <= seen.sensor or observed.mono <= seen.mono):
-                    raise ValueError("odometry sequence or timing gap")
-            history.append((stamp, order, pose, observed))
-        stamps = [v[0] for v in history]
+        checks = [Tick(*times["checked"]), *t[1:]]
+        if not synced(checks[0]) or not _le(start, checks[0]) or not _le(checks[0], paired):
+            raise ValueError("inconsistent live timing evidence")
+        active = _history_at(cfg, history, r.pop("pose_updates"), checks, times["pose_refs"],
+                             synced, previous_times[-1] if previous_times else None)
+        stamps = [v[0] for v in active]
         a, b = bisect_right(stamps, r["first_ns"])-1, bisect_left(stamps, r["last_ns"])
-        odom = [v[2] for v in list(history)[a:b+1]]
+        odom = [v[2] for v in active[a:b+1]]
         if a < 0 or b >= len(stamps) or not odom or canonical(odom) != canonical(raw["odometry"]):
             raise ValueError("odometry bracket differs from accepted stream")
         if (raw["packet"] != r["packet"] or type(seq) is not int or
@@ -205,7 +243,7 @@ def verify(folder, seal_sha):
     """Replay with the existing independently pinned file reader and compare every grid digest."""
     seal = _checked(folder/"seal.json", seal_sha)
     cfg = configuration(folder/"config.json", seal["config_sha"])
-    if (seal["format"] != "livox-tap-seal-1" or not seal["manifest_sha"]
+    if (seal["format"] != "livox-tap-seal-2" or not seal["manifest_sha"]
             or seal["header_sha"] != HEADER_SHA or (folder/"stopped.json").exists()
             or _seal(folder, "timing.jsonl") != seal["timing_sha"]
             or _seal(folder, "last.npz") != seal["snapshot_sha"]):

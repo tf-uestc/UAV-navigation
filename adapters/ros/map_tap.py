@@ -68,24 +68,37 @@ class Tick(NamedTuple):
     mono: int
 
 
+def _age(start, received, now, limit, error, source):
+    """Age from original receipt, identical for live checks and evidence verification."""
+    age = max(now.sensor-start, received.sensor-start+now.mono-received.mono)
+    _check(start <= received.sensor <= now.sensor and received.mono <= now.mono,
+           "future or reversed "+source)
+    if age+error > limit:
+        raise Stopped(f"expired {source}, age_ns={age}, limit_ns={limit}")
+
+
 @dataclass(frozen=True)
 class Receipt:
     snapshot: Snapshot
     origin: Tick
     received: Tick
+    checked: Tick
     paired: Tick
     queued: Tick
     submitted: Tick
     finished: Tick
     poses: tuple  # actual bracketing first/last stamps and sequence numbers
+    pose_refs: tuple  # latest seq at check, pair, enqueue, submit, finish
 
 
 class _Scan(NamedTuple):
     packet: Packet
     received: Tick
+    checked: Tick
     paired: Tick
     queued: Tick
     poses: tuple
+    pose_refs: tuple
     beams: tuple
     export: object
 
@@ -165,11 +178,7 @@ class MapTap:
     def _age(self, start, received, now, limit, source):
         # Count both time before the first callback and monotonic elapsed time
         # since it. Waiting for the pose bracket must not buy extra time.
-        age = max(now.sensor-start, received.sensor-start+now.mono-received.mono)
-        _check(start <= received.sensor <= now.sensor and received.mono <= now.mono,
-               "future or reversed "+source)
-        if age+self.config.clock_error_ns > limit:
-            raise Stopped(f"expired {source}, age_ns={age}, limit_ns={limit}")
+        _age(start, received, now, limit, self.config.clock_error_ns, source)
 
     def _tick(self):
         _check(self._failure is None, self._failure)
@@ -223,12 +232,12 @@ class MapTap:
             stamp, seq, pose = _pose(sample, self.config.rig)
             self._age(stamp, received, now, min(self.config.rig.max_age_ns, FRESH_NS-1), "pose")
             if self._poses:
-                t, n, _, _ = self._poses[-1]
+                t, n = self._poses[-1][:2]
                 _check(seq == n+1 and 0 < stamp-t <= self.config.rig.max_pose_gap_ns,
                        "odometry sequence or timestamp gap")
                 _check(received.mono > self._last_pose[1].mono and
                        received.sensor > self._last_pose[1].sensor, "odometry clock stopped")
-            self._poses.append((stamp, seq, pose, received))
+            self._poses.append((stamp, seq, pose, received, now))
             self._last_pose = stamp, received
             self._cv.notify_all()
 
@@ -272,6 +281,8 @@ class MapTap:
             _check(start <= first <= last <= received.sensor and last-start < cfg.rig.max_scan_ns,
                    "future firing or wrong packet span")
             self._age(start, received, now, ADMIT_NS, "raw scan")
+            _check(self._poses, "missing early pose")
+            checked_seq = self._poses[-1][1]
             if self._last_scan:
                 prior, begin, end, seen, queued = self._last_scan
                 _check(seq == prior+1 and start-begin >= cfg.min_interval_ns and start > end and
@@ -280,13 +291,10 @@ class MapTap:
                        "LiDAR sequence or timestamp gap")
             self._incoming = start, received
             paired, rows = self._bracket(first, last, received)
+            paired_seq = self._poses[-1][1]
             if self._capture:
-                # Preserve even the poses between two disjoint scans. A replay
-                # cannot infer sequence continuity from the two brackets alone.
                 n = self._recorded_seq
                 _check(n is None or self._poses[0][1] <= n+1, "recording pose bridge lost")
-                updates = tuple((t, pose) for _, i, pose, t in self._poses if n is None or i > n)
-                self._recorded_seq = self._poses[-1][1]
         poses = tuple(p[2] for p in rows)
         reader = SensorReader(cfg.rig, poses, clock_id=cfg.clock_id, now_ns=paired.sensor)
         initial = Packet(seq, start, count, *paired, *paired)
@@ -294,11 +302,12 @@ class MapTap:
         _check(source == self._session, "session or calibration changed")
         beams = _bulk(reader, message, initial, cfg.lidar_id, cfg.accepted_tags)
         _check(first == beams[1][0] and last == beams[1][-1], "message changed while decoding")
-        export = self._capture(message, poses, updates) if self._capture else None
+        export = self._capture(message, poses) if self._capture else None
         with self._cv:
             queued = self._tick()
             bounds = rows[0][0], rows[-1][0], rows[0][1], rows[-1][1]
-            self._pending = _Scan(initial, received, paired, queued, bounds, beams, export)
+            refs = checked_seq, paired_seq, self._poses[-1][1]
+            self._pending = _Scan(initial, received, now, paired, queued, bounds, refs, beams, export)
             self._last_scan = seq, start, last, received, queued
             self._incoming = None
             self._cv.notify_all()
@@ -313,6 +322,7 @@ class MapTap:
             if scan is None:
                 return None
             self._busy, self._pending = scan, None
+            submitted_seq = self._poses[-1][1]
             self._cv.notify_all()
         draft = replace(scan.packet, finish_ns=submitted.sensor, finish_mono_ns=submitted.mono)
         cloud, stamps, origins, rays, ranges = scan.beams
@@ -327,7 +337,22 @@ class MapTap:
                    tentative.session == self._session and
                    tentative.previous_fresh == (self._history is not None), "invalid map inheritance")
             actual = replace(draft, finish_ns=finished.sensor, finish_mono_ns=finished.mono)
-            result = Receipt(replace(tentative, packet=actual), self._origin, scan.received, scan.paired,
-                             scan.queued, submitted, finished, scan.poses)
+            if self._history:
+                prior = self._history.finished
+                _check(finished.sensor > prior.sensor and finished.mono > prior.mono,
+                       "stopped completion clock")
+            refs = scan.pose_refs+(submitted_seq, self._poses[-1][1])
+            if self._capture:
+                # Include every pose through commit, even when the next packet
+                # has already been registered concurrently. Do not deduce pose
+                # availability at earlier steps from this interval's last pose.
+                n = self._recorded_seq
+                needed = n+1 if n is not None else min(refs[0], scan.poses[2])
+                _check(self._poses[0][1] <= needed, "recording pose bridge lost")
+                scan.export["pose_updates"] = tuple(
+                    (t, pose, admitted) for _, i, pose, t, admitted in self._poses if n is None or i > n)
+                self._recorded_seq = refs[-1]
+            result = Receipt(replace(tentative, packet=actual), self._origin, scan.received, scan.checked,
+                             scan.paired, scan.queued, submitted, finished, scan.poses, refs)
             self._history, self._busy = result, None
             return result, scan.export
