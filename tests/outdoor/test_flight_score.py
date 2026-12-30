@@ -225,7 +225,7 @@ class Scoring(unittest.TestCase):
             proof.write_text(json.dumps({key: 1}), encoding="utf8")
             self.assertFalse(score(route, "E2", self.root)["completed"])
             proof.write_text(json.dumps({key: True}), encoding="utf8")
-            self.assertTrue(score(route, "E2", self.root)["completed"])
+            self.assertFalse(score(route, "E2", self.root)["completed"])
 
     def test_e0_cancellation_distinct_from_completion(self):
         route, trace, events, _, save = fixture(self.root, mode="E0", fault="cancel")

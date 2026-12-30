@@ -937,9 +937,10 @@ def score(route, mode, folder):
             err.append(check.__name__+":"+str(exc)[:120])
     out["run_verified"] = all(e == "execution_failed" for e in err)
     if route["kind"] in ("detour", "forest", "unknown"):
+        from .evidence import bound_receipt
         proof = read(folder, "evidence.json", out)
         field = "unknown_verified" if route["kind"] == "unknown" else "obstacle_verified"
-        if proof.get(field) is not True:
+        if proof.get(field) is not True or not bound_receipt(folder, route, mode, proof):
             err.append(field+"_missing")
     contact = [r for r in rows if r.get("collision") is True]
     if contact:
