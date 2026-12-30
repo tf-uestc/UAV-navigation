@@ -119,6 +119,33 @@ def terminal_action(gap, speed, closing, remaining, endpoint_error, follow_error
     return "track_terminal"
 
 
+def approach_cap(delta, velocity, command, remaining, endpoint_error, follow_error):
+    """Only reduce a closing vector on the validated final cubic, never extend its life."""
+    gap = math.hypot(*delta)
+    speed = math.hypot(*velocity)
+    desired = math.hypot(*command)
+    if not all(map(math.isfinite, (gap, speed, desired, remaining, endpoint_error, follow_error))):
+        return None
+    if (not .10 < gap or speed <= .04 or desired <= .0 or remaining <= .48+.22+.05
+            or not 0. <= endpoint_error <= .03
+            or not 0. <= follow_error <= min(.16, MOTION["max_follow_error_m"])):
+        return None
+    closing = float(np.dot(delta, velocity))/gap
+    planned = float(np.dot(delta, command))/gap
+    if closing < max(.04, .60*speed) or planned < max(.04, .60*desired):
+        return None
+    # Spend half the configured 0.52 m/s² on slowing down. Reserve 0.48 s
+    # (the feed-forward horizon) for lag in the excess above the entry speed.
+    # d = (v²-u²)/(2a) + (v-u)*lag. This is a command cap, not a stopping guarantee.
+    decel, lag, entry = .26, .48, .19
+    budget = max(0., gap-MOTION["arrival_m"])
+    limit = math.sqrt((entry+decel*lag)**2+2*decel*budget)-decel*lag
+    if desired <= limit:
+        return None
+    return dict(scale=limit/desired, limit_mps=limit, closing_mps=closing,
+                planned_closing_mps=planned, remaining_s=remaining, endpoint_error_m=endpoint_error)
+
+
 def derivatives(spline, elapsed):
     velocity = spline.derivative()
     return (spline.evaluate(elapsed), velocity.evaluate(elapsed),
@@ -495,6 +522,17 @@ class Route:
                     step = min(tick-last_tick, .12)*.9
                     yaw += max(-step, min(step, delta))
                 last_tick = tick
+                extra = {}
+                if (self.mode == "E2" and final and distance >= 1. and not passes
+                        and not self.fault and not getattr(self.inject, "fault", None)):
+                    cap = approach_cap(local-position, velocity, v,
+                                       active.start+active.points[-1].t-now,
+                                       math.dist(active.points[-1].position, local), float(error))
+                    if cap is not None:
+                        extra["approach_cap"] = dict(**cap, original=(self.reg.R @ v).tolist(),
+                                                     target=self.reg.world(local+p.center).tolist(),
+                                                     wall_ns=wall_ns)
+                        v = v*cap["scale"]
                 self.send(v, yaw)
                 command_count += 1
                 self.log("rolling_reference", **self.keys[p.seq], ros_ns=now_ns,
@@ -502,7 +540,7 @@ class Route:
                          velocity=(self.reg.R @ velocity).tolist(), error_m=float(error), gap_m=gap,
                          reference=self.reg.world(np.asarray(ref.position)+p.center).tolist(),
                          reference_velocity=(self.reg.R @ ref.velocity).tolist(),
-                         command=(self.reg.R @ v).tolist())
+                         command=(self.reg.R @ v).tolist(), **extra)
                 time.sleep(.035)
         except NoPlan as exc:
             if previous is None:

@@ -168,6 +168,26 @@ def once(kind, at=.25, **payload):
     return inject
 
 class FlightProtocol(unittest.TestCase):
+    def test_cap_bound_to_current_final_cubic_and_not_faults(self):
+        for mode, route, fault, enabled in (("E2",(3.,),None,True), ("E1",(3.,),None,False),
+                                            ("E2",(.86,),None,False), ("E2",(3.,),"stale_map",False)):
+            callback = lambda context: None
+            callback.fault = fault
+            f = Replay(mode)
+            f.run(route, inject=callback)
+            rows = f.log.get("rolling_reference")
+            adjusted = [r for r in rows if "approach_cap" in r]
+            self.assertIs(bool(adjusted), enabled)
+            for r in adjusted:
+                c = r["approach_cap"]
+                self.assertLess(c["scale"], 1.)
+                self.assertGreater(c["remaining_s"], .75)
+                self.assertLessEqual(c["endpoint_error_m"], .03)
+                self.assertEqual(c["target"], [403.,-300.,30.])
+                self.assertGreater(c["wall_ns"], 0)
+                np.testing.assert_allclose(r["command"], np.asarray(c["original"])*c["scale"])
+            self.assertEqual(f.planner.context, None)
+
     def test_a_healthy_gateway_cannot_mask_a_stalled_ego_thread(self):
         for mode in ("E1", "E2"):
             f = Replay(mode)
