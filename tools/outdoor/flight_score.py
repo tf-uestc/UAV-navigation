@@ -243,6 +243,48 @@ def launch_receipts(route, mode, attempt, events, out):
         errors.append("fusion_mismatch")
 
 
+def video_close(route, attempt, events, rows, frames):
+    """Bind the extra recorded confirmation to the actual end of the camera session."""
+    if (route["kind"] != "video" or route["split"] != "D" or route["vertices"] != [] or
+            attempt["stage"] != "video" or not frames or not rows):
+        raise ValueError("not a development video")
+    begin, hold, close, clock = (one(events, k) for k in
+                                  ("flight_begin", "post_hold", "video_end", "clock_summary"))
+    captures = events_of(events, "demo_exposure")
+    replies = events_of(events, "demo_detection")
+    if (len(captures) != 2 or len(replies) != 2 or
+            any(f["index"] != i or type(f["index"]) is not int or
+                f["file"] != "%06d.png" % i for i, f in enumerate(frames)) or
+            any(stamp(a[k]) >= stamp(b[k]) for a, b in zip(frames, frames[1:])
+                for k in ("sim_ns", "mono_ns"))):
+        raise ValueError("missing video timestamps")
+    for exp, reply, phase in zip(captures, replies, ("start", "finish")):
+        i = exp["index"]
+        if (type(i) is not int or not 0 <= i < len(frames) or
+                exp["phase"] != phase or reply["phase"] != phase or reply["index"] != i or
+                reply["cached"] is not False or reply["status"] != "ok" or not reply["box"] or
+                stamp(reply["stamp_ns"]) != exp["sim_ns"] or
+                stamp(reply["received_mono_ns"]) <= exp["mono_ns"] or
+                any(exp[k] != frames[i][k] for k in ("sim_ns", "mono_ns", "file", "sha256"))):
+            raise ValueError("unbound confirmation")
+    ns = int(MAX_GAP*NS)
+    if (replies[0]["ledger_id"] == replies[1]["ledger_id"] or
+            not replies[0]["received_mono_ns"] <= stamp(begin["mono_ns"]) < stamp(hold["mono_ns"]) <
+            captures[1]["mono_ns"] < replies[1]["received_mono_ns"] < stamp(close["mono_ns"]) or
+            not stamp(hold["sim_ns"]) < captures[1]["sim_ns"] < stamp(close["sim_ns"]) <= stamp(clock["sim_ns"]) or
+            not stamp(hold["wall_ns"]) < stamp(close["wall_ns"]) <= stamp(attempt["ended_ns"]) or
+            not stamp(hold["ros_ns"]) < stamp(close["ros_ns"]) <= clock["sim_ns"] or
+            abs(close["ros_ns"]-close["sim_ns"]) > ns or
+            abs((close["wall_ns"]-hold["wall_ns"])-(close["mono_ns"]-hold["mono_ns"])) > ns or
+            abs((number(close["s"])-number(hold["s"]))*NS-(close["mono_ns"]-hold["mono_ns"])) > ns or
+            any(abs(stamp(r[k])-close[k]) > ns for r in (frames[-1], rows[-1])
+                for k in ("mono_ns", "sim_ns")) or
+            abs(stamp(rows[-1]["ros_ns"])-close["ros_ns"]) > ns or
+            abs(stamp(rows[-1]["wall_ns"])-close["wall_ns"]) > ns):
+        raise ValueError("unbound video close")
+    return min(close["ros_ns"]+ns, clock["sim_ns"])
+
+
 class Trace:
     """Relate Journal seconds to the recorder's monotonic samples via the begin event."""
     def __init__(self, rows, events, out):
@@ -344,7 +386,10 @@ class Trace:
             out["errors"].append("sample_gap")
         # odom is sampled after the RPCs. Bound it in its own ROS clock,
         # not by subtracting the simulation stamp from a wall duration.
-        latest = np.r_[ros[1:], stamp(one(events, "post_hold")["ros_ns"])+int(MAX_GAP*NS)] if simulated else (
+        # Only a video has a separately logged confirmation after post_hold.
+        # Keep every adjacent ROS bound and the same per-sample age limits.
+        bound = stamp(one(events, "post_hold")["ros_ns"])+int(MAX_GAP*NS) if simulated else None
+        latest = np.r_[ros[1:], out.get("video_final_bound_ns", bound)] if simulated else (
             ros+(read_end-monotonic))
         if np.any(ros-odom > .25*NS) or np.any(odom > latest) or np.any(odom-ros > .25*NS):
             out["errors"].append("stale_telemetry")
@@ -970,6 +1015,11 @@ def score(route, mode, folder):
             times = [number(row["s"]) for row in events]
             if times != sorted(times):
                 err.append("event_order")
+            if route["kind"] == "video" or attempt.get("stage") == "video":
+                out["video_final_bound_ns"] = video_close(
+                    route, attempt, events, rows, read(folder, "frames.jsonl", out, True))
+            elif events_of(events, "video_end"):
+                raise ValueError("unexpected video marker")
             trace = Trace(rows, events, out)
             if (not contact and collision_ok and trace.covered and
                     "malformed_trajectory.jsonl" not in err):
