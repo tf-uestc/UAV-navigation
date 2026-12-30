@@ -1,0 +1,205 @@
+diff --git a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+--- a/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
++++ b/src/planner/plan_manage/include/plan_manage/outdoor_detour.h
+@@ -28,6 +28,10 @@
+   // tested and feasible remain totals. No state survives this call.
+   bool expanded = false;
+   int outer_tested = 0, outer_feasible = 0;
++  int bend_tested = 0, bend_feasible = 0;
++  double exit_slope = 0., exit_offset = 0., through_m = 0.;
++  double y = 0., vy = 0., drift = 0.;
++  bool bent = false;
+   double outer_radius = 0., inner_ms = 0.;
+   const char *inner_reject = nullptr, *outer_reject = nullptr;
+ };
+@@ -81,10 +85,12 @@
+   if (!(step > 0.) || std::max(extent, (target - p).norm()) / step > 1024.) return out;
+   const int n = static_cast<int>(std::ceil(std::max(extent, (target - p).norm()) / step));
+   double last = -1.;
+-  auto obstacle = [&](const V &point) {
++  bool axis_hit = false;
++  auto obstacle = [&](const V &point, bool on_axis) {
+     const double s = (point - p).dot(axis);
+     if (s >= -1e-8 && s <= remaining + 1e-8 && read(point) == 2)
+     {
++      axis_hit = axis_hit || on_axis;
+       out.lead = last < 0. ? std::max(0., s) : std::min(out.lead, std::max(0., s));
+       last = std::max(last, std::max(0., s));
+     }
+@@ -92,8 +98,8 @@
+   for (int i = 0; i <= n; ++i)
+   {
+     const double u = static_cast<double>(i) / n;
+-    obstacle(center + along * (u * extent));
+-    obstacle(p + (target - p) * u);
++    obstacle(center + along * (u * extent), true);
++    obstacle(p + (target - p) * u, false);
+   }
+   if (last < 0.) return out;
+   if (read(goal) == 2) { out.reason = "occupied_goal"; return out; }
+@@ -107,7 +113,7 @@
+   const V w = along * (speed / along.norm());
+   const V zero(0., 0., 0.);
+   double best = std::numeric_limits<double>::infinity(), best_offset = 0., best_clearance = 0.;
+-  V choice = target;
++  V choice = target, choice_velocity = tangent;
+   bool tied = false;
+   auto stale = [&]() {
+     if (out.timed_out) return true;
+@@ -134,14 +140,32 @@
+   // Bound the displacement from the axis AND the actual chord from p.
+   const double lateral = std::sqrt(std::max(0., h*h - reserve*reserve*along.dot(along)));
+   int limit = count;
+-  for (int k = 1; k <= limit; ++k)
++  out.y = y;
++  out.vy = v.dot(normal);
++  out.drift = drift;
++  // Keep every existing successful pass and every geometric tie intact.
++  // A fresh detour can get hidden behind the inflated obstacle between two
++  // scans. Only when already moving outward on the same side, try an angled
++  // measured continuation rather than assuming that occluded cells are free.
++  // No state, remembered trajectory or previous clearance is consumed.
++  const int cap = static_cast<int>(std::floor(lateral / r));
++  const bool continuing = axis_hit && std::abs(y) >= 2.*r && y * v.dot(normal) > 0.
++                      && y * drift > 0. && v.dot(axis) >= 0. && out.lead > brake
++                      && h + 1e-8 >= leg.horizon && remaining > h + 2.*brake
++                      && remaining > last + 2.*r + brake && cap > 0;
++  int end_pass = 0;
++  for (int serial = 1; serial <= limit || serial <= end_pass; ++serial)
+   {
+-    const bool outer = k > count;
++    const bool bend = serial > limit;
++    const int k = bend ? (serial - limit - 1) % cap + 1 : serial;
++    const double slope = !bend ? 0. : (serial - limit <= cap ? .30 : .50);
++    const bool outer = k > count || bend;
+     for (int sign : {-1, 1})
+     {
+       if (stale()) return out;
+       const double offset = sign * k * r, dy = offset - y;
+       if (std::abs(preferred) > r && preferred * offset < 0.) continue;
++      if (bend && (sign * y < 2.*r || sign * dy < r || sign * drift < r)) continue;
+       if (outer && (sign * y < -0.5*r || sign * drift < -0.5*r ||
+                     sign * dy < -0.5*r)) continue;
+       if (std::abs(dy) >= h) continue;
+@@ -150,7 +174,17 @@
+       if (advance < reserve) continue;
+       const V q = center + along * advance + normal * offset;
+       if ((q - p).norm() > h + 1e-8) continue;
++      const double through = std::max(advance + brake, last + 2. * r);
++      const double exit_y = offset + sign * slope * (through - advance);
++      // Reserve forward distance for a return with slope <= .8 and
++      // another full braking reserve; that future route is not authorized.
++      if (bend && (through + brake >= remaining || std::abs(exit_y) > 1.5*h ||
++                   std::abs(exit_y) > .8 * (remaining - through - brake))) continue;
++      V direction = along + normal * (sign * slope);
++      V pin_velocity = w;
++      if (bend) pin_velocity = direction * (speed / direction.norm());
+       ++out.tested;
++      if (bend) ++out.bend_tested;
+       if (outer) ++out.outer_tested;
+       const char *&first = outer ? out.outer_reject : out.inner_reject;
+       auto reject = [&](const char *reason) {
+@@ -196,29 +230,30 @@
+             const double s = (point - p).dot(axis), side = (point - origin).dot(normal);
+             if (s < previous - 1e-8 || s > finish + 1e-8) return reject("axis_reversal");
+             if (sign * side < -0.5*r || sign * (side - y) < -0.5*r ||
+-                std::abs(side) > lateral + 1e-8) return reject("side_reversal");
++                std::abs(side) > (bend ? std::abs(exit_y) : lateral) + 1e-8)
++              return reject("side_reversal");
+             previous = s;
+           }
+         }
+         return true;
+       };
+-      if (!segment(p, v, a, q, w)) continue;
++      if (!segment(p, v, a, q, pin_velocity)) continue;
+       // Check at least one braking reserve beyond the pin, including the
+       // visible blockage. If it would reach the end, check a stopped return
+       // to the real goal instead of a parallel line beyond it.
+-      const double through = std::max(advance + brake, last + 2. * r);
+       if (through + brake >= remaining)
+       {
+         if (!segment(q, w, zero, goal, zero)) continue;
+       }
+       else
+       {
+-        const V beyond = q + along * (through - advance);
+-        if (!segment(q, w, zero, beyond, w)) continue;
++        const V beyond = q + direction * (through - advance);
++        if (!segment(q, pin_velocity, zero, beyond, pin_velocity)) continue;
+       }
+       ++out.feasible;
+       if (outer) ++out.outer_feasible;
+-      const double cost = std::abs(offset - preferred) + 0.2 * std::abs(offset)
++      if (bend) ++out.bend_feasible;
++      const double cost = (bend ? std::abs(offset - (y + v.dot(normal))) + r*slope : std::abs(offset - preferred)) + 0.2 * std::abs(offset)
+                         - 1.5 * width * r - (preferred == 0. ? 0. : 0.1 * advance)
+                         - r * room[sign > 0] / ((n + 1) * count);
+       if (cost < best - 1e-7)
+@@ -227,12 +262,17 @@
+         best_offset = offset;
+         best_clearance = width * r;
+         choice = q;
++        choice_velocity = pin_velocity;
++        out.bent = bend;
++        out.exit_slope = sign * slope;
++        out.exit_offset = exit_y;
++        out.through_m = through;
+         tied = false;
+       }
+       else if (std::abs(cost - best) <= 1e-7 && best_offset * offset < 0.)
+         tied = true;
+     }
+-    if (k == count && !out.feasible && !tied && h + 1e-8 >= leg.horizon &&
++    if (!bend && k == count && !out.feasible && !tied && h + 1e-8 >= leg.horizon &&
+         out.lead > leg.horizon + 1e-8 && remaining > h + 2.*brake &&
+         remaining > last + 2.*r + brake && v.dot(axis) >= 0.)
+     {
+@@ -245,6 +285,18 @@
+         out.expanded = true;
+         out.outer_radius = limit * r;
+       }
++    }
++    if (serial == limit && continuing && !out.feasible && !tied)
++    {
++      if (stale()) return out;
++      if (!out.expanded)
++      {
++        out.inner_ms = std::chrono::duration<double, std::milli>(
++            std::chrono::steady_clock::now() - start).count();
++        out.expanded = true;
++        out.outer_radius = cap * r;
++      }
++      end_pass = limit + 2 * cap;
+     }
+   }
+   if (out.expanded && !out.outer_tested) out.outer_reject = "direction_or_reserve";
+@@ -255,10 +307,10 @@
+     return out;
+   }
+   target = choice;
+-  tangent = w;
++  tangent = choice_velocity;
+   out.offset = best_offset;
+   out.clearance = best_clearance;
+-  out.reason = out.expanded ? "expanded_ribbon" : "inflated_ahead";
++  out.reason = out.bent ? "curved_ribbon" : out.expanded ? "expanded_ribbon" : "inflated_ahead";
+   out.selected = true;
+   return out;
+ }
+diff --git a/src/planner/plan_manage/src/ego_replan_fsm.cpp b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+--- a/src/planner/plan_manage/src/ego_replan_fsm.cpp
++++ b/src/planner/plan_manage/src/ego_replan_fsm.cpp
+@@ -710,7 +710,11 @@
+              << " expanded=" << guide.expanded << " outer_radius_m=" << guide.outer_radius
+              << " outer_probes=" << guide.outer_tested << " outer_feasible=" << guide.outer_feasible
+              << " outer_first_reject=" << (guide.outer_reject ? guide.outer_reject : "none")
+-             << " outer_window_ms=" << (guide.expanded ? guide_ms - guide.inner_ms : 0.);
++             << " outer_window_ms=" << (guide.expanded ? guide_ms - guide.inner_ms : 0.)
++             << " angled_probes=" << guide.bend_tested << " angled_feasible=" << guide.bend_feasible
++             << " angled_selected=" << guide.bent << " exit_slope=" << guide.exit_slope
++             << " exit_offset_m=" << guide.exit_offset << " through_m=" << guide.through_m
++             << " y_m=" << guide.y << " vy_mps=" << guide.vy << " drift_m=" << guide.drift;
+       return detail.str();
+     };
+     ros::SteadyTime solve_begin;
