@@ -69,3 +69,22 @@ python -B -m tools.outdoor.corridors verify H H1 H2 H3 H4 --exclude D/manifest.j
 ~~~
 
 H 每类至少 4 条共至少 24 条。H 细测区与已提供的 D 细测区间隔至少 2 m，另以 0.25 m 采样排除距 D 任务折线不足 8.25 m 的走廊。至少提供一份带相邻 `design.json` 的开发清单。采集缺站、类别不足或交叉泄漏时不能写出 H 清单。独立执行者负责完整提供所有开发清单。几何清单的通过不表示实际完成、无碰撞、未知区安全或规划器已看到障碍，这些须分别复核。
+
+## 可选的林间补选
+
+仅在 H 设计时显式给出 `--forest-supplement` 才启用。主测区先按原有采样、抽取和洗牌顺序生成全部路线。补选从同一指定种子另起随机序列，按缺口向末尾追加林间项。原候选、原行号、原见证及其他类别的配额均保持。D 不接受此开关。需要附加静态测区时，按固定顺序放入 `--forest-extra`，不混入主测区位置参数。
+
+~~~sh
+python -B -m tools.outdoor.corridors design H1 H2 H3 H4 H5 H6 --split H --count 4 --mount-z .39 --horizon 2.0 --forest-supplement --forest-extra H7 H8 H9 --exclude D/manifest.json D2/manifest.json probes/manifest.json video/manifest.json
+python -B -m tools.outdoor.corridors verify H H1 H2 H3 H4 H5 H6 --forest-extra H7 H8 H9 --exclude D/manifest.json D2/manifest.json probes/manifest.json video/manifest.json --raw
+~~~
+
+第一行只检查静态覆盖。独立执行者确认够额后才在相同参数后加 `--out H` 冻结到新目录。第二行重放已冻结设计，开关取自 `design.json`，主测区、附加测区和排除清单均要按原序提供。有原档时用 `--raw` 重建每片测区，包括没有入选路线的附加测区。紧凑栅格只能做初查，不能替代原档重建。
+
+1. 附加测区只生成林间候选，先走每片至多 160 个原始起点、16 个航向的常规网格。采集完整性、测区隔离和哈希要求与主测区一致。
+2. 仍有缺口时按主测区、附加测区的输入顺序补查。每隔 0.25° 投影实测树干，在 18 m 最长弦末端相邻角度间距小于一格。两对树干须互不复用。由两对的横距、沿程错位、端部留距和交点间隔共同限制航向及起点范围，在其中枚举 0.1 m 格心。预筛只能排除不合格位置。起点净空仍须至少 1.1 m，并重新通过 `plane_fit`。最终路线由原 `Patch.candidates` 逐 0.05 m 查净空并生成实测树干见证。
+3. 每条补充路线均对照全部已选路线和开发走廊。树干按水平位置排重，跨高度且测区重叠时最小树心间距由 0.8 m 增至 1.8 m。同一航线换高度也不能重复入选。任何类别不足均拒绝写出 H。
+
+`design.json` 中 `forest_supplement` 分列原候选数、原选中行数、附加测区数、常规和细枚举的候选及入选数。`sources` 中附加测区标为 `forest_only`。细枚举在够额时结束，已复用的树组不重复展开，因此其候选数仅统计实际送交独立性审查的提案。
+
+`python -B -m unittest tests.outdoor.test_forest_supplement` 使用合成地形。可将 `UAV_FOREST_STATIC_AUDIT` 指向独立静态审计目录，追加六片紧凑栅格与四份开发排除清单的内存重放。测试不写出任何实测路线。

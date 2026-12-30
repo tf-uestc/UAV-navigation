@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from hashlib import sha256
+from itertools import combinations
 import json
 import math
 from pathlib import Path
@@ -607,8 +608,182 @@ def independent(candidate, others, min_sep):
     return True
 
 
-def design(patches, split, count, kinds, seed, exclude):
+# A quarter degree moves the end of an 18 m chord by less than one cell.
+FOREST_BEARINGS = 1440
+
+
+def forest_windows(patch, angle, launches):
+    """Launch cells in the common strip of two possible measured gates.
+
+    The projection is only a prefilter. Every proposal must still pass the
+    unmodified ground fit, five-centimetre ray and actual forest witness.
+    """
+    axis = np.array([math.cos(angle), math.sin(angle)])
+    left = np.array([-axis[1], axis[0]])
+    f, y = patch.xy @ axis, patch.xy @ left
+    gap = y[:, None] - y
+    positive, negative = np.nonzero((gap >= 1.8) & (gap <= 7.) & (abs(f[:, None] - f) <= 2.))
+    for first, second in combinations(zip(positive, negative), 2):
+        ids = [*first, *second]
+        if len(set(ids)) != 4:
+            continue
+        # All four stems must project strictly inside the two end margins.
+        low, high = max(f[ids]) + 1. - 18., min(f[ids]) - 1.
+        a, b, c, d = ids
+        lo = max(y[a]-4., y[c]-4., y[b]+.8, y[d]+.8)
+        hi = min(y[a]-.8, y[c]-.8, y[b]+4., y[d]+4.)
+        if high <= low or hi < lo:
+            continue
+
+        def along(pair, offset):
+            i, j = pair
+            return f[j] + (f[i]-f[j]) * (offset-y[j]) / (y[i]-y[j])
+
+        # The difference of the two intersections is affine in the offset.
+        if max(abs(along(first, o)-along(second, o)) for o in (lo, hi)) < 2.5:
+            continue
+        corners = np.array([axis*s + left*o for s in (low, high) for o in (lo, hi)])
+        x0, y0 = np.maximum(15, np.floor((corners.min(axis=0)-patch.origin)/GRID).astype(int))
+        x1, y1 = np.minimum([patch.w-15, patch.h-15],
+                            np.ceil((corners.max(axis=0)-patch.origin)/GRID).astype(int))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        ys, xs = np.nonzero(launches[y0:y1, x0:x1])
+        if not len(xs):
+            continue
+        xy = patch.origin + (np.c_[x0+xs, y0+ys] + .5) * GRID
+        s, t = (xy*axis).sum(axis=1), (xy*left).sum(axis=1)
+        hits = ((s > low) & (s < high) & (t >= lo) & (t <= hi) &
+                (abs(along(first, t)-along(second, t)) >= 2.5))
+        if not hits.any():
+            continue
+        # A subset of Patch.candidates' samples can reject a blocked chord
+        # cheaply. It cannot establish clearance or qualify a forest route.
+        xy = xy[hits]
+        need = np.maximum(7., np.floor(max(f[ids])-s[hits])+2.)
+        sample = np.arange(0., 18.01, .05)[::5]
+        probes = xy[:, None, :] + (sample[:, None]*axis)[None, :, :]
+        room = patch.sample("clearance", probes.reshape(-1, 2)).reshape(len(xy), -1)
+        keep = ((room >= .8) | (sample > need[:, None])).all(axis=1)
+        if keep.any():
+            yield patch.xy[ids], xy[keep]
+
+
+def forest_stems(row):
+    return [pair[key]["center"] for pair in row["witness"]["geometry"]["pairs"]
+            for key in ("left", "right")]
+
+
+def repeated_stem(centers, patch, used):
+    """Retain the 0.8 m plan-view test and widen it across overlapping heights."""
+    x0, y0, x1, y1 = patch.proof["bounds"]
+    for prior, source in used:
+        a0, b0, a1, b1 = source.proof["bounds"]
+        overlap = min(x1, a1) > max(x0, a0) and min(y1, b1) > max(y0, b0)
+        radius = 1.8 if patch.z != source.z and overlap else .8
+        if any(math.dist(a, b) < radius for a in centers for b in prior):
+            return True
+    return False
+
+
+def dense_forest(patch, rng, used):
+    def enough_stems():
+        return sum(not repeated_stem([p], patch, used) for p in patch.xy) >= 4
+
+    if not enough_stems():
+        return
+    # A launch disk cannot have five agreeing laser cells if even the
+    # enclosing square contains fewer than five finite laser observations.
+    window = 2*math.ceil(1.25/float(patch.surface["resolution"])) + 1
+    finite = np.isfinite(patch.surface["laser_top_z"]).astype(np.uint8)
+    count = cv2.boxFilter(finite, cv2.CV_32S, (window, window),
+                          normalize=False, borderType=cv2.BORDER_CONSTANT)
+    launches = (patch.data["clearance"] >= 1.1) & (count >= 5)
+    floors = {}
+    for index in rng.permutation(FOREST_BEARINGS):
+        angle = int(index) * (2.*math.pi/FOREST_BEARINGS)
+        examined = set()
+        for centers, points in forest_windows(patch, angle, launches):
+            if repeated_stem(centers, patch, used):
+                continue
+            for i in rng.permutation(len(points)):
+                start = points[i]
+                key = tuple(start)
+                if key in examined:
+                    continue
+                examined.add(key)
+                if key not in floors:
+                    floors[key] = plane_fit(patch.surface, start, patch.z)
+                if floors[key] is None:
+                    continue
+                before = len(used)
+                yield from patch.candidates(start, floors[key], angle, {"forest"})
+                # The consumer appends only accepted, actual witness stems.
+                if len(used) != before:
+                    if not enough_stems():
+                        return
+                    if repeated_stem(centers, patch, used):
+                        break
+
+
+def supplement_forest(patches, extra, seed, count, result, old, rejected, origins):
+    """Append only. All original candidates, selections and RNG draws are final."""
+    rng = np.random.default_rng(seed)
+    missing = count - sum(row["kind"] == "forest" for row in result)
+    by_id = {identity(p.proof): p for p in (*patches, *extra)}
+    used = [(forest_stems(row), by_id[row["witness"]["patch"]]) for row in result if row["kind"] == "forest"]
+    stats = dict(method="measured-pairs-v1", bearings=FOREST_BEARINGS, cell_m=GRID,
+                 original_selected=len(result), extra_patches=len(extra), grid_candidates=0,
+                 grid_selected=0, dense_candidates=0, dense_selected=0)
+
+    def accept(candidate):
+        nonlocal missing
+        patch = by_id[candidate["witness"]["patch"]]
+        actual = forest_stems(candidate)
+        if not independent(candidate, result, 2.) or repeated_stem(actual, patch, used):
+            rejected["similar"] += 1
+            return False
+        new = footprints(candidate)
+        if any(np.any(np.sum((path[:, None]-new)**2, axis=-1) < 8.25**2) for path in old):
+            rejected["prior_corridor"] += 1
+            return False
+        result.append(candidate)
+        used.append((actual, patch))
+        missing -= 1
+        return True
+
+    # Extra patches never participate in the primary lottery or any other kind.
+    grid = []
+    for patch in extra:
+        starts = patch.starts()
+        origins.append(dict(patch=identity(patch.proof), starts=len(starts), stems=len(patch.stems),
+                            bounds=patch.proof["bounds"], altitude=patch.z, forest_only=True))
+        for index in rng.permutation(len(starts))[:160]:
+            start, floor = starts[index]
+            for i in range(16):
+                grid.extend(patch.candidates(start, floor, i*math.pi/8, {"forest"}))
+    stats["grid_candidates"] = len(grid)
+    for index in rng.permutation(len(grid)):
+        if not missing:
+            break
+        if accept(grid[index]):
+            stats["grid_selected"] += 1
+    for patch in (*patches, *extra):
+        if not missing:
+            break
+        for row in dense_forest(patch, rng, used):
+            stats["dense_candidates"] += 1
+            if accept(row):
+                stats["dense_selected"] += 1
+                if not missing:
+                    break
+    return stats
+
+
+def design(patches, split, count, kinds, seed, exclude, *, forest_supplement=False, forest_extra=()):
     """Predetermined geometrical screening and seeded selection, without controller outcomes."""
+    if forest_extra and not forest_supplement or forest_supplement and (split != "H" or "forest" not in kinds):
+        raise ValueError("forest supplement requires holdout forest and explicit opt-in")
     if not 1 <= count <= 50 or not kinds or not kinds <= set(KINDS):
         raise ValueError("invalid route quota")
     rng = np.random.default_rng(seed)
@@ -644,10 +819,16 @@ def design(patches, split, count, kinds, seed, exclude):
                 break
         result.extend(attempts)
     rng.shuffle(result)
+    if forest_supplement:
+        supplemental = supplement_forest(patches, forest_extra, seed, count, result, old, rejected, origins)
     missing = {k: count-sum(r["kind"] == k for r in result) for k in kinds}
     stats = dict(seed=seed, sources=origins, candidates={k: len(v) for k,v in pool.items()},
                  rejected=dict(rejected), missing={k:v for k,v in missing.items() if v},
                  requested_per_kind=count, selected=len(result))
+    if forest_supplement:
+        supplemental["original_candidates"] = stats["candidates"]["forest"]
+        stats["candidates"]["forest"] += supplemental["grid_candidates"] + supplemental["dense_candidates"]
+        stats["forest_supplement"] = supplemental
     return result, stats
 
 
@@ -672,22 +853,28 @@ def distinct_areas(limits, patch):
     return all(max(x0-a1, a0-x1, y0-b1, b0-y1) >= 2. for a0, b0, a1, b1 in limits)
 
 
-def assemble(folders, *, split, count, kinds, seed, mount, exclusions, horizon=2., raw=False):
+def assemble(folders, *, split, count, kinds, seed, mount, exclusions, horizon=2., raw=False,
+             forest_supplement=False, forest_extra=()):
+    if forest_extra and not forest_supplement or forest_supplement and split != "H":
+        raise ValueError("forest supplement requires holdout and explicit opt-in")
     if (not -.20 <= mount <= .40 or horizon not in (2.,2.8) or split not in ("D", "H") or
             split == "H" and (kinds != set(KINDS) or count < 4 or not exclusions)):
         raise ValueError("expected measured mount and horizon, full holdout >=24 and excluded development")
     old, limits = prior_areas(exclusions)
     patches = [Patch.read(f, mount, raw=raw) for f in folders]
-    if not patches or len(set(identity(p.proof) for p in patches)) != len(patches):
+    extra = [Patch.read(f, mount, raw=raw) for f in forest_extra]
+    all_patches = patches + extra
+    if not patches or len(set(identity(p.proof) for p in all_patches)) != len(all_patches):
         raise ValueError("missing or duplicate surveys")
     if split == "H":
         if not limits or not any(r["kind"] in KINDS for r in old):
             raise ValueError("development manifest with adjacent design.json required")
-        if not all(distinct_areas(limits,p) for p in patches):
+        if not all(distinct_areas(limits,p) for p in all_patches):
             raise ValueError("fine surveys overlap development areas")
-        if any(p.proof["stations"] != p.proof["planned"] for p in patches):
+        if any(p.proof["stations"] != p.proof["planned"] for p in all_patches):
             raise ValueError("incomplete holdout survey")
-    rows, stats = design(patches, split, count, kinds, seed, old)
+    rows, stats = design(patches, split, count, kinds, seed, old,
+                         forest_supplement=forest_supplement, forest_extra=extra)
     stats.update(schema="cabinlake-routes-v1", split=split, mount_z=mount, horizon=horizon,
                  exclusions=[terrain.digest(e) for e in exclusions], prior_bounds=limits)
     manifest, proofs = [], {}
@@ -717,7 +904,7 @@ def freeze(folders, output, **options):
     return stats
 
 
-def verify(folders, output, exclusions=(), raw=False):
+def verify(folders, output, exclusions=(), raw=False, *, forest_extra=()):
     """Rebuild the complete seeded selection; never use flight outcomes or controller logs."""
     record = read_record(output/"design.json")
     roster = read_record(output/"manifest.json")
@@ -725,7 +912,8 @@ def verify(folders, output, exclusions=(), raw=False):
     stats, manifest, proofs = assemble(
         folders, split=record["split"], count=record["requested_per_kind"],
         kinds=set(record["candidates"]), seed=record["seed"], mount=record["mount_z"],
-        exclusions=exclusions, horizon=record["horizon"], raw=raw)
+        exclusions=exclusions, horizon=record["horizon"], raw=raw,
+        forest_supplement="forest_supplement" in record, forest_extra=forest_extra)
     if (not manifest or stats["split"] == "H" and stats["missing"] or
             identity(stats) != identity(record) or stats["manifest_sha"] != identity(roster) or
             stats["witnesses_sha"] != identity(details)):
@@ -761,11 +949,16 @@ def main():
     design_cmd.add_argument("--horizon", type=float, choices=(2.,2.8), default=2.)
     design_cmd.add_argument("--seed", type=int, default=SEED)
     design_cmd.add_argument("--exclude", nargs="+", type=Path, default=[])
+    design_cmd.add_argument("--forest-supplement", action="store_true",
+                            help="H only: append independent measured forest routes after the primary draw")
+    design_cmd.add_argument("--forest-extra", nargs="+", type=Path, default=[],
+                            help="ordered additional surveys for the forest supplement only")
     design_cmd.add_argument("--out", type=Path)
     check = commands.add_parser("verify")
     check.add_argument("design", type=Path)
     check.add_argument("surveys", type=Path, nargs="+")
     check.add_argument("--exclude", nargs="+", type=Path, default=[])
+    check.add_argument("--forest-extra", nargs="+", type=Path, default=[])
     check.add_argument("--raw", action="store_true")
     args = parser.parse_args()
     if args.action == "tiles":
@@ -779,9 +972,10 @@ def main():
     elif args.action == "design":
         result = freeze(args.surveys, args.out, split=args.split, count=args.count,
                         kinds=set(args.kinds), seed=args.seed, mount=args.mount_z, exclusions=args.exclude,
-                        horizon=args.horizon)
+                        horizon=args.horizon, forest_supplement=args.forest_supplement,
+                        forest_extra=args.forest_extra)
     elif args.action == "verify":
-        result = verify(args.surveys, args.design, args.exclude, args.raw)
+        result = verify(args.surveys, args.design, args.exclude, args.raw, forest_extra=args.forest_extra)
     else:
         result = fuse(args.root, args.z)
     print(terrain.canonical(result).decode())
