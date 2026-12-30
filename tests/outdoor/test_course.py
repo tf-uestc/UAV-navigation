@@ -580,7 +580,9 @@ while time.monotonic() < limit and not (root/'finish').exists():
                                  "CMAKE_PREFIX_PATH","LD_LIBRARY_PATH","VIRTUAL_ENV")}
             child = Mock()
             child.wait.return_value = 0
-            with patch.dict(c.os.environ,dict(env,UAV_EGO_POOL="unused",UNRELATED="unused"),clear=True), \
+            # Rebind the mapping for this test. Clearing the native environment
+            # can lose empty Git configuration values on Windows when restored.
+            with patch.object(c.os,"environ",dict(env,UAV_EGO_POOL="unused",UNRELATED="unused")), \
                     patch.object(c.subprocess,"Popen",return_value=child) as spawned:
                 c.invoke(b,source,"flight",(3,4))
             args = spawned.call_args.args[0]
@@ -620,7 +622,7 @@ while time.monotonic() < limit and not (root/'finish').exists():
                 binary.write_bytes(binary.name.encode())
             fake = Mock()
             fake.RosPack.return_value.get_path.return_value = str(base/"share/ego_planner")
-            with patch.dict(c.os.environ, {"SITL_BUILD":str(sitl)}, clear=True), \
+            with patch.object(c.os,"environ",{"SITL_BUILD":str(sitl)}), \
                     patch.object(c.sys,"platform","linux"), patch.object(c,"ROOT",code), \
                     patch.object(Path,"cwd",return_value=code), patch.dict(c.sys.modules, rospkg=fake):
                 self.assertEqual(c.live_builds(item),
