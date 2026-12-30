@@ -6,7 +6,7 @@ import numpy as np
 
 from . import _single_radial as radial
 from . import foreground, frustum, near_backup, near_pair, relief
-from ._ranging_geometry import FRESH_NS, HISTORY_NS, box_pixels, reject
+from ._ranging_geometry import FRESH_NS, HISTORY_NS, Returns, box_pixels, reject
 from .contracts import Estimate, TargetView
 
 
@@ -18,6 +18,87 @@ _BLOCK = ("invalid_view", "invalid_geometry", "ambiguous_foreground", "competing
 
 def _blocked(why):
     return why.split(":")[-1] in _BLOCK
+
+
+class _Occluded(Exception):
+    pass
+
+
+def _occluded(view, point, proof):
+    """Test line of sight from the colour camera, independently of beam travel.
+
+    A displaced scanner can see behind a narrow front patch. A small optical
+    cone around the proposed endpoint is sufficient to examine every local
+    triangle which could cover this pixel. Build topology before cropping,
+    so a closer beam from outside the colour image can break a spurious link.
+    """
+    rays = relief._latest(view, {})
+    if rays is None:
+        return False
+    cam = view.camera
+    uv, z = cam.project(point)
+    detail = proof["occlusion"] = dict(pixel=uv.tolist(), optical_z=float(z), faces=0)
+    if z <= 0.:
+        raise ValueError("behind camera")
+    # Only real current directions in the image may support a veto. The
+    # 0.05 chord is about two local elevation intervals in the nominal rig.
+    near = np.flatnonzero((rays.end[:, 2] > .01) & (rays.end[:, 2] < z-.025-.015*z))
+    if len(near) < 3:
+        return False
+    axis = (point-cam.origin) @ cam.optical_to_enu
+    axis /= np.linalg.norm(axis)
+    d = rays.end[near]
+    gap = np.linalg.norm(d/np.linalg.norm(d, axis=1)[:, None]-axis, axis=1)
+    near = near[gap <= .05]
+    if len(near) < 3:
+        return False
+    first = near_pair._rays(rays)
+    ids = np.flatnonzero(np.isin(first.row, rays.row[near]))
+    pixels = relief._project(first.end[ids], cam.K)
+    in_frame = ((pixels >= 0.) & (pixels < [cam.width, cam.height])).all(axis=1)
+    ids, pixels = ids[in_frame], pixels[in_frame]
+    if len(ids) < 3:
+        return False
+    x, y = np.floor(pixels).astype(int).T
+    keep = relief._first(y*cam.width+x, first.end[ids, 2], pixels[:, 0], pixels[:, 1])
+    ids, pixels = ids[keep], pixels[keep]
+    if len(ids) < 3:
+        return False
+    cloud = view.scans[-1]
+    rows = first.row[ids]
+    detail["nearby"] = rows.tolist()
+    samples = Returns(cloud.points_enu[rows], pixels, pixels-uv, first.end[ids, 2],
+                      np.full(len(ids), cam.stamp_ns-cloud.stamp_ns), rows)
+    front = first.end[:, 2] < z-.025-.015*z
+    mapping = np.cumsum(front)-1
+    scene = frustum._Scan(samples, cloud.points_enu[first.row[front]], mapping[ids], ())
+    try:
+        mesh, _ = radial._angular(view, scene, np.ones(len(ids), bool))
+    except frustum._Abstain:
+        return False
+    # Do not fill a hole by taking the convex hull of disconnected samples.
+    # The scanner graph already limits beam spacing, range slope, aspect
+    # ratio and orientation. Also bound the RGB separation of each edge.
+    faces = mesh.triangles
+    a, b, c = cam.rays(pixels)[faces].transpose(1, 0, 2)
+    span = np.maximum.reduce([np.linalg.norm(e, axis=1) for e in (a-b, b-c, c-a)])
+    faces = faces[span <= .05]
+    detail["faces"] = len(faces)
+    if not len(faces):
+        return False
+    a, b, c = (pixels[faces]-uv).transpose(1, 0, 2)
+    area = radial._det(b-a, c-a)
+    weights = np.column_stack([radial._det(b, c), radial._det(c, a), radial._det(a, b)])/area[:, None]
+    edges = np.column_stack([np.linalg.norm(e, axis=1) for e in (b-c, c-a, a-b)])
+    margin = np.min(weights*abs(area[:, None])/edges, axis=1)
+    j = int(np.argmax(margin))
+    # Include an exactly grazing hit. The tolerance is for float32 ENU
+    # quantization, not an expanded mask around the triangle.
+    if margin[j] < -.0002:
+        return False
+    front = float(1./(weights[j] @ (1./samples.z[faces[j]])))
+    detail.update(face=rows[faces[j]].tolist(), margin_px=float(margin[j]), front_z=front)
+    return bool(front < z-.025-.015*z)
 
 
 def _raw(value, view, row, proof):
@@ -33,6 +114,9 @@ def _raw(value, view, row, proof):
             or np.any(uv < center-half) or np.any(uv >= center+half)
             or not 0 <= cam.stamp_ns-scan.stamp_ns <= FRESH_NS):
         raise ValueError("invalid physical endpoint")
+    if _occluded(view, point, proof):
+        proof["occlusion"]["candidate_row"] = int(row)
+        raise _Occluded
     proof.update(selected_row=int(row), scan_ns=scan.stamp_ns, age_ns=cam.stamp_ns-scan.stamp_ns,
                  laser_origin=scan.origin.tolist(), direction_enu=(beam/length).tolist(),
                  beam_m=float(length), pixel=uv.tolist(), endpoint_enu=point.tolist(),
@@ -180,6 +264,10 @@ def laser(view: TargetView, bgr=None, *, evidence=None) -> Estimate:
         return _abstain("invalid_view", proof)
     try:
         return _laser(view, bgr, proof)
+    except _Occluded:
+        if proof.get("modality") == "f1_laser":
+            proof["primary"]["decision"] = "nearer_obstruction"
+        return _abstain("nearer_obstruction", proof)
     except (ValueError, cv2.error, np.linalg.LinAlgError):
         proof.update(decision="invalid_geometry", modality="abstain", depth_blocked=True)
         return reject("single:invalid_geometry")
@@ -277,6 +365,9 @@ def _direct(baseline, view, packet, bgr, proof):
     if not _registered(bgr, inner, proof):
         proof["near"] = "displaced_contour"
         return baseline
+    if _occluded(view, physical, proof):
+        proof["occlusion"]["candidate_native_pixel"] = pixel
+        raise _Occluded
     proof.update(modality="native_"+coverage, near="accepted", native_pixel=pixel,
                  endpoint_enu=physical.tolist(), slant_m=slant,
                  camera_origin=camera.origin.tolist(), direction_enu=camera.rays(pixel).tolist())
@@ -309,6 +400,9 @@ def supplement(baseline: Estimate, view: TargetView, depth_view=None, *, bgr=Non
             proof.update(near="accepted", modality="paired_laser", native_pixel=detail["native_pixel"])
             return _raw(paired, view, detail["selected_row"], proof)
         return _direct(baseline, view, depth_view, bgr, proof)
+    except _Occluded:
+        proof.update(modality="abstain", near="nearer_obstruction")
+        return baseline
     except (ValueError, cv2.error, np.linalg.LinAlgError):
         proof.update(modality="abstain", near="invalid_geometry")
         return baseline
