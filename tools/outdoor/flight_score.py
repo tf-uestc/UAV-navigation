@@ -85,7 +85,7 @@ def runs(mask):
 
 
 def events_of(events, name):
-    return [e for e in events if e["event"] == name]
+    return [e for e in events if e.get("event") == name]
 
 
 def one(events, name):
@@ -110,6 +110,8 @@ def read(folder, name, out, lines=False, *, array_root=False):
             row = json.loads(line, parse_constant=_bad_constant)
             if not isinstance(row, list if array_root else dict):
                 raise ValueError("not an object")
+            if name=="events.jsonl" and (not isinstance(row.get("event"),str) or not row["event"]):
+                raise ValueError("event name required")
             result.append(row)
         except ValueError:
             out["errors"].append("malformed_"+name)
@@ -935,6 +937,18 @@ def score(route, mode, folder):
             check(*args)
         except INVALID as exc:
             err.append(check.__name__+":"+str(exc)[:120])
+    has_native=any(isinstance(e,dict) and e.get("event") in ("boot_sample","timesync_arm")
+                   for e in events)
+    if route["split"]!="D" or "native_clock" in attempt or has_native:
+        from .verify_boot import verify
+        if ("native_clock" in attempt or route["split"]!="D") and (
+                attempt.get("native_clock")!="passthrough_epoch_uint32_ms"):
+            err.append("invalid_clock_profile")
+        else:
+            try:
+                out["native_clock"]=verify(folder,min_age_ms=15)
+            except INVALID:
+                err.append("unverified_clock")
     out["run_verified"] = all(e == "execution_failed" for e in err)
     if route["kind"] in ("detour", "forest", "unknown"):
         from .evidence import bound_receipt

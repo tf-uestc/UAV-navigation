@@ -220,6 +220,7 @@ def run(a):
     write_json(folder/"route.json",route)
     proof=dict(stage="clock_probe" if probe else ("video" if video else "route"),reason="started",mode=a.mode,route_id=route["id"],
                run_id=folder.name,start_ok=False,complete=False,split=route["split"],slot=slot,
+               native_clock="passthrough_epoch_uint32_ms",
                config_sha=None,manifest_sha=digest(folder/"manifest.json"),build_sha=None,
                started_ns=time.time_ns())
     write_json(folder/"attempt.json",proof)

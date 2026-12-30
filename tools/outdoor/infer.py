@@ -18,7 +18,7 @@ from .sensors import legacy, native_depth, near_view, read_observation, view_for
 
 PRIMARY = ("R0","R1","R2","R3","R4","R5")
 LASER = PRIMARY[1:]
-PARALLAX = ("F2","F2L","F3","F3N","F4")
+PARALLAX = ("F2","F2L","F3","F3N","F4","F4N")
 
 
 def laser_with_depth(view,base,depth,depth_stamp):
@@ -98,9 +98,13 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             native=(near_view(cam,box,dep,meta["depth_ns"])
                     if mode=="F3N" and optional_depth() is not None else None)
             value=surface(view,color,others,depth_view=native)
-        elif mode=="F4":
+        elif mode in ("F4","F4N"):
             from navigation_core.outdoor.dense import estimate as dense
-            value=dense(view,color,others)
+            from navigation_core.outdoor.near_backup import supplement as backup
+            baseline=dense(view,color,others)
+            value=baseline
+            if mode=="F4N" and baseline.surface_enu is None and optional_depth() is not None:
+                value=backup(baseline,view,near_view(cam,box,dep,meta["depth_ns"]))
         elif mode=="R7" and base in LASER:
             # Measure full R7 inference even when other modes were computed above.
             baseline=estimate(view,base)
@@ -112,9 +116,30 @@ def infer(folder,modes,base=None,negative=False,receipt="detector.json",lateral=
             raise ValueError("mode or R7 base not frozen")
         elapsed=(time.perf_counter()-t)*1e3
         out=dict(sample,mode=mode,**asdict(value),range_m=value.range_m(cam),ms=elapsed,
-                 depth_error=depth_error if mode in ("R0","R7","F3N") else None)
+                 depth_error=depth_error if mode in ("R0","R7","F3N","F4N") else None)
         if mode in PARALLAX:
             out.update(side_inputs=side_inputs)
+        if mode=="F4N" and box is not None:
+            out.update(base="F4",base_estimate=asdict(baseline))
+            if baseline.surface_enu is not None and value!=baseline:
+                raise RuntimeError("unnecessary near-field override")
+            if negative:
+                controls={}
+                for name,sd in (("none",None),("near_false",1.4),("far_false",47.),
+                                ("nan",np.nan),("jitter",1.4)):
+                    packet=None
+                    if sd is not None:
+                        field=np.full((256,256),sd,np.float32)
+                        if name=="jitter":
+                            field+=np.random.RandomState(0).normal(0.,.00025,field.shape)
+                        packet=near_view(cam,box,field,cam.stamp_ns)
+                    check=backup(baseline,view,packet)
+                    controls[name]=dict(changed_vs_base=check!=baseline,valid=check.surface_enu is not None,
+                                        r=check.range_m(cam),source=check.source,reason=check.reason)
+                    if ((baseline.surface_enu is not None and baseline!=check) or
+                            (baseline.surface_enu is None and check.surface_enu is not None)):
+                        raise RuntimeError("near-field control changed decision")
+                out["controls"]=controls
         if mode=="R7" and box is not None:
             if baseline is None:
                 baseline=estimate(view,base)

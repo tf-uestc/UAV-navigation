@@ -227,6 +227,29 @@ class Scoring(unittest.TestCase):
             proof.write_text(json.dumps({key: True}), encoding="utf8")
             self.assertFalse(score(route, "E2", self.root)["completed"])
 
+    def test_clock_proof_cannot_be_disabled_by_dropping_launch_file(self):
+        for tag in ("boot_sample","timesync_arm","missing_launch","bad_profile"):
+            route,*_=fixture(self.root)
+            if tag in ("boot_sample","timesync_arm"):
+                with (self.root/"events.jsonl").open("a",encoding="utf8") as f:
+                    print(json.dumps({"event":tag,"s":204.5}),file=f)
+            else:
+                attempt=self.root/"attempt.json"
+                data=json.loads(attempt.read_bytes())
+                data["native_clock"]="passthrough_epoch_uint32_ms" if tag=="missing_launch" else "bad"
+                attempt.write_text(json.dumps(data),encoding="utf8")
+            r=score(route,"E2",self.root)
+            self.assertFalse(r["completed"])
+            self.assertIn("unverified_clock" if tag!="bad_profile" else "invalid_clock_profile",r["errors"])
+
+    def test_untagged_row_is_recorded_as_corruption(self):
+        route,*_=fixture(self.root)
+        with (self.root/"events.jsonl").open("a",encoding="utf8") as f:
+            print('{"s":198.0}',file=f)
+        r=score(route,"E2",self.root)
+        self.assertFalse(r["completed"])
+        self.assertIn("malformed_events.jsonl",r["errors"])
+
     def test_e0_cancellation_distinct_from_completion(self):
         route, trace, events, _, save = fixture(self.root, mode="E0", fault="cancel")
         row = score(route, "E0", self.root)
