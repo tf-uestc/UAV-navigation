@@ -13,7 +13,10 @@ import numpy as np
 
 from navigation_core.storage import write_json
 from tools.outdoor import consensus, grounding as g, relook as cmd, relook_report
-from .test_relook import A, localized
+if __package__:
+    from .test_relook import A, localized
+else:
+    from test_relook import A, localized
 
 
 def usage(size):
