@@ -19,7 +19,7 @@ OUTDOOR_LIMITS = dict(LIMITS, x_m=54., y_m=54.)
 RECOVERABLE = {"unknown_trajectory", "planner_timeout", "planning_deadline",
                "rolling_horizon_exhausted", "stale_rolling_solve", "stale_map_or_session",
                "map_or_odometry_stale", "stale_map_or_odometry", "missing_fresh_ego_map"}
-DROPS = {"stale_map", "stale_odom", "planner_timeout"}
+DROPS = {"stale_map", "stale_odom", "planner_timeout", "planner_stall"}
 
 
 def verify_profile(planner, get_param):
@@ -147,12 +147,20 @@ class Route:
             self.stream_gap = True
         key = tag or dict(generation=self.generation, goal=None, trajectory=None)
         return dict(**key, mode=self.mode, ros_ns=clock(), sent_s=when-self.log.start,
-                    position=self.reg.world(p).tolist(), command=(self.reg.R @ v).tolist(),
+                    position=self.reg.world(sample[1] if sample else p).tolist(),
+                    feedback_position=self.reg.world(p).tolist(), command=(self.reg.R @ v).tolist(),
                     heading=heading, holding=holding, odom_ns=sample[0] if sample else None,
                     velocity=(self.reg.R @ sample[2]).tolist() if sample else None)
 
     def stop_stream(self):
         self.servo.brake()
+
+    def reject(self, reason):
+        # The gateway result and the emergency spline arrive on different ROS
+        # connections. A later transient result cannot turn a hard stop into a retry.
+        if self.p.abort is None or self.p.abort in RECOVERABLE:
+            self.p.abort = reason
+        self.stop_stream()
 
     def timing(self, msg):
         key = self.keys.get(msg.goal_id)
@@ -215,6 +223,14 @@ class Route:
             raise NoPlan("session_changed")
         if not p.context or not p.prepared():
             raise NoPlan("stale_map_or_session")
+        if self.mode != "E0":
+            # The gateway can still emit its own readiness while EGO's single
+            # callback thread is stalled in the solver. Check both time domains.
+            pulse = p.heartbeat
+            if (not pulse or pulse[2] != p.context[-1] or
+                    not 0 <= time.monotonic()-pulse[0] <= .35 or
+                    not 0 <= clock()-pulse[1] <= 350_000_000):
+                raise NoPlan("planner_heartbeat_stale")
         if self.stream_gap:
             raise NoPlan("command_lease_expired")
         if self.announced and min(self.announced.values()) <= time.monotonic():
@@ -256,6 +272,8 @@ class Route:
             # through_goal_id on the real cancellation channel.
             raise NoPlan("cancelled")
         if kind in DROPS:
+            if kind == "planner_stall" and self.mode == "E0":
+                raise ValueError("direct heartbeat injection requires a rolling planner")
             self.fault, self.dropped = kind, 0
         elif kind == "emergency_stop" and self.packet is not None:
             stop = copy.copy(self.packet)

@@ -92,7 +92,7 @@ class Planner:
         self.mode = getattr(stack.args, "rolling", "E0")
         if self.mode not in ("E0", "E1", "E2"):
             raise ValueError("invalid outdoor profile")
-        self.outdoor = None
+        self.outdoor = self.heartbeat = None
         self.ready = self.center = self.context = None
         self.frames = 0
         self.lock = threading.RLock()
@@ -117,6 +117,11 @@ class Planner:
 
     def timing(self, msg):
         audit = self.outdoor
+        if msg.status == "READY" and msg.map_ready and msg.reason == "known_space_guard":
+            if audit is None or not audit.drop("planner_stall"):
+                self.heartbeat = (time.monotonic(), msg.header.stamp.to_nsec(), msg.planner_session_id)
+        elif msg.status == "NOT_READY":
+            self.heartbeat = None
         if audit is not None and msg.status == "ROLLING_PLAN" and msg.mission_id == self.mission:
             audit.timing(msg)
 
@@ -175,9 +180,10 @@ class Planner:
                 if self.outdoor is not None:
                     self.outdoor.status(row)
                 if row["status"] not in ("ACCEPTED", "PLANNING", "OK", "COMPLETED"):
-                    self.abort = row["reason"] or row["status"]
                     if self.outdoor is not None:
-                        self.outdoor.stop_stream()
+                        self.outdoor.reject(row["reason"] or row["status"])
+                    else:
+                        self.abort = row["reason"] or row["status"]
 
     def prepared(self):
         data = self.ready

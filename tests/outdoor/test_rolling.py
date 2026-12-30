@@ -57,7 +57,7 @@ class Replay:
         p = self.planner = Planner.__new__(Planner)
         p.mode, p.seq, p.mission, p.log = mode, 0, "test", self.log
         p.center, p.telemetry, p.lock = np.array([1., 2., 9.55]), self.telemetry, threading.RLock()
-        p.context = p.outdoor = p.abort = p.lidar = None
+        p.context = p.outdoor = p.abort = p.lidar = p.heartbeat = None
         p.player, p.pending = TrajectoryBuffer(), []
         p.request = NS(publish=self.request, get_num_connections=lambda: 1)
         p.cancel = NS(publish=lambda m: self.cancels.append(json.loads(m.data)), get_num_connections=lambda: 1)
@@ -111,6 +111,9 @@ class Replay:
                  pose=NS(pose=NS(position=NS(x=1.+self.x, y=2., z=11.), orientation=NS(w=1., x=0., y=0., z=0.))),
                  twist=NS(twist=NS(linear=NS(x=.5 if p.context else 0., y=0., z=0.))))
         p.relay(msg)
+        if p.mode != "E0":
+            p.timing(NS(status="READY", reason="known_space_guard", map_ready=True,
+                        planner_session_id="planner", header=msg.header))
         p.readiness(NS(data=json.dumps(dict(ready=True, gateway_session_id="gateway",
                                             planner_session_id="planner"))))
         if p.context and self.t-self.last_relay > .25:
@@ -165,6 +168,29 @@ def once(kind, at=.25, **payload):
     return inject
 
 class FlightProtocol(unittest.TestCase):
+    def test_a_healthy_gateway_cannot_mask_a_stalled_ego_thread(self):
+        for mode in ("E1", "E2"):
+            f = Replay(mode)
+            with self.assertRaisesRegex(NoPlan, "planner_heartbeat_stale"):
+                f.run(inject=once("planner_stall"))
+            self.assertEqual(len(f.requests), 1)
+            self.assertTrue(f.planner.ready[1]["ready"])
+            self.assertLess(f.x, .48)
+            self.assertTrue(f.log.get("rolling_stopped"))
+            self.assertGreater(f.log.get("rolling_restore")[0]["dropped"], 0)
+
+    def test_late_transient_status_cannot_downgrade_emergency(self):
+        def stop(f, msg):
+            msg.emergency_stop = True
+            f.planner.spline(msg)
+            f.result("MAP_NOT_READY", "stale_map_or_odometry")
+        f = Replay("E2", stop)
+        with self.assertRaisesRegex(NoPlan, "emergency_stop"):
+            f.run()
+        self.assertEqual(len(f.requests), 1)
+        self.assertFalse(f.log.get("rolling_recovery"))
+        self.assertFalse(f.issued)
+
     def test_unknown_retakes_bearings_once_but_occupied_is_terminal(self):
         def denied(f, msg):
             f.result("FAILED", "unknown_trajectory")
