@@ -19,6 +19,7 @@ from .flight_bundle import canonical, digest, exists, identifier, measure, read_
 
 
 ROOT = Path(__file__).resolve().parents[2]
+LOCK_FILE = Path("/tmp/uav-outdoor-course.lock")
 SCHEMA = "cabinlake-course-v1"
 # Finish the bounded attempt, teardown and both audit passes before this time.
 CUTOFF = 1798720200  # 2026-12-31 12:30 UTC
@@ -351,11 +352,18 @@ def verify_capture(b, stage, data, fast):
 
 def verdict(b, final):
     """Distinguish program failure from missing evidence and policy failure."""
+    from .evidence import FILES, VERSION
     _, flight, scene = b.active
     scene_needed = b.route["kind"] in bundle.SCENES
     meta = attempt(b)
     missing = []
     members = {**flight["members"], **scene["members"], **final["members"]}
+    def bound_files(record, names):
+        # Derive the full key set here. Empty or incomplete caller-supplied
+        # dictionaries must not authorize a pass through an all() over no keys.
+        return record["files"] == {k:members[k]["sha256"] for k in names}
+
+    sessions = {name for name in members if bundle.SESSION.fullmatch(name)}
     required = bundle.REQUIRED | {"telemetry.launch", "score.json"}
     if scene_needed:
         required |= SCENE
@@ -366,7 +374,7 @@ def verdict(b, final):
             missing.append(key)
     if not any(members.get(key, {}).get("size") for key in ("ue.log", "ue-tail.log")):
         missing.append("renderer_log")
-    if not any(bundle.SESSION.fullmatch(key) and item["size"] for key, item in members.items()):
+    if not sessions or not all(members[key]["size"] for key in sessions):
         missing.append("ogw")
     interrupted = (flight["exit"]["state"] != "exited" or flight["exit"]["code"] < 0 or
                    type(meta.get("ended_ns")) is not int or type(meta.get("complete")) is not bool)
@@ -392,12 +400,14 @@ def verdict(b, final):
             missing.append("process_records")
     if "evidence.json" in members:
         try:
-            proof = read_json(b.folder/"evidence.json")
-            if not (scene_needed and
+            proof = exact(b.folder/"evidence.json")
+            if not (scene_needed and proof["schema"] == VERSION and
                     proof["receipt_sha"] == digest({k:v for k,v in proof.items() if k != "receipt_sha"})
                     and proof["static"]["verification_sha"] == members["scene-verification.json"]["sha256"]
-                    and proof["run_id"] == b.job["run_id"] and proof["route_sha"] == digest(b.route)
-                    and all(members[k]["sha256"] == v for k,v in proof["files"].items())
+                    == digest(proof["static"]["verification"])
+                    and all(proof[key] == val for key,val in b.job.items())
+                    and proof["manifest_sha"] == b.frozen["manifest_sha"] and proof["route_sha"] == digest(b.route)
+                    and bound_files(proof, set(FILES) | sessions)
                     and proof["scene_verified"] is (scene["exit"]["code"] == 0)):
                 missing.append("scene_binding")
         except bundle.INVALID:
@@ -406,12 +416,19 @@ def verdict(b, final):
     if "score.json" in members:
         try:
             row = exact(b.folder/"score.json")
+            score_inputs = set(FILES) | ({"evidence.json"} if scene_needed else set())
             if (not all(row[key] == value for key,value in b.job.items()) or
                     row["route_sha"] != digest(b.route) or row["manifest_sha"] != b.frozen["manifest_sha"] or
                     row["build_sha"] != digest(b.builds) or row["run_verified"] is not True or
                     type(row["passed"]) is not bool or row["collision"] is None or row["cruise_stops"] is None or
-                    not all(members[k]["sha256"] == v for k,v in row["files"].items())):
+                    not bound_files(row, score_inputs)):
                 missing.append("score_binding")
+            if b.frozen["split"] != "D" or "native_clock" in meta or "native_clock" in row:
+                clock = row["native_clock"]
+                if (clock["run"] != b.job["run_id"] or clock["stage"] != "route" or
+                        clock["closure_verified"] is not True or clock["release_min_ms"] != 15 or
+                        not bound_files(clock, bundle.CLOCK_FILES)):
+                    missing.append("clock_binding")
             passed = row["passed"] if type(row["passed"]) is bool else None
             if passed and (row.get("errors") != [] or row.get("completed") is not True or
                            row["collision"] is not False or row["cruise_stops"] != 0 or
@@ -522,7 +539,7 @@ def exclusive(batch):
     import fcntl
     safe(batch, True)
     safe(batch/"freeze.json")
-    slot = Path("/tmp/uav-outdoor-course.lock")
+    slot = LOCK_FILE
     with (batch/"freeze.json").open("rb") as local, os.fdopen(
             os.open(slot, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+b") as machine:
         safe(slot)
@@ -674,6 +691,19 @@ def finish(b, design, window, fds, new):
         else:
             final = capture(b, stage, result)
             final["verdict"] = verdict(b, final)
+            # A postprocessor or late writer may have changed earlier inputs
+            # since exit. Re-read the live chain, all raw bytes and the three
+            # worker logs now, before committing this seal or issuing a new job.
+            chain = b.head
+            for key, prior in reversed(list(zip(STAGES, b.active))):
+                item = exact(b.file(key))
+                require(item.pop("receipt_sha") == chain == digest(item)
+                        and item["payload"] == prior, "active receipt changed")
+                chain = item["previous"]
+                if key != "claim":
+                    verify_capture(b, key, prior, False)
+            verify_capture(b, "seal", final, False)
+            b.pinned(design)
             b.record(final)
 
 

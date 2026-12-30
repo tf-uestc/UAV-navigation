@@ -56,6 +56,8 @@ python -B -m tools.outdoor.course status "$BATCH" \
 
 每个阶段的回执先于下一阶段启动。断点恢复时先核验连续前缀、已封文件和全部回执。首个无法证明退出的阶段按中断记录，不重新执行该阶段，保留已有目录和半份输出。其后尚未起动的分析步骤才可继续。完全没有运行目录、缺进程、缺 OGW、缺关键场景证据或缺评分均记 `missing`，保留编号和分母。策略失败与缺失分开记录。没有目录时不会编造 `attempt.json` 或评分。损坏的台账、来源矛盾、已有未来目录、改动的已封文件或未退出的实例都会阻止继续发车。
 
+每次写入 `seal` 之前重新核对当前题的全部阶段回执、原文件和工作进程日志。评分必须逐项绑定 attempt、route、manifest、settings、processes、events、trajectory 七件原档，三类场景还需绑定 evidence。场景证明必须覆盖这七件和所有 OGW。原生时钟回执须覆盖 attempt、telemetry.launch、events 和 trajectory。缺项、多项或摘要错误都记证据缺失。已封输入在评分期间变化会阻止当前题封存和下一次发车。
+
 ## 归档与回归
 
 终局按照[固定路线离线存证](flight-bundle.md)核验全量运行池，原始归档目录置于批次之外，同时保留调度台账及独立保存的最终链头。
@@ -67,6 +69,12 @@ python -B -m unittest tests.outdoor.test_course
 ~~~
 
 单测使用合成清单和受控假进程，覆盖 72 个作业分九段运行、只读复核、摘要篡改、阶段中断、停发与恢复、已安装版本和截止保护。合成结果只验证调度机制，不提供实飞证据。
+
+Linux 还应核对父进程退出后，存活的直接子进程仍持有批次锁和机器锁，直至自行退出。下列用例只使用临时锁和限时空进程，不需要仿真环境。
+
+~~~sh
+PYTHONPATH="tests/outdoor:${PYTHONPATH:-}" python -B -m unittest test_course.Child.test_linux_child_keeps_machine_lock_after_coordinator_exit
+~~~
 
 ## D2 非完整类别的开发压力测试
 

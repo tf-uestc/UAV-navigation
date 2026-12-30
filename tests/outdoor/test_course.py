@@ -7,11 +7,12 @@ from pathlib import Path
 import runpy
 import subprocess
 from tempfile import TemporaryDirectory
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from tools.outdoor import course as c
+from tools.outdoor import course as c, evidence
 
 
 def put(path, value):
@@ -103,6 +104,7 @@ class MockRig(unittest.TestCase):
             put(folder/"route.json", b.route)
             put(folder/"attempt.json", dict(**b.job, split=b.route["split"], stage="route", slot=0,
                 manifest_sha=self.pins["manifest_sha"], build_sha=c.digest(self.builds), builds=self.builds,
+                native_clock="passthrough_epoch_uint32_ms",
                 complete=mode not in ("program_fail","startup"), start_ok=mode != "startup",
                 started_ns=1, ended_ns=2))
             (folder/"witness").mkdir()
@@ -116,6 +118,8 @@ class MockRig(unittest.TestCase):
             if mode == "die_after_flight":
                 raise KeyboardInterrupt
             return c.outcome("exited", int(mode in ("program_fail","startup")))
+        raw = b.active[1]["members"]
+        base = {name:raw[name]["sha256"] for name in evidence.FILES}
         if stage == "scene":
             self.assertIn(b.route["kind"], c.bundle.SCENES)
             self.assertIn("--write", args)
@@ -125,9 +129,10 @@ class MockRig(unittest.TestCase):
             summary = c.read_json(source/("verified-raw.json" if (source/"verified-raw.json").exists()
                                           else "compact-verification.json"))
             put(folder/"scene-verification.json", summary)
-            proof = dict(run_id=b.job["run_id"], route_sha=c.digest(b.route),
-                         files={"attempt.json":c.sha(folder/"attempt.json")},
-                         static=dict(verification_sha=c.digest(summary)), scene_verified=mode != "scene_fail")
+            proof = dict(**b.job, schema=evidence.VERSION, route_sha=c.digest(b.route),
+                         manifest_sha=self.pins["manifest_sha"], files=evidence.hashes(folder),
+                         static=dict(verification_sha=c.digest(summary),verification=summary),
+                         scene_verified=mode != "scene_fail")
             put(folder/"evidence.json", dict(**proof, receipt_sha=c.digest(proof)))
             return c.outcome("exited", int(mode == "scene_fail"))
         self.assertEqual(stage, "seal")
@@ -136,11 +141,15 @@ class MockRig(unittest.TestCase):
         if mode == "real_score":
             c.save_score(self.root, b.ordinal)
             return c.outcome("exited",0)
+        if (folder/"evidence.json").exists():
+            base["evidence.json"] = c.sha(folder/"evidence.json")
+        clock = dict(run=b.job["run_id"], stage="route", closure_verified=True, release_min_ms=15,
+                     files={name:raw[name]["sha256"] for name in c.bundle.CLOCK_FILES})
         row = dict(**b.job, route_sha=c.digest(b.route), manifest_sha=self.pins["manifest_sha"],
                    build_sha=c.digest(self.builds), run_verified=True, collision=False, cruise_stops=0,
                    completed=mode not in ("program_fail","startup","scene_fail"), errors=[],
                    passed=mode not in ("program_fail","policy_fail","scene_fail","startup"),
-                   files={"attempt.json":c.sha(folder/"attempt.json")})
+                   files=base, native_clock=clock)
         if mode == "worker":
             with patch.object(c.flight_score, "score", return_value=row):
                 c.save_score(self.root, b.ordinal)
@@ -369,6 +378,69 @@ class Dispatch(MockRig):
         self.assertRaises(ValueError, c.attempt, issue)
 
 
+class Integrity(MockRig):
+    def test_empty_partial_and_surplus_bindings_are_missing(self):
+        self.freeze(minimal=True)
+        original = c.invoke
+        def altered(b, source, stage, fds):
+            result = original(b, source, stage, fds)
+            if stage == "scene" and b.ordinal in (3,4):
+                path = b.folder/"evidence.json"
+                row = c.exact(path)
+                if b.ordinal == 3:
+                    row["files"] = {}
+                else:
+                    row["files"].pop(next(k for k in row["files"] if k.endswith(".ogw")))
+                row.pop("receipt_sha")
+                put(path,dict(**row,receipt_sha=c.digest(row)))
+            if stage == "seal":
+                path = b.folder/"score.json"
+                row = c.exact(path)
+                if b.ordinal == 1:
+                    row["files"] = {}
+                elif b.ordinal == 2:
+                    row["files"]["unrelated.json"] = "a"*64
+                elif b.ordinal == 5:
+                    row["files"].pop("evidence.json")
+                elif b.ordinal == 6:
+                    row["native_clock"]["files"] = {}
+                put(path,row)
+            return result
+        with patch.object(c,"invoke",altered):
+            summary = self.go()
+        self.assertEqual((summary["missing"],summary["passed"]),(6,0))
+        rows = c.inspect(self.root).done
+        self.assertEqual([r["missing"] for r in rows],
+                         [["score_binding"]]*2+[["scene_binding"]]*2+[["score_binding"],["clock_binding"]])
+
+    def check_mutation_blocks_next_launch(self, mutation):
+        self.freeze(minimal=True)
+        original = c.invoke
+        def altered(b, source, stage, fds):
+            result = original(b, source, stage, fds)
+            if stage == "seal":
+                mutation(b)
+            return result
+        with patch.object(c,"invoke",altered), self.assertRaises(ValueError):
+            self.go(max_jobs=2)
+        self.assertEqual([n for n,phase in self.owned if phase == "flight"], [1])
+        self.assertFalse((self.root/"ledger"/"001.seal.json").exists())
+        self.assertFalse((self.root/"ledger"/"002.claim.json").exists())
+        self.assertRaises(ValueError,c.inspect,self.root)
+
+    def test_same_size_mutation_during_score(self):
+        self.check_mutation_blocks_next_launch(lambda b:(b.folder/"trajectory.jsonl").write_bytes(b"[]\n"))
+
+    def test_missing_px4_log_during_score(self):
+        self.check_mutation_blocks_next_launch(lambda b:(b.folder/"px4.log").unlink())
+
+    def test_replaced_worker_log_during_score(self):
+        self.check_mutation_blocks_next_launch(lambda b:(b.root/"logs"/"001.flight.log").write_bytes(b"late"))
+
+    def test_claim_overwrite_during_score(self):
+        self.check_mutation_blocks_next_launch(lambda b:put(b.file("claim"),{"receipt_sha":"f"*64}))
+
+
 class DevelopmentPanel(MockRig):
     def test_frozen_8f3b02d_synthetic_holdout_bytes_and_strict_exclusion(self):
         self.freeze("H")
@@ -431,6 +503,66 @@ class DevelopmentPanel(MockRig):
 
 
 class Child(unittest.TestCase):
+    @unittest.skipUnless(c.sys.platform == "linux", "real inherited flock on Linux")
+    def test_linux_child_keeps_machine_lock_after_coordinator_exit(self):
+        # Real Linux descriptors and a bounded dummy worker. The test never
+        # touches the production machine lock, ROS, AirSim or a flight slot.
+        owner = """
+import subprocess, sys, time
+from pathlib import Path
+from tools.outdoor import course as c
+root = Path(sys.argv[1])
+c.LOCK_FILE = root/'test.lock'
+with c.exclusive(root) as fds:
+    subprocess.Popen([sys.executable,'-B','-c',sys.argv[2],str(root)],
+                     pass_fds=fds,start_new_session=True)
+    time.sleep(30)
+"""
+        worker = """
+import sys, time
+from pathlib import Path
+root = Path(sys.argv[1])
+limit = time.monotonic()+15
+(root/'ready').touch()
+while time.monotonic() < limit and not (root/'finish').exists():
+    time.sleep(.02)
+"""
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            other = root/"other"
+            other.mkdir()
+            for directory in (root,other):
+                (directory/"freeze.json").write_bytes(b"{}")
+            parent = subprocess.Popen([c.sys.executable,"-B","-c",owner,str(root),worker],
+                                      cwd=c.ROOT,stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            try:
+                until = time.monotonic()+10
+                while not (root/"ready").exists() and time.monotonic() < until and parent.poll() is None:
+                    time.sleep(.02)
+                self.assertTrue((root/"ready").exists())
+                parent.terminate()
+                parent.wait(timeout=3)
+                with patch.object(c,"LOCK_FILE",root/"test.lock"):
+                    for directory in (root,other):
+                        with self.assertRaises(BlockingIOError), c.exclusive(directory):
+                            self.fail("a living child lost its lock")
+                    (root/"finish").touch()
+                    until = time.monotonic()+5
+                    while True:
+                        try:
+                            with c.exclusive(root):
+                                break
+                        except BlockingIOError:
+                            if time.monotonic() >= until:
+                                self.fail("worker failed to release its inherited lock")
+                            time.sleep(.02)
+            finally:
+                (root/"finish").touch()
+                if parent.poll() is None:
+                    parent.kill()
+                    parent.wait(timeout=3)
+
     def test_pack_paths_worker_environment_and_actual_flight_dry_parser(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)
