@@ -17,21 +17,25 @@ import tempfile
 import zlib
 
 
-SCHEMA = "cabinlake-flight-bundle-v1"
+SCHEMA = "cabinlake-flight-bundle-v2"
 MODES = ("E0", "E1", "E2")
 SCENES = {"unknown", "forest", "detour"}
 KINDS = SCENES | {"straight", "turn", "dynamic", "fault"}
-SHARED = {"attempt.json", "route.json", "processes.jsonl", "settings.json",
+CLOCK_FILES = {"attempt.json", "telemetry.launch", "trajectory.jsonl", "events.jsonl"}
+SHARED = {"attempt.json", "route.json", "processes.jsonl", "settings.json", "telemetry.launch",
           "host.json", "resources.jsonl", "field.json", "ports.json",
           "trajectory.jsonl", "evidence.json", "scene-verification.json"}
 LOGS = {"px4.log", "mavros.log", "planner.log", "ue.log", "ue-tail.log"}
 ROOT_FILES = SHARED | LOGS | {"events.jsonl", "manifest.json", "score.json", "score_review.json"}
 REQUIRED = ROOT_FILES - {"score.json", "score_review.json", "host.json", "ue-tail.log",
-                         "ue.log", "evidence.json", "scene-verification.json"}
+                         "ue.log", "evidence.json", "scene-verification.json", "telemetry.launch"}
 SESSION = re.compile(r"witness/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.ogw")
 ULOG = re.compile(r"sitl/(?:rootfs/)?log/(?:(?:\d{4}-\d\d-\d\d|sess\d+)/)?"
                   r"(?:\d\d_\d\d_\d\d|log\d+)(?:_\d+)?\.ulg")
 IDENT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}")
+SHA = re.compile(r"[0-9a-f]{64}")
+RELEASE_NAME = re.compile(r"(?:[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*/)*[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*"
+                          r"\.(?:py|yaml|launch|sh|cpp|h|patch|msg|srv|xml|json|cfg|txt|cmake|test)")
 BLOCK = re.compile(
     rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|\b(?:sk|st)-[a-zA-Z0-9_.-]{16,}|"
     rb"\b(?:ghp_|github_pat_|xox[baprs]-)[a-zA-Z0-9_-]{12,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|"
@@ -133,7 +137,23 @@ def measure(source, screen=False):
 
 
 def approved(name):
-    return bool(name in ROOT_FILES or SESSION.fullmatch(name) or ULOG.fullmatch(name))
+    return bool(name in ROOT_FILES or name == "release.json" or SESSION.fullmatch(name) or ULOG.fullmatch(name))
+
+
+def releases(paths):
+    """Only original path-to-digest maps. Listed paths are never resolved or read."""
+    result = {}
+    for source in paths:
+        source = Path(source)
+        require(source.suffix == ".json" and safe(source).st_size <= 8 << 20, "invalid release file")
+        data = source.read_bytes()
+        guard(data)
+        rows = parse(data)
+        require(isinstance(rows, dict) and rows and all(
+            len(name) <= 512 and RELEASE_NAME.fullmatch(name) and isinstance(value, str)
+            and SHA.fullmatch(value) for name,value in rows.items()), "invalid release manifest")
+        result[hashlib.sha256(data).hexdigest()] = data
+    return result
 
 
 def inventory(folder):
@@ -163,6 +183,13 @@ def inventory(folder):
                     visit(base/"log", True)
     for path in files.values():
         safe(path)
+    if "telemetry.launch" in files:
+        path = files["telemetry.launch"]
+        if path.stat().st_size > 65536 or re.search(
+                rb"\$\(|<!DOCTYPE|<(?:include|machine|env|script)\b|(?:launch-prefix|command)\s*=|"
+                rb"\b(?:password|passwd|token|secret|credential|api[_-]?key|authorization)\b",
+                path.read_bytes(), re.I):
+            raise Blocked("unexpected runtime configuration")
     return files
 
 
@@ -290,6 +317,7 @@ def key_events(source, dest, issues):
     """Keep exact original lines in order, including malformed and conflicting records."""
     count, kept, boot, last, selected, skip = Counter(), Counter(), {}, None, set(), set()
     sessions, fused, final, conflicts = [], None, None, 0
+    wire = hashlib.sha256()
     with opened(source) as stream:
         for i, line in enumerate(stream):
             try:
@@ -299,6 +327,7 @@ def key_events(source, dest, issues):
                 if event in {"lidar_sent", "rolling_reference", "boot_sample"}:
                     skip.add(i)
                 if event == "boot_sample":
+                    wire.update(canonical({k:v for k,v in row.items() if k not in ("s","event")}))
                     last = i
                     k = row["sysid"], row["header_ns"]
                     prev = boot.get(k)
@@ -338,8 +367,41 @@ def key_events(source, dest, issues):
                 if i in selected and i in skip:
                     kept["boot_sample"] += 1
                 output.write(line)
-    return dict(count=dict(count), kept=dict(kept), sessions=sessions, fused=fused,
+    return dict(count=dict(count), kept=dict(kept), sessions=sessions, fused=fused, wire_sha=wire.hexdigest(),
                 boot_conflicts=conflicts, boot_indices=sorted(selected & skip))
+
+
+def clock_audit(folder, route, attempt, events, members, scored, issues):
+    """Tie a successful complete boot replay to the raw inputs, never the decimated journal."""
+    count = events.get("count", {})
+    needed = (route["split"] != "D" or attempt.get("native_clock") is not None or
+              any(k == "boot_sample" or k == "boot_reject" or k.startswith("timesync_") for k in count))
+    files = {k:members[k]["sha256"] for k in CLOCK_FILES if k in members}
+    out = dict(required=needed, verified=None, files=files)
+    if not needed:
+        return out
+    out["verified"] = False
+    if not count.get("boot_sample") or count.get("timesync_start") != 1 or count.get("timesync_final") != 1:
+        issues.add("incomplete_timesync")
+    if not members.get("telemetry.launch", {}).get("size"):
+        issues.add("missing_or_empty:telemetry.launch")
+    if not all(members.get(k, {}).get("size") for k in CLOCK_FILES):
+        issues.add("incomplete_clock_inputs")
+        return out
+    result = (scored or {}).get("native_clock")
+    try:
+        if result is None:
+            from .verify_boot import verify as verify_boot
+            result = verify_boot(folder, min_age_ms=15)
+        require(result["files"] == files and result["run"] == attempt["run_id"] and result["stage"] == "route"
+                and result["wire_sha"] == events["wire_sha"] and result["accepted"] == count["boot_sample"]
+                and result["closure_verified"] is True and result["release_min_ms"] == 15,
+                "inconsistent native clock proof")
+    except (ImportError, OSError, *INVALID):
+        issues.add("unverified_clock")
+        return out
+    out.update(verified=True, result=result)
+    return out
 
 
 def check_witnesses(files, events, issues):
@@ -433,9 +495,6 @@ def diagnose(folder, route, attempt, files, members, tmp, row):
     for event in ("flight_begin", "flight_end", "post_hold", "lidar_summary"):
         if count.get(event) != 1:
             issues.add("missing_or_repeated:"+event)
-    if route["split"] != "D" or any(k in count for k in ("timesync_start", "boot_sample", "timesync_final")):
-        if not count.get("boot_sample") or count.get("timesync_start") != 1 or count.get("timesync_final") != 1:
-            issues.add("incomplete_timesync")
     logs = check_witnesses(files, events, issues)
     scored = None
     try:
@@ -455,13 +514,15 @@ def diagnose(folder, route, attempt, files, members, tmp, row):
         if proof.get("scene_verified") is True and any(
                 err in scored["errors"] for err in ("unknown_verified_missing", "obstacle_verified_missing")):
             issues.add("unbound_scene")
+    clock = clock_audit(folder, route, attempt, events, members, scored, issues)
     row["capture_code"] = 14 if scored is None else 10 if issues else 0
     row["issues"] = sorted(issues)
     row["flight_code"] = (0 if attempt.get("complete") is True else
                           2 if route.get("fault") and scored and scored.get("passed") is True else
                           1 if attempt.get("complete") is False and attempt.get("ended_ns") else 3)
     row["score_passed"] = scored.get("passed") if scored is not None else None
-    diagnostics = dict(events=events, ogw=logs, ulogs=[p for p in sorted(files) if ULOG.fullmatch(p)],
+    diagnostics = dict(events=events, ogw=logs, native_clock=clock,
+                       ulogs=[p for p in sorted(files) if ULOG.fullmatch(p)],
                        logs={}, issues=row["issues"])
     if issues or row["flight_code"] or not row["score_passed"]:
         diagnostics["logs"] = {name:excerpt(files[name]) for name in LOGS if name in files}
@@ -469,9 +530,9 @@ def diagnose(folder, route, attempt, files, members, tmp, row):
     return scored, review
 
 
-def collect(folder, job, route, sha, number, tmp, out, prior):
+def collect(folder, job, route, sha, number, tmp, out, prior, publications):
     row = dict(**job, number=number, flight_code=3, capture_code=11,
-               raw=None, score_passed=None, issues=["missing_directory"])
+               raw=None, release_sha=None, score_passed=None, issues=["missing_directory"])
     if not exists(folder):
         return row, None, {}
     try:
@@ -487,12 +548,19 @@ def collect(folder, job, route, sha, number, tmp, out, prior):
         return row, None, {}
     name = "%06d" % number
     scored, review = diagnose(folder, route, attempt, files, members, tmp/name, row)
+    originals = dict(files)
+    builds = attempt.get("builds")
+    if (isinstance(builds, dict) and digest(builds) == attempt.get("build_sha") and
+            isinstance(builds.get("release"), str) and builds["release"] in publications):
+        row["release_sha"] = builds["release"]
+        originals["release.json"] = publications[row["release_sha"]]
+        members["release.json"] = measure(originals["release.json"])
     if prior is None:
-        archive = write_archive(out/"raw"/(name+".tar.gz"), files, members)
+        archive = write_archive(out/"raw"/(name+".tar.gz"), originals, members)
     else:
         require(prior["raw"] and prior["raw"]["members"] == members, "source changed since sealing")
         archive = prior["raw"]["archive"]
-    require(inventory(folder) == files and all(measure(files[k]) == v for k,v in members.items()),
+    require(inventory(folder) == files and all(measure(originals[k]) == v for k,v in members.items()),
             "source changed during audit")
     row["raw"] = dict(archive=archive, members=members)
     return row, scored, {"attempts/"+name+"/"+k:v for k,v in review.items()}
@@ -536,6 +604,9 @@ def build_receipt(index, archive):
                 plan_sha=members["plan.json"]["sha256"], attempts=len(rows), head=rows[-1]["link"],
                 archives=len(raws), index_sha=digest(index), review=archive,
                 raw_bytes=sum(r["archive"]["size"] for r in raws),
+                release_missing=[r["number"] for r in rows if r["release_sha"] is None],
+                archive_complete=not index["missing_pairs"] and
+                    all(r["capture_code"] == 0 and r["release_sha"] for r in rows),
                 missing_pairs=index["missing_pairs"],
                 fully_captured=not index["missing_pairs"] and all(r["capture_code"] == 0 for r in rows),
                 flight_codes=dict(Counter(str(r["flight_code"]) for r in rows)),
@@ -573,6 +644,8 @@ def verify(dest, *, review_only=False, receipt_sha=None):
                     "missing raw archive")
             continue
         files = raw["members"]
+        require(files.get("release.json", {}).get("sha256") == row["release_sha"],
+                "wrong release binding")
         require(all(approved(k) for k in files) and prefix+"diagnostics.json" in members and
                 all(members.get(prefix+k) == files.get(k) for k in SHARED), "raw/review mismatch")
         require((prefix+"events.key.jsonl" in members) == ("events.jsonl" in files), "key events missing")
@@ -588,12 +661,13 @@ def verify(dest, *, review_only=False, receipt_sha=None):
     return receipt, index
 
 
-def pack(manifest, root, dest, *, plan=None, only=None, frozen_sha=None):
+def pack(manifest, root, dest, *, plan=None, only=None, frozen_sha=None, release=()):
     """Seal once. Reuse requires re-reading the archives, source, score and selection."""
     manifest, root, dest = Path(manifest), Path(root), Path(dest)
     require(dest.resolve() != root.resolve() and root.resolve() not in dest.resolve().parents,
             "output must be outside the runs root")
     roster, routes, jobs = load_jobs(manifest, root, Path(plan) if plan else None, only, frozen_sha)
+    publications = releases(release)
     sha, plan_sha = digest(roster), digest(jobs)
     old = None
     if exists(dest):
@@ -611,7 +685,7 @@ def pack(manifest, root, dest, *, plan=None, only=None, frozen_sha=None):
         for number, job in enumerate(jobs, 1):
             prior = old["rows"][number-1] if old else None
             row, score, files = collect(root/job["run_id"], job, routes.get(job["route_id"]),
-                                        sha, number, tmp, out, prior)
+                                        sha, number, tmp, out, prior, publications)
             head = row["link"] = link(head, row)
             rows.append(row)
             scores.append(score)
@@ -647,6 +721,8 @@ def main(argv=None):
     source.add_argument("--plan", type=Path)
     source.add_argument("--only", nargs="+", help="D only, explicit attempt names")
     a.add_argument("--frozen-sha", help="mandatory outside D")
+    a.add_argument("--release", type=Path, action="append", default=[],
+                   help="original source digest manifest, repeat for separate builds")
     b = sub.add_parser("verify")
     b.add_argument("dest", type=Path)
     b.add_argument("--review-only", action="store_true")
@@ -655,7 +731,7 @@ def main(argv=None):
     try:
         if args.command == "pack":
             result = pack(args.manifest, args.runs_root, args.dest, plan=args.plan,
-                          only=args.only, frozen_sha=args.frozen_sha)
+                          only=args.only, frozen_sha=args.frozen_sha, release=args.release)
             scope = "sources_and_archives"
         else:
             result, _ = verify(args.dest, review_only=args.review_only, receipt_sha=args.receipt_sha)

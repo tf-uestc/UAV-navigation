@@ -32,8 +32,14 @@ class Storage(unittest.TestCase):
         design,path,route = forest(self.pool)
         self.run = path
         self.manifest = design/"manifest.json"
+        self.release = self.root/"release.json"
+        # No source tree exists at these paths. The archive stores only the manifest.
+        self.release.write_bytes(json.dumps({"tools/outdoor/flight.py":"a"*64, "run.py":"b"*64},
+                                            indent=2).encode())
         meta = b.read_json(path/"attempt.json")
         meta["run_id"] = path.name
+        meta["builds"]["release"] = b.measure(self.release)["sha256"]
+        meta["build_sha"] = b.digest(meta["builds"])
         dump(path/"attempt.json", meta)
         self.job = dict(run_id=path.name, route_id=route["id"], mode=meta["mode"])
         self.plan = self.root/"jobs.json"
@@ -214,6 +220,77 @@ class Storage(unittest.TestCase):
         self.assertEqual(result["boot_conflicts"], 1)
         self.assertEqual([json.loads(s) for s in out.read_bytes().splitlines()],
                          [rows[i] for i in (0,25,99,151,199,231)]+rows[232:])
+
+    def test_launch_in_both_archives_and_unchanged_on_reuse(self):
+        cfg = self.run/"telemetry.launch"
+        xml = b'<launch><param name="/use_sim_time" value="true"/></launch>'
+        cfg.write_bytes(xml)
+        (self.run/"other.launch").write_bytes(b"unrelated")
+        self.pack()
+        self.assertEqual(inside(self.raw, "telemetry.launch"), xml)
+        self.assertEqual(inside(self.light, "attempts/000001/telemetry.launch"), xml)
+        with tarfile.open(self.raw) as t:
+            self.assertNotIn("other.launch", t.getnames())
+        cfg.write_bytes(b"<launch/>")
+        with self.assertRaises(ValueError):
+            self.pack()
+        self.assertEqual(inside(self.raw, "telemetry.launch"), xml)
+
+    def test_missing_launch_is_incomplete_with_boot_or_formal_clock(self):
+        with (self.run/"events.jsonl").open("ab") as stream:
+            stream.write(b'{"event":"boot_sample","sysid":1,"header_ns":1,"payload":"a","s":100}\n')
+        self.assertEqual(self.pack()["capture_codes"], {"10":1})
+        diag = json.loads(inside(self.light, "attempts/000001/diagnostics.json"))
+        self.assertIn("missing_or_empty:telemetry.launch", diag["issues"])
+        self.assertFalse(diag["native_clock"]["verified"])
+        self.assertEqual(diag["native_clock"]["files"]["events.jsonl"],
+                         b.measure(self.run/"events.jsonl")["sha256"])
+        for split,meta in [("H",{}), ("D",{"native_clock":"passthrough_epoch_uint32_ms"})]:
+            issues = set()
+            clock = b.clock_audit(self.run, dict(split=split), meta, {}, {}, {}, issues)
+            self.assertTrue(clock["required"])
+            self.assertIn("missing_or_empty:telemetry.launch", issues)
+
+    def test_clock_receipt_requires_raw_files_and_full_wire_hash(self):
+        (self.run/"telemetry.launch").write_bytes(b"<launch/>")
+        files = {name:b.measure(self.run/name) for name in b.CLOCK_FILES}
+        attempt = dict(run_id=self.run.name)
+        events = dict(count=dict(timesync_start=1, boot_sample=125, timesync_final=1), wire_sha="f"*64)
+        ok = dict(files={k:v["sha256"] for k,v in files.items()}, accepted=125, wire_sha="f"*64,
+                  run=self.run.name, stage="route", closure_verified=True, release_min_ms=15)
+        for change in ({}, {"wire_sha":"a"*64}, {"accepted":1}, {"release_min_ms":0},
+                       {"files":{**ok["files"], "telemetry.launch":"e"*64}}):
+            issues = set()
+            check = b.clock_audit(self.run, dict(split="D"), attempt, events, files,
+                                  dict(native_clock=dict(ok, **change)), issues)
+            self.assertEqual(check["verified"], not change)
+            self.assertEqual("unverified_clock" in issues, bool(change))
+
+    def test_release_must_be_bound_to_actual_build_and_preserve_bytes(self):
+        result = b.pack(self.manifest, self.pool, self.dest, plan=self.plan, release=[self.release])
+        self.assertEqual(result["release_missing"], [])
+        self.assertEqual(inside(self.raw,"release.json"), self.release.read_bytes())
+        with tarfile.open(self.raw) as tar:
+            self.assertFalse(any(n.endswith(".py") for n in tar.getnames()))
+        self.release.write_bytes(self.release.read_bytes()+b"\n")
+        other = self.root/"repacked"
+        missing = b.pack(self.manifest, self.pool, other, plan=self.plan, release=[self.release])
+        self.assertEqual(missing["release_missing"], [1])
+        self.assertFalse(missing["archive_complete"])
+        self.assertEqual(inside(self.light, "scores.jsonl"), inside(other/"review.tar.gz","scores.jsonl"))
+        with tarfile.open(other/"raw/000001.tar.gz") as tar:
+            self.assertNotIn("release.json", tar.getnames())
+        with self.assertRaises(ValueError):
+            b.pack(self.manifest, self.pool, self.dest, plan=self.plan, release=[self.release])
+
+    def test_disallow_non_manifest_data_and_unsafe_launch(self):
+        for data in ({"../outside.py":"a"*64}, {"/root/unknown.py":"a"*64},
+                     {"run.py":"code"}, {"settings.key":"a"*64}, {}):
+            dump(self.release, data)
+            with self.assertRaises(ValueError):
+                b.releases([self.release])
+        (self.run/"telemetry.launch").write_bytes(b'<launch><param name="password" value="fake"/></launch>')
+        self.assertEqual(self.pack()["capture_codes"], {"13":1})
 
 
 if __name__ == "__main__":
