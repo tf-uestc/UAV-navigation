@@ -104,7 +104,7 @@ class Planner:
         self.lidar = None
         if stack.lidar:
             from .lidar_bridge import LidarBridge
-            self.lidar = LidarBridge(outdoor=self.laser_map)
+            self.lidar = LidarBridge(outdoor=self.laser_map,height=getattr(stack.args,"mount_z",None))
         self.odom = rospy.Publisher("/airsim/planning_odom", Odometry, queue_size=3)
         self.request = rospy.Publisher("/uav/planning/request", String, queue_size=3)
         self.cancel = rospy.Publisher("/uav/cancel_planning", String, queue_size=3)
@@ -255,6 +255,11 @@ class Planner:
                         "local_update_range_y":8., "local_update_range_z":4.,
                         "virtual_ceil_height":3.8}.items())):
                 raise RuntimeError("outdoor grid settings mismatch")
+            if self.laser_map and getattr(self,"map_logged", None)!=self.ready[1]["gateway_session_id"]:
+                self.map_logged=self.ready[1]["gateway_session_id"]
+                self.log("outdoor_map_session",session=self.ready[1],
+                         mount_z=self.lidar.mount_z,mode=self.mode,
+                         receipts=self.lidar.summary(),origin=self.center.tolist())
         return self.ready[1]
 
     def track(self, goal, yaw, check, velocity, turn):

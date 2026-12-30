@@ -93,8 +93,9 @@ def check_spawn(rpc, pose, api):
 
 class Recorder:
     """The evaluator samples simulator pose. Only budget/termination checks leave this boundary."""
-    def __init__(self, telemetry, folder):
+    def __init__(self, telemetry, folder, *, kinematics=False):
         self.telemetry, self.folder = telemetry, folder
+        self.kinematics = kinematics
         self.stop, self.first = threading.Event(), threading.Event()
         self.trace, self.travel, self.failure = [], 0., None
         self.thread = threading.Thread(target=self.record, daemon=True)
@@ -108,15 +109,39 @@ class Recorder:
                 while True:
                     finish = self.stop.is_set()
                     when = time.monotonic()
-                    measured = vector(xyz(rpc.simGetObjectPose(DRONE).position))
+                    began = time.monotonic_ns()
+                    ros_ns = time.time_ns()
+                    if self.kinematics:
+                        sim_begin=int(rpc.getMultirotorState(vehicle_name=DRONE).timestamp)
+                    actual = rpc.simGetObjectPose(DRONE)
+                    measured = vector(xyz(actual.position))
+                    if self.kinematics:
+                        gt = rpc.simGetGroundTruthKinematics(vehicle_name=DRONE)
                     collision = rpc.simGetCollisionInfo(vehicle_name=DRONE)
                     state = rpc.getMultirotorState(vehicle_name=DRONE)
-                    pos = self.telemetry.current()[0] if self.telemetry else estimated(state)[0]
+                    if self.kinematics:
+                        odom_ns,pos,_=self.telemetry.stamped()
+                    else:
+                        pos = self.telemetry.current()[0] if self.telemetry else estimated(state)[0]
                     if prior is not None:
                         self.travel += math.dist(pos, prior)
                     prior = pos
                     row = dict(s=when-self.begin, sim_ns=int(state.timestamp), ned=measured.tolist(),
                                local_enu=pos.tolist(), collision=bool(collision.has_collided))
+                    if self.kinematics:
+                        # Evaluation-only data. Limits exposes neither this row nor its pose.
+                        from adapters.airsim.stream import quaternion
+                        end=time.monotonic_ns()
+                        if sim_begin>row["sim_ns"]:
+                            raise RuntimeError("simulator clock reversed")
+                        row.update(mono_ns=began, ros_ns=ros_ns,sim_begin_ns=sim_begin,
+                                   sim_end_ns=row["sim_ns"],sim_ns=(sim_begin+row["sim_ns"])//2,
+                                   slow_read=end-began>100_000_000,read_end_ns=end, odom_ns=int(odom_ns),
+                                   velocity_ned=xyz(gt.linear_velocity),
+                                   acceleration_ned=xyz(gt.linear_acceleration),
+                                   quaternion_xyzw=quaternion(actual.orientation),
+                                   collision_ns=int(collision.time_stamp), object=collision.object_name)
+                        row["repeated"]=bool(self.trace and row["sim_ns"]==self.trace[-1]["sim_ns"])
                     if self.trace and (when-self.begin-self.trace[-1]["s"] > BUDGET["max_gap_s"] or
                                        row["sim_ns"] < self.trace[-1]["sim_ns"]):
                         raise RuntimeError("trajectory discontinuity")
@@ -125,7 +150,8 @@ class Recorder:
                     self.first.set()
                     if row["collision"] or finish:
                         break
-                    self.stop.wait(max(0., 1./BUDGET["sample_hz"]-(time.monotonic()-when)))
+                    hz = 20 if self.kinematics else BUDGET["sample_hz"]
+                    self.stop.wait(max(.012 if self.kinematics else 0.,1./hz-(time.monotonic()-when)))
         except BaseException as exc:
             self.failure = exc
             self.first.set()
@@ -176,6 +202,12 @@ def execute(a, flight, instruction, folder, log, *, smoke_probe=None):
         flight.mapping()
         return dict(stage=a.stage, snapshots=3, mavros=bool(flight.telemetry),
                     guarded_map=bool(flight.planner), armed=False, scored=False)
+    spawn = launch(flight, log)
+    return operate(a, flight, instruction, folder, log, spawn, smoke_probe)
+
+
+def launch(flight, log):
+    """Identical setup gates for fixed-route SITL trials and existing episodes."""
     # Setup only. The local EKF origin can move when the terrain loads.
     # Supply just the prescribed vertical displacement from the settled ground.
     climb = None
@@ -201,6 +233,10 @@ def execute(a, flight, instruction, folder, log, *, smoke_probe=None):
     flight.mapping()
     spawn = check_spawn(flight.rpc, flight.stack.pose, flight.api)
     log("spawn_check", **spawn)
+    return spawn
+
+
+def operate(a, flight, instruction, folder, log, spawn, smoke_probe):
     calls = Meter(a.call_limit if a.stage == "mission" else 0, log)
     camera = Camera(instruction, flight.registration, flight.telemetry, log)
     with Recorder(flight.telemetry, folder) as recording:

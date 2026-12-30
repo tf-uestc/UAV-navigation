@@ -80,7 +80,7 @@ class FusionReceipts:
 
 
 class LidarBridge:
-    def __init__(self, outdoor=False):
+    def __init__(self, outdoor=False, height=None):
         import rospy
         import tf2_ros
         from geometry_msgs.msg import PoseStamped, TransformStamped
@@ -90,8 +90,8 @@ class LidarBridge:
         self.outdoor = outdoor
         self.mount_z, self.limit = HEIGHT, MAX_POINTS
         if outdoor:
-            from .outdoor import OFFSET_FRD, MAX_SCAN
-            self.mount_z, self.limit = -float(OFFSET_FRD[2]), MAX_SCAN
+            from .outdoor import mount_z, MAX_SCAN
+            self.mount_z, self.limit = mount_z(height), MAX_SCAN
         self.receipts = FusionReceipts()
         self.xyz = [PointField(name=key, offset=i*4, datatype=PointField.FLOAT32, count=1)
                     for i, key in enumerate("xyz")]

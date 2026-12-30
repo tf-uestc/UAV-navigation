@@ -239,7 +239,7 @@ class Stack:
             if not ((self.px4 and self.ego and self.lidar and not fixture) or
                     (fixture and not self.px4 and not self.ego)):
                 raise ValueError("outdoor LiDAR requires isolated sensor fixture or EGO SITL")
-            configure(cfg, fixture)
+            configure(cfg, fixture, getattr(a, "mount_z", None))
         write_json(self.out/"settings.json", cfg)
         self.tmp = tempfile.TemporaryDirectory(prefix="uav-on-local-")
         home = Path(self.tmp.name)

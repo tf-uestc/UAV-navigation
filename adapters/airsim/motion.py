@@ -136,7 +136,8 @@ class Motion:
             raise RuntimeError("unexpected simulated arm state")
         if self.stack.lidar:
             from .lidar import preflight
-            preflight(self.rpc, self.telemetry, self.check, self.log, outdoor=outdoor)
+            preflight(self.rpc, self.telemetry, self.check, self.log, outdoor=outdoor,
+                      height=getattr(self.stack.args,"mount_z",None))
             if self.telemetry.link[1].armed:
                 raise RuntimeError("unexpected arm during LiDAR preflight")
         self.log("stationary", snapshots=3, mavros=bool(self.telemetry), armed=False)

@@ -14,7 +14,7 @@ from .stream import DRONE, connect
 NS_WINDOW = 1_000_000_000
 
 
-def verify_settings(rpc, outdoor=False):
+def verify_settings(rpc, outdoor=False, height=None):
     """Refuse mismatched frames, missing sensors and stale scene settings before arming."""
     try:
         scene = json.loads(rpc.getSettingsString())
@@ -22,7 +22,7 @@ def verify_settings(rpc, outdoor=False):
         expected = settings()
         if outdoor:
             from .outdoor import profile
-            expected = profile()
+            expected = profile(height)
         for key, value in expected.items():
             if cfg[key] != value or isinstance(cfg[key], bool) != isinstance(value, bool):
                 raise ValueError(key)
@@ -125,8 +125,8 @@ class Reader:
         return Scan(stamp, data.time_stamp, body, attitude, points)
 
 
-def preflight(rpc, telemetry, check, log, outdoor=False):
-    verify_settings(rpc, outdoor)
+def preflight(rpc, telemetry, check, log, outdoor=False, height=None):
+    verify_settings(rpc, outdoor, height)
     reader = Reader(rpc, telemetry, outdoor)
     end = time.monotonic()+5.
     counts, last = [], "no new scans"

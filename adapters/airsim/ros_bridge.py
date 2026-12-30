@@ -63,6 +63,9 @@ class Telemetry:
             self.latest = None
 
     def current(self):
+        return self.stamped()[1:]
+
+    def stamped(self):
         import rospy
         link, data = self.link, self.latest
         now = time.monotonic()
@@ -70,7 +73,7 @@ class Telemetry:
             raise Reject("telemetry disconnected or stale")
         if abs(rospy.Time.now().to_nsec()-data[1]) > .25*NS:
             raise Reject("clock mismatch")
-        return data[2:]
+        return data[1:]
 
 
 class Bridge:

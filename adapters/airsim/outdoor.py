@@ -11,17 +11,25 @@ OFFSET_FRD = np.array([0., 0., .08])
 MAX_SCAN = 65536
 
 
-def profile():
+def mount_z(height=None):
+    if height is None:
+        return -float(OFFSET_FRD[2])
+    if type(height) not in (float,int) or not -.20<=height<=.40:
+        raise ValueError("expected measured FLU mount height in metres")
+    return float(height)
+
+
+def profile(height=None):
     return dict(SensorType=6, Enabled=True, ExternalController=False, DataFrame="SensorLocalFrame",
                 NumberOfChannels=40, RotationsPerSecond=10, PointsPerSecond=200000,
                 Range=70, HorizontalFOVStart=0., HorizontalFOVEnd=359.999,
                 VerticalFOVUpper=7., VerticalFOVLower=-52., DrawDebugPoints=False,
-                X=0., Y=0., Z=float(OFFSET_FRD[2]), Roll=0., Pitch=0., Yaw=0.)
+                X=0., Y=0., Z=-mount_z(height), Roll=0., Pitch=0., Yaw=0.)
 
 
-def configure(cfg, fixture=False):
+def configure(cfg, fixture=False, height=None):
     vehicle = cfg["Vehicles"]["Drone_1"]
-    vehicle["Sensors"][NAME] = profile()
+    vehicle["Sensors"][NAME] = profile(height)
     vehicle["Cameras"].pop("ego_depth", None)
     if fixture:
         if vehicle["VehicleType"] != "SimpleFlight":
