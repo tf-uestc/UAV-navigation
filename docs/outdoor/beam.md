@@ -27,9 +27,17 @@
 ~~~sh
 python -m tools.outdoor.infer D/sensor D-beam --receipt consensus.json --modes F12L F12 --negative
 python -m tools.outdoor.beam_replay D/sensor D-beam --q2-sha <原Q2清单SHA256>
+python -m tools.outdoor.beam_replay <sensor> <预测目录> --q2-sha <原Q2清单SHA256> --sensor-sha <冻结五件清单SHA256> --sweeps <实扫总数> --count <完整题数>
 python -B -m unittest tests.outdoor.test_beam tests.outdoor.test_beam_replay
 ~~~
 
 清单定义沿用 [F11 单站方法](single.md)。复算只读取 sensor 与待验预测，默认全 228 站、每站五扫，核对原六个 Q2 部件和完整原始流。重新推理后逐字段比较，实耗只核非负和分段和。对成功雷达面另按原始行独立重建首回波、分格、加权中位、可见顺序，对原生补点核实时间、像素、实测斜距和反投影。11 项负控与 F11 相同。报告应并列原全分母、误报、半米命中、共有例误差变化、新增与丢失、同面改选数量和尾部。未获得位置的病例全部保留。
 
+启用五件封存核验时，必须同时给出扫描总数和采集后、推理前冻结的全体传感文件清单 SHA-256。按站点名排序，各站依次取 depth.npz、image.png、lidar.npz、rgb.jpg、sensor.json，逐件将文件 SHA-256、两个空格、sensor/站点名/文件名和换行串接后再求 SHA-256。复算前后校验全部原始字节，含方法未读取的深度与 JPEG。逐站核采样时刻、点数、0 至 5 帧实际库存，拒绝将空点阵算作实扫。无激光站同样进入分母。封存核验不改变算法读取范围。
+
 AirSim 和 ROS 的可选入口均为 navigation_core.outdoor.beam.estimate(view, bgr, depth_view=None, evidence=record)。传感器须提供真实标定、当前曝光和各次整帧激光的实际原点。无深度标定时只用 laser(view, bgr)。不读取在线机位或控制配置。未进行真机、在线实时性或跨域验证。合成表面和 cal2 的均匀窗口只用于鲁棒性检查，不是检测或测距实测成绩。
+
+
+## 已知局限
+
+独立合成审查中，当伪深度的边界与真实色块精确重合，空间相关噪声可能令平面看起来有起伏。将低分辨率高斯噪声双三次插值到 256²，在 1.7 m 光学平面上扰动后换算为原生斜距。输入标准差为 1.5 cm 和 3.5 cm 的 120 组均拒测，5 cm 的 60 组有 6 组通过颜色补测。此结果说明单站无激光共视时，颜色与深度同时发生相关错误仍可产生错误输出。保留这组压力测试的失败，不据此重调门限。

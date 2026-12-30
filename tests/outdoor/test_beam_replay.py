@@ -8,6 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import cv2
+import numpy as np
+
 from navigation_core.storage import write_json
 from tests.outdoor.test_single_replay import _make
 from tools.outdoor import beam_replay, infer, sensors
@@ -34,6 +37,61 @@ class BeamRun(unittest.TestCase):
 
     def check(self):
         return beam_replay.verify(self.sensor, self.out, self.key, count=4)
+
+    def _seal(self, keep_empty=False):
+        manifest = []
+        for folder in sorted(self.sensor.iterdir()):
+            data = json.loads((folder/"sensor.json").read_bytes())
+            k = 3 if folder.name == "1" else 0
+            if keep_empty and folder.name == "2":
+                k = 1
+            for key in ("scans_ns", "point_counts"):
+                data[key] = data[key][-k:] if k else []
+            write_json(folder/"sensor.json", data)
+            with np.load(folder/"lidar.npz", allow_pickle=False) as raw:
+                records = {f"s{j}": raw[f"s{5-k+j}"] for j in range(k)}
+            np.savez(folder/"lidar.npz", **records)
+            frame = cv2.imdecode(np.frombuffer((folder/"image.png").read_bytes(), np.uint8), 1)
+            (folder/"rgb.jpg").write_bytes(cv2.imencode(".jpg", frame)[1].tobytes())
+            if not (folder/"depth.npz").exists():
+                np.savez(folder/"depth.npz", perspective=np.full((256, 256), 47., np.float32))
+            for item in ("depth.npz", "image.png", "lidar.npz", "rgb.jpg", "sensor.json"):
+                digest = sha256((folder/item).read_bytes()).hexdigest()
+                manifest.append(f"{digest}  sensor/{folder.name}/{item}\n")
+        pin = sha256("".join(manifest).encode()).hexdigest()
+        self.assertEqual(pin, beam_replay.sensor_manifest(sorted(self.sensor.iterdir())))
+        return pin
+
+    def test_five_file_manifest_including_unused_depth_and_jpeg(self):
+        pin = self._seal()
+        self.run_packets()
+        def check(**kw):
+            return beam_replay.verify(self.sensor, self.out, self.key, count=4, **kw)
+        summary = check(sensor_sha=pin, sweeps=3)
+        self.assertEqual(summary["sensor_sha"], pin)
+        self.assertEqual(summary["counts"]["sweeps"], 3)
+        self.assertEqual(summary["counts"]["no_scans"], 3)
+        self.assertEqual(summary["counts"]["F12_hits"], 2)
+        for wrong in ({}, {"sensor_sha": pin}, {"sweeps": 3}, {"sensor_sha": pin, "sweeps": 4},
+                      {"sensor_sha": pin, "sweeps": 3.}, {"sensor_sha": "0"*64, "sweeps": 3}):
+            with self.assertRaises(ValueError):
+                check(**wrong)
+        for item in ("depth.npz", "image.png", "lidar.npz", "rgb.jpg", "sensor.json"):
+            path = self.sensor/"1"/item
+            original = path.read_bytes()
+            path.write_bytes(original+b" ")
+            with self.assertRaisesRegex(ValueError, "sensor manifest"):
+                check(sensor_sha=pin, sweeps=3)
+            path.write_bytes(original)
+        with patch.object(beam_replay, "sensor_manifest", side_effect=[pin, "0"*64]):
+            with self.assertRaisesRegex(ValueError, "changed sensor"):
+                check(sensor_sha=pin, sweeps=3)
+
+    def test_seal_rejects_placeholder_sweeps(self):
+        pin = self._seal(keep_empty=True)
+        self.run_packets()
+        with self.assertRaisesRegex(ValueError, "sweep inventory"):
+            beam_replay.verify(self.sensor, self.out, self.key, count=4, sensor_sha=pin, sweeps=4)
 
     def test_empty_and_missing_packets_full_negative_controls_and_restart(self):
         with patch.object(infer, "native_depth", wraps=sensors.native_depth) as loader:
