@@ -2,6 +2,9 @@
   <arg name="use_lidar" default="false"/>
   <arg name="outdoor_lidar" default="false"/>
   <arg name="rolling" default="E0"/>
+  <arg name="compact_horizon" default="false"/>
+  <arg name="outdoor_witness_dir" default=""/>
+  <arg name="outdoor_witness_cloud" default="true"/>
   <!-- Independent local ENU map. Relaunch at rest only, with new map/goal session IDs. -->
   <include file="$(find uav_vln_bringup)/launch/planner_verified.launch">
     <arg name="with_camera_bridge" value="false"/>
@@ -26,7 +29,13 @@
     <param name="/ego_planner_node/fsm/emergency_time_" value="1.5"/>
   </group>
   <param name="/ego_planner_node/grid_map/airsim_lidar" value="$(arg use_lidar)" type="bool"/>
+  <group if="$(arg compact_horizon)">
+    <param name="/ego_planner_node/fsm/planning_horizon" value="2.0"/>
+    <param name="/ego_planner_node/manager/planning_horizon" value="2.0"/>
+  </group>
   <group if="$(arg outdoor_lidar)">
+    <param name="/ego_planner_node/grid_map/outdoor_witness_dir" value="$(arg outdoor_witness_dir)" type="str"/>
+    <param name="/ego_planner_node/grid_map/outdoor_witness_cloud" value="$(arg outdoor_witness_cloud)" type="bool"/>
     <param name="/ego_planner_node/grid_map/outdoor_lidar" value="true" type="bool"/>
     <param name="/ego_planner_node/grid_map/enable_independent_cloud" value="false" type="bool"/>
     <param name="/ego_planner_node/grid_map/max_ray_length" value="7.5"/>

@@ -24,10 +24,13 @@ DROPS = {"stale_map", "stale_odom", "planner_timeout", "planner_stall"}
 
 def verify_profile(planner, get_param):
     """Bind the new binary's acknowledgement to this exact planner session."""
+    horizon=getattr(getattr(getattr(planner,"stack",None),"args",None),"horizon",2.8)
+    if horizon not in (2.,2.8):
+        raise RuntimeError("invalid guarded horizon")
     expected = {
         "fsm/outdoor_rolling": planner.mode,
         "fsm/rolling_session": planner.ready[1]["planner_session_id"],
-        "fsm/planning_horizon": 2.8, "manager/planning_horizon": 2.8,
+        "fsm/planning_horizon": horizon, "manager/planning_horizon": horizon,
         "manager/max_vel": .52, "manager/max_acc": .52,
         "grid_map/map_size_x": 112., "grid_map/map_size_y": 112.,
         "grid_map/resolution": .1,

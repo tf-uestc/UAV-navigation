@@ -201,7 +201,9 @@ def launch_receipts(route, mode, attempt, events, out):
                 "grid_map/local_update_range_x": 8., "grid_map/local_update_range_z": 4.,
                 "manager/max_vel": .52, "manager/max_acc": .52, "manager/stop_to_stop": mode == "E0"}
     if mode != "E0":
-        expected["fsm/planning_horizon"] = 2.8
+        expected["fsm/planning_horizon"] = route.get("horizon",2.8)
+        if expected["fsm/planning_horizon"] not in (2.,2.8):
+            errors.append("invalid_guarded_horizon")
     configs = events_of(events, "map_config")
     if not configs or configs[0]["s"] > begin["s"]:
         errors.append("missing_map_config")
@@ -216,6 +218,8 @@ def launch_receipts(route, mode, attempt, events, out):
                  abs(number(row["mount_z"])-number(route["mount_z"])) > 1.e-5)):
             errors.append("map_clock_or_mount")
         limits = dict(expected, **{k: v for k, v in extra.items() if k in vals or route["split"] != "D"})
+        if mode != "E0" and ("manager/planning_horizon" in vals or route["split"] != "D"):
+            limits["manager/planning_horizon"]=expected["fsm/planning_horizon"]
         if (any(vals.get(k) != v or isinstance(v, bool) and vals[k] is not v for k, v in limits.items()) or
                 number(vals["grid_map/obstacles_inflation"]) < .35 or number(vals["fsm/planning_horizon"]) <= 0 or
                 row["depth_publisher"] is not False or session["ready"] is not True or

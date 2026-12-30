@@ -193,11 +193,19 @@ class Stack:
             if not self.lidar or not self.px4 or not self.ego:
                 raise RuntimeError("outdoor planner requires paired EGO LiDAR and SITL")
             options.append("outdoor_lidar:=true")
+            witness=self.out/"witness"
+            witness.mkdir(mode=0o700,exist_ok=True)
+            options.append("outdoor_witness_dir:="+str(witness))
         rolling = getattr(self.args, "rolling", "E0")
         if rolling != "E0":
             if rolling not in ("E1", "E2") or not getattr(self.args, "outdoor_lidar", False):
                 raise ValueError("invalid outdoor rolling mode")
             options.append("rolling:="+rolling)
+            horizon=getattr(self.args,"horizon",2.8)
+            if horizon not in (2.0,2.8):
+                raise ValueError("unguarded rolling configuration")
+            if horizon==2.0:
+                options.append("compact_horizon:=true")
         self.start("planner", ["roslaunch", str(HERE/"planner.launch"), *options])
 
     def __enter__(self):

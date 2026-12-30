@@ -47,6 +47,7 @@ class Telemetry:
         from mavros_msgs.msg import State
         self.history, self.latest, self.link = History(), None, None
         self.sim_clock=sim_clock
+        self.motion_sample=None
         self.waited=self.dropped=0
         self.subs = [rospy.Subscriber("/mavros/local_position/odom", Odometry, self.update, queue_size=32),
                      rospy.Subscriber("/mavros/state", State, self.state, queue_size=3)]
@@ -74,11 +75,33 @@ class Telemetry:
         try:
             if self.history.push(msg.header.stamp.to_nsec(), p, q):
                 self.latest = time.monotonic(), msg.header.stamp.to_nsec(), np.array(p), matrix(q)
+                if getattr(self,"sim_clock",False):
+                    v=msg.twist.twist.linear
+                    self.record_motion(msg.header.stamp.to_nsec(),matrix(q)@np.array([v.x,v.y,v.z]))
         except Reject:
             self.latest = None
+            self.motion_sample=None
+
+    def record_motion(self,stamp,velocity):
+        # Evaluate every accepted odometry sample, independent of the poll rate.
+        old=self.motion_sample
+        since=None
+        if np.isfinite(velocity).all() and np.linalg.norm(velocity)<.065:
+            since=stamp
+            if old is not None and old[2] is not None and 0<stamp-old[0]<=160_000_000:
+                since=old[2]
+        self.motion_sample=(stamp,velocity,since)
 
     def current(self):
         return self.stamped()[1:]
+
+    def velocity(self,*,interval=False):
+        import rospy
+        data=self.motion_sample
+        if (data is None or not 0<=rospy.Time.now().to_nsec()-data[0]<=250_000_000
+                or not np.isfinite(data[1]).all()):
+            raise Reject("no recent measured velocity")
+        return data if interval else data[:2]
 
     def stamped(self):
         import rospy

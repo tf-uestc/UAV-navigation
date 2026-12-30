@@ -91,11 +91,11 @@ class TimedLimits(Limits):
 def settle(flight,log,sim_start):
     # Capture the actual response after command completion/braking. No evaluator
     # pose or velocity is available to the controller or to stop selection.
-    until=time.monotonic()+6.
+    until=time.monotonic()+12.
     while time.monotonic()<until:
         flight.check()
         now=flight.rpc.getMultirotorState(vehicle_name=DRONE).timestamp
-        if now-sim_start>=1_250_000_000:
+        if now-sim_start>=2_500_000_000:
             sim_mark(flight,log,"post_hold")
             return
         time.sleep(.04)
@@ -110,7 +110,8 @@ def document_map(flight,log):
           "grid_map/outdoor_lidar","grid_map/lidar_model","grid_map/resolution",
           "grid_map/max_ray_length","grid_map/local_update_range_x","grid_map/local_update_range_z",
           "grid_map/local_update_range_y","grid_map/enable_independent_cloud","grid_map/virtual_ceil_height",
-          "manager/max_vel","manager/max_acc","manager/stop_to_stop","fsm/planning_horizon")}
+          "manager/max_vel","manager/max_acc","manager/stop_to_stop","fsm/planning_horizon",
+          "manager/planning_horizon")}
     log("map_config",settings=vals,use_sim_time=rospy.get_param("/use_sim_time"),
         mount_z=flight.planner.lidar.mount_z,depth_publisher=flight.depth is not None,
         laser_receipts=flight.planner.lidar.summary(),session=flight.planner.ready[1])
@@ -168,6 +169,11 @@ def build_hash(release):
 
 def run(a):
     roster=dev_routes() if not a.manifest else json.loads(a.manifest.read_bytes())
+    if not a.manifest:
+        for task in roster:
+            task.update(mount_z=a.mount_z if a.mount_z is not None else -.08,horizon=a.horizon or 2.8)
+    elif a.horizon is not None:
+        raise ValueError("use the declared manifest horizon")
     if len({r["id"] for r in roster})!=len(roster):
         raise ValueError("duplicate route")
     route=next(r for r in roster if r["id"]==a.name)
@@ -190,6 +196,7 @@ def run(a):
                          lidar=True,outdoor_lidar=True,rolling=a.mode,scene="CabinLake",
                          mount_z=a.mount_z if a.mount_z is not None else route.get("mount_z"),
                          call_limit=0,upstream=Path("outside/UAV_ON"),ue_user="uavsim",
+                         horizon=route.get("horizon",2.8),
                          ue_bin=EXE,sitl_build=Path(os.environ["SITL_BUILD"]))
     folder=a.folder
     folder.mkdir(exist_ok=False,parents=True)
@@ -238,5 +245,6 @@ if __name__=="__main__":
     p.add_argument("--manifest",type=Path)
     p.add_argument("--frozen-sha")
     p.add_argument("--mount-z",type=float)
+    p.add_argument("--horizon",type=float,choices=(2.,2.8))
     p.add_argument("--execute",action="store_true")
     run(p.parse_args())

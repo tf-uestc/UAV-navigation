@@ -81,7 +81,10 @@ class Setpoints:
                     if holding:
                         if self.anchor is None:
                             self.anchor=p.copy()
-                        feedback=.55*(self.anchor-p)-.65*drift
+                        rate=drift
+                        if self.audit is not None and getattr(self.telemetry,"sim_clock",False):
+                            rate=self.telemetry.velocity()[1]
+                        feedback=.55*(self.anchor-p)-.65*rate
                         v=feedback/max(1., np.linalg.norm(feedback)/.24)
                     yaw=math.degrees(math.remainder(math.pi/2-self.heading,2*math.pi))
                     observer, tag, heading = self.audit, self.tag, self.heading

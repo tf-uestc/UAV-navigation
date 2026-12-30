@@ -255,6 +255,21 @@ class Motion:
             self.rpc.hoverAsync(vehicle_name=DRONE)
             self.rpc.ping()
         last = self.local()[0]
+        if getattr(self,"sim_clock",None) and self.monitor is not None:
+            # Repeated samples in a slow lockstep renderer are not proof of
+            # settling. Require consecutive measured low speed in simulator time.
+            started=self.telemetry.velocity()[0]
+            until=time.monotonic()+18.
+            while time.monotonic()<until:
+                self.check()
+                t,v,since=self.telemetry.velocity(interval=True)
+                if since is not None:
+                    since=max(started,since)
+                    if t-since>=800_000_000:
+                        self.log("hold_settled",stamp_ns=t,interval_ns=t-since,speed=float(np.linalg.norm(v)))
+                        return
+                time.sleep(.045)
+            raise NoPlan("unstable_hold")
         stable = 0
         for _ in range(55):
             time.sleep(.1)
